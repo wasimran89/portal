@@ -66,7 +66,7 @@ class ReleaseForm extends FormBase {
   public function buildForm(array $form, FormStateInterface $form_state, $options = NULL) {
     $user = \Drupal\user\Entity\User::load(\Drupal::currentUser()->id());
     $uid = $user->id();
-    if ($user) {      
+    if ($user) {
       $cgroup = $user->field_group_type->getValue(); //current user group load
       $type = $cgroup[0]['target_id']; //current user group id
       $group_id = $cgroup[0]['target_id']; //current user group id
@@ -203,7 +203,7 @@ class ReleaseForm extends FormBase {
           $items = '<h3 class="iccid-header">' . $iccid . '</h3><ul class="logs-ul">';
           $download_items = '<li class="logs-li"><strong class="logs-strong">Download Profile</strong>'.$data['header']['functionExecutionStatus']['status'].'</li>';
 
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             $download_items = '<li class="logs-li"><strong class="logs-strong">Download Profile</strong>'.$e->getMessage().'</li>';
         }
         //downloadOrder end
@@ -309,7 +309,7 @@ class ReleaseForm extends FormBase {
                 $items2 = '<h3 class="logs-header">Credit Points</h3><ul class="logs-ul">';
                 $item3 = '<li class="logs-li"><strong class="logs-strong">Credit Reset:</strong>' . $group->get('field_credit_reset')->value . '</li>';
                 $item4 = '<li class="logs-li"><strong class="logs-strong">Credit Release</strong>' . $group->get('field_credit_release')->value . '</li>';
-                $items = $items. $download_items . $confirm_items . $item2 . $items2 . $item3 . $item4;
+                $items = $items. $download_items . $confirm_items  . $items2 . $item3 . $item4;
                 $items = $items . '<br/>';
                 $items = $items . '</ul>';
 

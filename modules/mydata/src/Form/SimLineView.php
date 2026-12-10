@@ -25,6 +25,12 @@ class SimLineView extends FormBase {
   protected $currentUser;
   protected $languageManager;
   /**
+   * The current session.
+   *
+   * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
+   */
+  protected $session;
+  /**
    * The default database connection.
    *
    * @var \Drupal\Core\Database\Connection
@@ -221,13 +227,14 @@ class SimLineView extends FormBase {
       $webform = \Drupal\webform\Entity\Webform::load('hss_profile');
       if ($webform->hasSubmissions()) {
         $query = \Drupal::entityQuery('webform_submission')
+          ->accessCheck(TRUE)
           ->condition('webform_id', 'hss_profile');
         $result = $query->execute();
         $submission_data = [];
         foreach ($result as $item) {
           $submission = \Drupal\webform\Entity\WebformSubmission::load($item);
           $submission_group = $submission->getData();
-          if ($submission_group['group_type'] == $type) {          
+          if ($submission_group['group_type'] == $type) {
             $submission_data[$submission_group['hss_udm_profile_name']] = $submission_group['hss_udm_profile_name'];
           }
         }
@@ -425,10 +432,10 @@ class SimLineView extends FormBase {
     }
         
     $header_column = ["iccid"=>"iccid","imsi"=>"imsi","masterid"=>"masterid","partner_id"=>"partner_id","profile"=>"profile","orderid"=>"orderid","locationid"=>"locationid","simtype"=>"simtype","isactive"=>"isactive","issuspend"=>"issuspend"];
-
+    $rowPiece = [];
     if ($result) {
       $rows = [];
-      foreach ($result as $key => $value) {   
+      foreach ($result as $key => $value) {
         $rows[] = (array) $value;
         if ($value->partner_id) {
           $query4 = $this->externalDatabase->query("select partner_name from partner where partner_id={$value->partner_id}");
@@ -471,7 +478,7 @@ class SimLineView extends FormBase {
                 $url->setOptions($link_options);
                 $rows[$key]['issuspend'] = Link::fromTextAndUrl(' ', $url->setOptions($link_options))->toString();
         }
-      }   
+      }
       $rowPiece = $this->pagerArray($rows, 10);
 
       //remve key value 0 because it is considering in submission

@@ -15,7 +15,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\Pager\PagerManagerInterface;
 use Drupal\Core\Database\Connection;
 use Drupal\Core\Session\AccountProxyInterface;
-use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Language\languageManagerInterface;
 use Symfony\Component\HttpFoundation\Session\SessionInterface;
 use Drupal\user\Entity\User;
 use Drupal\Core\Render\Markup;
@@ -31,6 +31,12 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class DisplayTable extends FormBase {
   protected $currentUser;
   protected $languageManager;
+  /**
+   * The current session.
+   *
+   * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
+   */
+  protected $session;
   /**
    * The default database connection.
    *
@@ -69,11 +75,11 @@ class DisplayTable extends FormBase {
    * @param \Symfony\Component\HttpFoundation\RequestStack $request_stack
    *   The request stack service.
    */
-  public function __construct(AccountProxyInterface $current_user, Connection $defaultConnection, Connection $externalConnection, LanguageManagerInterface $languageManager, SessionInterface $session, PagerManagerInterface $pagerManager, RequestStack $request_stack) {
+  public function __construct(AccountProxyInterface $current_user, Connection $defaultConnection, Connection $externalConnection, languageManagerInterface $languageManager, SessionInterface $session, PagerManagerInterface $pagerManager, RequestStack $request_stack) {
     $this->currentUser = $current_user;
     $this->defaultDatabase = $defaultConnection;
     $this->externalDatabase = $externalConnection;
-    $this->languagemanager = $languageManager;
+    $this->languageManager = $languageManager;
     $this->session = $session;
     $this->pagerManager = $pagerManager;
     $this->request = $request_stack->getCurrentRequest();
@@ -175,7 +181,7 @@ class DisplayTable extends FormBase {
     $info_param = isset($str->$r->info_param) ? $str->$r->info_param : null;
     $results = [];
     $export = [];
-    $current_language_id = $this->languagemanager->getCurrentLanguage()->getId();
+    $current_language_id = $this->languageManager->getCurrentLanguage()->getId();
     if ($current_language_id=='en') {
       $header_alias = $str->$r->alias_en;
       $title = isset($str->$r->title_en) ? $str->$r->title_en : NULL;

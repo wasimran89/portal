@@ -90,7 +90,7 @@ class MydataController extends ControllerBase {
     ];
     return [
       '#type' => '#markup',
-      '#markup' => render($build)
+      '#markup' => \Drupal::service('renderer')->render($build)
     ];
   }
 

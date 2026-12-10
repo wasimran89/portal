@@ -1,6 +1,6 @@
-name: 'JCIUS simprofile Module'
+name: "JCIUS simprofile Module"
 type: module
-description: 'JCIUS simprofile'
+description: "JCIUS simprofile"
 core: 8.x
-core_version_requirement: ^8 || ^9
-package: 'Custom'
+core_version_requirement: ^8 || ^9 || ^10 || ^11
+package: "Custom"

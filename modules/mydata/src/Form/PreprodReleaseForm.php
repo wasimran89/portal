@@ -202,7 +202,7 @@ class PreprodReleaseForm extends FormBase {
           $items = '<h3 class="iccid-header">' . $iccid . '</h3><ul class="logs-ul">';
           $download_items = '<li class="logs-li"><strong class="logs-strong">Download Profile</strong>'.$data['header']['functionExecutionStatus']['status'].'</li>';
 
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             //$download_items = $e->getMessage();
             $download_items = '<li class="logs-li"><strong class="logs-strong">Download Profile</strong>'.$e->getMessage().'</li>';
         }
@@ -257,7 +257,7 @@ class PreprodReleaseForm extends FormBase {
           $status = $data['header']['functionExecutionStatus']['status'];
           $confirm_items = '<li class="logs-li"><strong class="logs-strong">Confirm Order</strong>'.$data['header']['functionExecutionStatus']['status'].'</li></ul>';
 
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             $confirm_items = '<li class="logs-li"><strong class="logs-strong">Confirm Order</strong>'.$e->getMessage().'</li></ul>';
         }
         //confirmOrder end      

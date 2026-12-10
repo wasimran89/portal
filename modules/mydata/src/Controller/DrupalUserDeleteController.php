@@ -46,6 +46,7 @@ class DrupalUserDeleteController extends ControllerBase {
     $config = \Drupal::config('xai.settings');
     $base_path = $config->get('domain');
     $ids = \Drupal::entityQuery('user')
+    ->accessCheck(FALSE)
     ->condition('status', 1)
     ->execute();
 

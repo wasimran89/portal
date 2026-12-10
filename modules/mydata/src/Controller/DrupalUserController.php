@@ -49,6 +49,7 @@ class DrupalUserController extends ControllerBase {
     $base_path = $config->get('domain');
 
     $ids = \Drupal::entityQuery('user')
+    ->accessCheck(FALSE)
     ->condition('status', 1)
     ->execute();
 

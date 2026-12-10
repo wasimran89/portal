@@ -24,6 +24,12 @@ class DisplayPreprodTableController2 extends ControllerBase {
   protected $currentUser;
   protected $languageManager;
   /**
+   * The current session.
+   *
+   * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
+   */
+  protected $session;
+  /**
    * The default database connection.
    *
    * @var \Drupal\Core\Database\Connection
@@ -117,7 +123,7 @@ class DisplayPreprodTableController2 extends ControllerBase {
     $type = $this->request->query->get('type');
     $config = \Drupal::config('xai.settings');
     $str = json_decode($config->get('bio'));
-    $base_path = $config->get('domain');    
+    $base_path = $config->get('domain');
     $header_table1 = $str->$r->table_listing_fields;
     $header_table2 = $str->$r->table_listing_fields;
     $header_alias = $str->$r->alias;
@@ -223,7 +229,7 @@ class DisplayPreprodTableController2 extends ControllerBase {
 
       //Export all data in CSV
       $exportallresults = [];
-      if($exportall==1){ //querystring 1 then execute
+      if($exportalldata==1){ //querystring 1 then execute
           if ($header_table) {
           $table_sort = $query->extend('Drupal\Core\Database\Query\TableSortExtender')
           ->orderByHeader($header_table);

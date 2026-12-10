@@ -1,7 +1,7 @@
-name: 'API Key Activity Log'
+name: "API Key Activity Log"
 type: module
-description: 'Provides access to the API key Activity Log table in Drupal Views.'
-core_version_requirement: ^9 || ^10
+description: "Provides access to the API key Activity Log table in Drupal Views."
+core_version_requirement: ^9 || ^10 || ^11
 package: Custom
 dependencies:
   - drupal:views

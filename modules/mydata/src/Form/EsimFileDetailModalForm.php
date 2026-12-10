@@ -31,6 +31,12 @@ class EsimFileDetailModalForm extends FormBase {
 
   protected $languageManager;
   /**
+   * The current session.
+   *
+   * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
+   */
+  protected $session;
+  /**
    * The default database connection.
    *
    * @var \Drupal\Core\Database\Connection

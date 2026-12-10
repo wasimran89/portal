@@ -23,7 +23,7 @@ class Download extends FormBase {
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state, $options = NULL) {   
+  public function buildForm(array $form, FormStateInterface $form_state, $options = NULL) {
     try{
 
       $file = $_GET['filename'];
@@ -39,7 +39,7 @@ class Download extends FormBase {
       return $response;
     } catch (\Exception $e) {
       \Drupal::messenger()->addError('Zip Not Exist');
-    }   
+    }
   }
 
   /**

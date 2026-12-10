@@ -23,6 +23,12 @@ class InputFileController extends ControllerBase {
   protected $currentUser;
   protected $languageManager;
   /**
+   * The current session.
+   *
+   * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
+   */
+  protected $session;
+  /**
    * The default database connection.
    *
    * @var \Drupal\Core\Database\Connection
@@ -248,16 +254,15 @@ class InputFileController extends ControllerBase {
             $output = $query->fetchAll();
                 $results[] = array(
                   'input_file_id' =>$data->input_file_id,
-                  'partner_id' =>$data->partner_id,  
-                  'partner_name' => $output[0]->partner_name,              
+                  'partner_id' =>$data->partner_id,
+                  'partner_name' => $output[0]->partner_name,
                   'input_file_name' =>$data->input_file_name,
                   'date_created' =>$data->date_created,
                   'rpad_offset' =>$data->rpad_offset,
                   'input_file_type' =>$data->input_file_type,
-                  'environment' =>$data->environment,
-                  'partner_name' => $output[0]->partner_name,
-                );            
-          }          
+                  'environment' =>$data->environment
+                );
+          }
           
           //input elements
           if ($data->input_file_id) {
@@ -276,9 +281,6 @@ class InputFileController extends ControllerBase {
 
           //ESIM_File_Detail
           if ($data->input_file_type =='ESIM') {
-              //$results[$key]['op'] = "********************************";
-              //
-              //$base_path = "https://devportal.jcius.com/";
               $url = Url::fromUri("{$base_path}admin/config/modal_esim_file_detail?table=input_file_detail}&num={$data->input_file_id}");
               $link_options = array(
                 'attributes' => array(
@@ -330,23 +332,23 @@ class InputFileController extends ControllerBase {
         $response = new Response();
         if($type == 'xls'){
           $response->headers->set('Content-Type', 'application/vnd.ms-excel');
-          //set filename session in jcius_master.theme        
+          //set filename session in jcius_master.theme
           if($this->session->get('current_partner_name')){
             $filename = str_replace(' ', '_', $this->session->get('current_partner_name'));
             $response->headers->set('Content-Disposition', 'attachment; filename="'.$filename.'_report.'.$type.'"');
           }else{
             $response->headers->set('Content-Disposition', 'attachment; filename="download-report.'.$type.'"');
-          }  
+          }
         }else{
           $response->headers->set('Content-Type', 'text/csv');
-          //set filename session in jcius_master.theme        
+          //set filename session in jcius_master.theme
           if($this->session->get('current_partner_name')){
             $filename = str_replace(' ', '_', $this->session->get('current_partner_name'));
             $response->headers->set('Content-Disposition', 'attachment; filename="'.$filename.'_report.csv"');
           }else{
             $response->headers->set('Content-Disposition', 'attachment; filename="download-report.csv"');
-          }  
-        } 
+          }
+        }
 
         $response->setContent($csv_data);
 

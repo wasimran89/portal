@@ -204,7 +204,7 @@ class PreprodResetForm extends FormBase {
           $release_items = '<li class="logs-li"><strong class="logs-strong">Release Profile</strong>'.$data['header']['functionExecutionStatus']['status'].'</li>';
           //$release_items = $data['header']['functionExecutionStatus']['status'];
           //echo "Status: " . $status; //Executed-Success
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             //$release_items = $e->getMessage();
             $release_items = '<li class="logs-li"><strong class="logs-strong">Release Profile</strong>'.$e->getMessage().'</li>';
         }
@@ -258,7 +258,7 @@ class PreprodResetForm extends FormBase {
           $data = json_decode($response, true);
           $cancel_items = '<li class="logs-li"><strong class="logs-strong">Cancel Order</strong>'.$data['header']['functionExecutionStatus']['status'].'</li>';
 
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             //$cancel_items = $e->getMessage();
             $cancel_items = '<li class="logs-li"><strong class="logs-strong">Cancel Order</strong>'.$e->getMessage().'</li>';
         }
@@ -312,7 +312,7 @@ class PreprodResetForm extends FormBase {
 
           $download_items = '<li class="logs-li"><strong class="logs-strong">Download Profile</strong>'.$data['header']['functionExecutionStatus']['status'].'</li>';
 
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             //$download_items = $e->getMessage();
             $download_items = '<li class="logs-li"><strong class="logs-strong">Download Profile</strong>'.$e->getMessage().'</li>';
         }
@@ -367,7 +367,7 @@ class PreprodResetForm extends FormBase {
           $status = $data['header']['functionExecutionStatus']['status'];
           $confirm_items = '<li class="logs-li"><strong class="logs-strong">Confirm Order</strong>'.$data['header']['functionExecutionStatus']['status'].'</li></ul>';
 
-        } catch (Exception $e) {
+        } catch (\Exception $e) {
             //$confirm_items = $e->getMessage();
             $confirm_items = '<li class="logs-li"><strong class="logs-strong">Confirm Order</strong>'.$e->getMessage().'</li></ul>';
         }

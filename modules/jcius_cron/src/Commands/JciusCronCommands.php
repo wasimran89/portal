@@ -186,7 +186,7 @@ class JciusCronCommands extends DrushCommands
                     $query3->execute();
                 } //result2 for loop
             } //result for loop
-        } catch (Exception $e) {            
+        } catch (\Exception $e) {
             // Log the exception to watchdog.
             watchdog_exception("cron", $e);
         } //catch

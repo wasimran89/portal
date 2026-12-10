@@ -150,16 +150,18 @@ class UserMgmt extends FormBase {
       '#attributes' => array('class' => array('custom-table'))
     ];
 
-    try {    
+    try {
       if ($session->get('drupal_field') != '') {
         $column = $session->get('drupal_column');
         $value = $session->get('drupal_field');
         if ($column == 'field_group_type') {
           $ids = \Drupal::entityQuery('user')
+            ->accessCheck(FALSE)
             ->condition($column, $value, '=')
             ->execute();
         } else {
           $ids = \Drupal::entityQuery('user')
+            ->accessCheck(FALSE)
             ->condition($column, '%' . $value . '%', 'LIKE')
             ->execute();
         }
@@ -170,11 +172,12 @@ class UserMgmt extends FormBase {
               'mail'=>$user->get('mail')->getString(),
               'name'=>$user->get('name')->getString(),
               'group'=>$user->get('field_group_type')->getString(),
-              'status'=>$user->get('status')->getString()              
+              'status'=>$user->get('status')->getString()
             );
         }
       } else {
         $ids = \Drupal::entityQuery('user')
+            ->accessCheck(FALSE)
             //->condition('status', 1)
             //->condition('roles', 'administrator')
             ->execute();
@@ -185,7 +188,7 @@ class UserMgmt extends FormBase {
               'mail'=>$user->get('mail')->getString(),
               'name'=>$user->get('name')->getString(),
               'group'=>$user->get('field_group_type')->getString(),
-              'status'=>$user->get('status')->getString()              
+              'status'=>$user->get('status')->getString()
             );
         }
       }
@@ -196,7 +199,7 @@ class UserMgmt extends FormBase {
     $rowPiece = $this->pagerArray($userlist, 10);
     //pagination removed data saving
     
-    foreach ($rowPiece as $key=>$name_data){        
+    foreach ($rowPiece as $key=>$name_data){
         $row = [
             '#attributes'=>[
                 'class' => ['draggable'],
@@ -228,9 +231,9 @@ class UserMgmt extends FormBase {
                 "#default_value"    => $name_data['status'],
                 '#options' => ['1'=>'Active','0'=>'Blocked',],
                 '#attributes' => ['style' => 'width: 15em']
-            ]        
+            ]
         ];
-        $form['names'][$key] = $row;        
+        $form['names'][$key] = $row;
     }
 
     $form['save'] = [
@@ -315,7 +318,6 @@ class UserMgmt extends FormBase {
   }
 
   public function previousForm(array &$form, FormStateInterface $form_state) {
-
   }
 
   /**
@@ -338,6 +340,7 @@ class UserMgmt extends FormBase {
         foreach ($names as $key => $value) {
           try {  
                 $ids = \Drupal::entityQuery('user')
+                    ->accessCheck(FALSE)
                     ->condition('mail',$value['username'])
                     ->execute();
                 $users = User::loadMultiple($ids);
