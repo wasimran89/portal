@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\commerce_shipping\FunctionalJavascript;
 
+use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
+use Drupal\Tests\commerce_shipping\Traits\ShippingTestHelperTrait;
 use Drupal\commerce_checkout\Entity\CheckoutFlow;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_order\Entity\OrderType;
@@ -14,7 +16,8 @@ use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\profile\Entity\Profile;
 use Drupal\profile\Entity\ProfileType;
-use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
+
+// cspell:ignore Hauptstrasse Sentier sentier
 
 /**
  * Tests the "Shipping information" checkout pane.
@@ -22,6 +25,8 @@ use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
  * @group commerce_shipping
  */
 class CheckoutPaneTest extends CommerceWebDriverTestBase {
+
+  use ShippingTestHelperTrait;
 
   /**
    * First sample product.
@@ -72,6 +77,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
   protected static $modules = [
     'commerce_payment',
     'commerce_payment_example',
+    'commerce_product',
     'commerce_promotion',
     'commerce_shipping_test',
     'commerce_tax',
@@ -104,7 +110,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
       'plugin' => 'example_onsite',
     ]);
     $gateway->getPlugin()->setConfiguration([
-      'api_key' => '2342fewfsfs',
+      'api_key' => '2342',
       'payment_method_types' => ['credit_card'],
     ]);
     $gateway->save();
@@ -322,7 +328,6 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
 
     // Confirm that the description for overnight shipping is shown.
     $this->assertSession()->pageTextContains('At your door tomorrow morning');
-    $this->assertSession()->assertWaitOnAjaxRequest();
     $selector = '//div[@data-drupal-selector="edit-order-summary"]';
     $this->assertSession()->elementTextContains('xpath', $selector, 'Shipping $9.99');
     $second_radio_button->click();
@@ -334,7 +339,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2024',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
     ], 'Continue to review');
 
@@ -435,7 +440,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2024',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
     ], 'Continue to review');
 
@@ -537,14 +542,13 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     // Confirm that the country list has been restricted.
     $this->assertOptions($address_prefix . '[country_code]', ['US', 'FR', 'DE']);
     $page->fillField($address_prefix . '[country_code]', 'US');
-    $this->assertSession()->assertWaitOnAjaxRequest();
     foreach ($address as $property => $value) {
       $page->fillField($address_prefix . '[' . $property . ']', $value);
     }
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2024',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
     ], 'Continue to review');
 
@@ -605,7 +609,6 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     $this->assertOptions($address_prefix . '[country_code]', ['US', 'FR', 'DE']);
     $page = $this->getSession()->getPage();
     $page->fillField($address_prefix . '[country_code]', 'US');
-    $this->assertSession()->assertWaitOnAjaxRequest();
     foreach ($address as $property => $value) {
       $page->fillField($address_prefix . '[' . $property . ']', $value);
     }
@@ -625,7 +628,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2024',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
       'payment_information[add_payment_method][billing_information][address][0][address][given_name]' => 'Johnny',
       'payment_information[add_payment_method][billing_information][address][0][address][family_name]' => 'Appleseed',
@@ -725,14 +728,13 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     ];
     $address_prefix = 'shipping_information[shipping_profile][address][0][address]';
     $page->fillField($address_prefix . '[country_code]', 'US');
-    $this->assertSession()->assertWaitOnAjaxRequest();
     foreach ($address as $property => $value) {
       $page->fillField($address_prefix . '[' . $property . ']', $value);
     }
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2024',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
     ], 'Continue to review');
 
@@ -896,7 +898,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
    * @return array
    *   A list of testShippingMethodOptionChanges function arguments.
    */
-  public function shippingMethodOptionChangeProvider() {
+  public static function shippingMethodOptionChangeProvider() {
     return [
       [FALSE],
       [TRUE],
@@ -911,7 +913,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     // adjustment is shown in the order summary when selecting the FR address.
     /** @var \Drupal\commerce_tax\Entity\TaxTypeInterface $tax_type */
     $this->store->set('tax_registrations', ['FR'])->save();
-    $this->createEntity('commerce_tax_type', [
+    $tax_type = $this->createEntity('commerce_tax_type', [
       'id' => 'fr_vat',
       'label' => 'French VAT',
       'plugin' => 'custom',
@@ -932,6 +934,12 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
       ],
       'status' => TRUE,
     ]);
+    // Commerce 3.2+ displays the tax rate in the label by default.
+    $plugin = $tax_type->getPlugin();
+    if (array_key_exists('display_tax_rate_in_label', $plugin->defaultConfiguration())) {
+      $tax_type->setPluginConfiguration(['display_tax_rate_in_label' => FALSE] + $plugin->getConfiguration());
+      $tax_type->save();
+    }
     $address_fr = [
       'given_name' => 'John',
       'family_name' => 'Smith',
@@ -971,7 +979,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2026',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
     ], 'Continue to review');
     $this->assertSession()->pageTextNotContains('The content has either been modified by another user');
@@ -1087,7 +1095,6 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     $this->clickLink('Go back');
     $page->selectFieldOption('shipping_information[shipments][0][shipping_method][0]', '1--default');
     $this->assertSession()->pageTextNotContains('Cash on delivery');
-    $this->submitForm([], 'Continue to review');
   }
 
   /**
@@ -1124,7 +1131,7 @@ class CheckoutPaneTest extends CommerceWebDriverTestBase {
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2024',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
     ], 'Continue to review');
     $this->assertSession()->pageTextContains('Standard shipping');

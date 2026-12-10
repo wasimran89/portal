@@ -14,12 +14,12 @@ class WebformElementAutocompleteTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  protected static $testWebforms = ['test_element_autocomplete'];
+  protected static $testWebforms = ['test_element_autocomplete', 'test_element_starts_with'];
 
   /**
-   * Tests autocomplete element.
+   * Tests CONTAINS autocomplete element.
    */
-  public function testAutocomplete() {
+  public function testAutocompleteContains(): void {
     global $base_path;
 
     $assert_session = $this->assertSession();
@@ -47,7 +47,16 @@ class WebformElementAutocompleteTest extends WebformElementBrowserTestBase {
 
     // Check #autocomplete_items just one character.
     $this->drupalGet('/webform/test_element_autocomplete/autocomplete/autocomplete_items', ['query' => ['q' => 'U']]);
-    $assert_session->responseContains('[{"value":"Anguilla","label":"Anguilla"},{"value":"Antigua \u0026 Barbuda","label":"Antigua \u0026 Barbuda"},{"value":"Aruba","label":"Aruba"},{"value":"Australia","label":"Australia"},{"value":"Austria","label":"Austria"}]');
+    $assert_session->responseContains('[{"value":"Anguilla","label":"Anguilla"},{"value":"Antigua \u0026 Barbuda","label":"Antigua \u0026amp; Barbuda"},{"value":"Aruba","label":"Aruba"},{"value":"Australia","label":"Australia"},{"value":"Austria","label":"Austria"}]');
+
+    // Check configured markup is displayed as text without changing the value.
+    $this->drupalGet('/webform/test_element_autocomplete/autocomplete/autocomplete_markup', ['query' => ['q' => 'Cherry']]);
+    $this->assertSame([
+      [
+        'value' => 'Cherry <em>North</em> & South',
+        'label' => 'Cherry &lt;em&gt;North&lt;/em&gt; &amp; South',
+      ],
+    ], json_decode($this->getSession()->getPage()->getContent(), TRUE));
 
     /* Test #autocomplete_existing element property */
 
@@ -75,6 +84,15 @@ class WebformElementAutocompleteTest extends WebformElementBrowserTestBase {
     $assert_session->responseNotContains('[]');
     $assert_session->responseContains('[{"value":"abcdefg","label":"abcdefg"}]');
 
+    // Check stored HTML is escaped in the label but preserved in the value.
+    $this->drupalGet('/webform/test_element_autocomplete');
+    $value = 'Springfield <em>North</em> & South';
+    $this->submitForm(['autocomplete_existing' => $value], 'Submit');
+    $this->drupalGet('/webform/test_element_autocomplete/autocomplete/autocomplete_existing', ['query' => ['q' => 'Springfield']]);
+    $this->assertSame([
+      ['value' => $value, 'label' => 'Springfield &lt;em&gt;North&lt;/em&gt; &amp; South'],
+    ], json_decode($this->getSession()->getPage()->getContent(), TRUE));
+
     // Check #autocomplete_existing minimum number of characters < 3.
     $this->drupalGet('/webform/test_element_autocomplete/autocomplete/autocomplete_existing', ['query' => ['q' => 'ab']]);
     $assert_session->responseContains('[]');
@@ -91,6 +109,56 @@ class WebformElementAutocompleteTest extends WebformElementBrowserTestBase {
     $this->drupalGet('/webform/test_element_autocomplete/autocomplete/autocomplete_both', ['query' => ['q' => 'Item']]);
     $assert_session->responseNotContains('[]');
     $assert_session->responseContains('[{"value":"Example Item","label":"Example Item"},{"value":"Existing Item","label":"Existing Item"}]');
+
+    // Check options and submitted values are both safe when returned together.
+    $this->drupalGet('/webform/test_element_autocomplete');
+    $submitted_value = 'Cherry <strong>Submitted</strong> & South';
+    $this->submitForm(['autocomplete_both' => $submitted_value], 'Submit');
+    $this->drupalGet('/webform/test_element_autocomplete/autocomplete/autocomplete_both', ['query' => ['q' => 'Cherry']]);
+    $this->assertSame([
+      [
+        'value' => 'Cherry <em>Configured</em> & South',
+        'label' => 'Cherry &lt;em&gt;Configured&lt;/em&gt; &amp; South',
+      ],
+      [
+        'value' => $submitted_value,
+        'label' => 'Cherry &lt;strong&gt;Submitted&lt;/strong&gt; &amp; South',
+      ],
+    ], json_decode($this->getSession()->getPage()->getContent(), TRUE));
+  }
+
+  /**
+   * Tests STARTS_WITH autocomplete element.
+   */
+  public function testAutocompleteStartsWith(): void {
+    $assert_session = $this->assertSession();
+
+    // Log in as an admin to access the webform page.
+    $this->drupalLogin($this->rootUser);
+
+    /* Test #autocomplete_items using STARTS_WITH */
+
+    // Navigate to the webform page to check the autocomplete field.
+    $this->drupalGet('/webform/test_element_starts_with');
+
+    // Check for partial match with "South" - only countries starting with "South" should appear.
+    $this->drupalGet('/webform/test_element_starts_with/autocomplete/autocomplete_items', ['query' => ['q' => 'South']]);
+    $assert_session->responseContains('[{"value":"South Africa","label":"South Africa"},{"value":"South Georgia \u0026 South Sandwich Islands","label":"South Georgia \u0026amp; South Sandwich Islands"},{"value":"South Korea","label":"South Korea"},{"value":"South Sudan","label":"South Sudan"}]');
+    $assert_session->responseNotContains('North Korea');
+
+    // Check for partial match with "Sudan" - only "Sudan" should appear.
+    $this->drupalGet('/webform/test_element_starts_with/autocomplete/autocomplete_items', ['query' => ['q' => 'Sudan']]);
+    $assert_session->responseContains('[{"value":"Sudan","label":"Sudan"}]');
+    $assert_session->responseNotContains('South Sudan');
+
+    // Check for exact match with "South Sudan" - only "South Sudan" should appear.
+    $this->drupalGet('/webform/test_element_starts_with/autocomplete/autocomplete_items', ['query' => ['q' => 'South Sudan']]);
+    $assert_session->responseContains('[{"value":"South Sudan","label":"South Sudan"}]');
+    $assert_session->responseNotContains('[{"value":"Sudan","label":"Sudan"}]');
+
+    // Check with input that doesn’t match any items, e.g., "xyz" - should return an empty array.
+    $this->drupalGet('/webform/test_element_starts_with/autocomplete/autocomplete_items', ['query' => ['q' => 'xyz']]);
+    $assert_session->responseContains('[]');
   }
 
 }

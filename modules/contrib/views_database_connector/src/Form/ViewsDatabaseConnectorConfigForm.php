@@ -54,4 +54,5 @@ class ViewsDatabaseConnectorConfigForm extends ConfigFormBase {
     $config->save();
     parent::submitForm($form, $form_state);
   }
+
 }

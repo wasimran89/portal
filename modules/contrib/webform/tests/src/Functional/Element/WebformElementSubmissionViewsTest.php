@@ -14,7 +14,7 @@ class WebformElementSubmissionViewsTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['views', 'node', 'webform', 'webform_node'];
+  protected static $modules = ['views', 'node', 'webform', 'webform_node'];
 
   /**
    * Webforms to load.
@@ -26,7 +26,7 @@ class WebformElementSubmissionViewsTest extends WebformElementBrowserTestBase {
   /**
    * Test webform submission views element.
    */
-  public function testSubmissionViews() {
+  public function testSubmissionViews(): void {
     $assert_session = $this->assertSession();
 
     // Check global and webform rendering.

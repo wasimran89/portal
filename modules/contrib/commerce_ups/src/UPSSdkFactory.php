@@ -26,8 +26,6 @@ class UPSSdkFactory implements UPSSdkFactoryInterface {
    *
    * @param \Drupal\Core\Http\ClientFactory $clientFactory
    *   The client factory.
-   * @param \GuzzleHttp\HandlerStack $stack
-   *   The handler stack.
    * @param \Drupal\Core\State\StateInterface $state
    *   The state service.
    * @param \Drupal\commerce_ups\UPSSdkInterface $upsSdk
@@ -35,7 +33,6 @@ class UPSSdkFactory implements UPSSdkFactoryInterface {
    */
   public function __construct(
     protected ClientFactory $clientFactory,
-    protected HandlerStack $stack,
     protected StateInterface $state,
     protected UPSSdkInterface $upsSdk,
   ) {}
@@ -91,9 +88,12 @@ class UPSSdkFactory implements UPSSdkFactoryInterface {
     if ($token) {
       $middleware->setAccessToken($token['token'], $token['type'], $token['expires']);
     }
-    $this->stack->push($middleware->onBefore());
-    $this->stack->push($middleware->onFailure(2));
-    $options['handler'] = $this->stack;
+
+    // Create a new handler stack for every client object.
+    $stack = HandlerStack::create();
+    $stack->push($middleware->onBefore());
+    $stack->push($middleware->onFailure(2));
+    $options['handler'] = $stack;
     $options['auth'] = 'oauth2';
     return $this->clientFactory->fromOptions($options);
   }

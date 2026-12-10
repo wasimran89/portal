@@ -141,6 +141,14 @@ function commerce_promotion_entity_base_field_info(EntityTypeInterface $entity_t
       ->setSetting('handler', 'default')
       ->setTranslatable(FALSE)
       ->addConstraint('CouponValid')
+      ->setDisplayConfigurable('view', TRUE)
+      ->setDisplayOptions('view', [
+        'label' => 'above',
+        'type' => 'entity_reference_label',
+        'settings' => [
+          'link' => TRUE,
+        ],
+      ])
       ->setDisplayConfigurable('form', TRUE)
       ->setDisplayOptions('form', [
         'type' => 'entity_reference_autocomplete',
@@ -154,4 +162,20 @@ function commerce_promotion_entity_base_field_info(EntityTypeInterface $entity_t
 
     return $fields;
   }
+}
+
+/**
+ * Implements hook_entity_type_build().
+ */
+function commerce_promotion_entity_type_build(array &$entity_types) {
+  // Customers apply coupons through the coupon redemption pane, which validates them.
+  $restricted_fields = $entity_types['commerce_order']->get('restricted_fields') ?? [];
+  $entity_types['commerce_order']->set('restricted_fields', array_merge($restricted_fields, ['coupons']));
+}
+
+/**
+ * Implements hook_cron().
+ */
+function commerce_promotion_cron() {
+  \Drupal::service('commerce_promotion.cron')->run();
 }

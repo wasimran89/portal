@@ -1,9 +1,9 @@
 domain.admin:
-  title: Domain records
+  title: Records
   route_name: domain.admin
   base_route: domain.admin
 domain.settings:
-  title: Domain settings
+  title: Settings
   route_name: domain.settings
   base_route: domain.admin
 entity.domain.edit_form:

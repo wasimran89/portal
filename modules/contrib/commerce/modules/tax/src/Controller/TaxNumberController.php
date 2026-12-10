@@ -7,9 +7,7 @@ use Drupal\commerce_tax\Plugin\Commerce\TaxNumberType\SupportsVerificationInterf
 use Drupal\commerce_tax\Plugin\Commerce\TaxNumberType\VerificationResult;
 use Drupal\commerce_tax\Plugin\Field\FieldType\TaxNumberItemInterface;
 use Drupal\Component\Plugin\Exception\PluginNotFoundException;
-use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Messenger\MessengerTrait;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
@@ -37,26 +35,13 @@ class TaxNumberController implements ContainerInjectionInterface {
   protected $dateFormatter;
 
   /**
-   * Constructs a new TaxNumberController object.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   * @param \Drupal\Core\Datetime\DateFormatterInterface $date_formatter
-   *   The date formatter.
-   */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, DateFormatterInterface $date_formatter) {
-    $this->entityTypeManager = $entity_type_manager;
-    $this->dateFormatter = $date_formatter;
-  }
-
-  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('entity_type.manager'),
-      $container->get('date.formatter')
-    );
+    $instance = new static();
+    $instance->entityTypeManager = $container->get('entity_type.manager');
+    $instance->dateFormatter = $container->get('date.formatter');
+    return $instance;
   }
 
   /**
@@ -71,8 +56,8 @@ class TaxNumberController implements ContainerInjectionInterface {
    *   A response.
    *
    * @throws \Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException
-   *   If the context is invalid or the user doesn't have access to update
-   *   the parent entity.
+   *   If the context is invalid, the tax number doesn't match the stored one,
+   *   or the user doesn't have access to update the parent entity.
    */
   public function verify($tax_number, $context) {
     $context = $this->prepareContext($context);
@@ -85,10 +70,13 @@ class TaxNumberController implements ContainerInjectionInterface {
       throw new AccessDeniedHttpException();
     }
     /** @var \Drupal\commerce_tax\Plugin\Field\FieldType\TaxNumberItemInterface $field */
-    $field = $entity->get('tax_number')->first();
+    $field = $entity->get($context['field_name'])->first();
+    if ($field->value != $tax_number) {
+      throw new AccessDeniedHttpException();
+    }
     $type_plugin = $field->getTypePlugin();
     if ($type_plugin instanceof SupportsVerificationInterface) {
-      $result = $type_plugin->verify($tax_number);
+      $result = $type_plugin->verify($field->value);
       $field->applyVerificationResult($result);
       $entity->save();
       $this->messenger()->addStatus($this->t('The tax number @number has been reverified.', [
@@ -125,7 +113,7 @@ class TaxNumberController implements ContainerInjectionInterface {
       throw new AccessDeniedHttpException();
     }
     /** @var \Drupal\commerce_tax\Plugin\Field\FieldType\TaxNumberItemInterface $field */
-    $field = $entity->get('tax_number')->first();
+    $field = $entity->get($context['field_name'])->first();
     if ($field->value != $tax_number) {
       throw new AccessDeniedHttpException();
     }

@@ -3,10 +3,7 @@
  * JavaScript behaviors for input hiding.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   var isChrome = (/chrom(e|ium)/.test(window.navigator.userAgent.toLowerCase()));
 
   /**
@@ -15,20 +12,18 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformInputHide = {
-    attach: function (context) {
+    attach(context) {
       // Apply chrome fix to prevent password input from being autofilled.
       // @see https://stackoverflow.com/questions/15738259/disabling-chrome-autofill
       if (isChrome) {
-        $(context).find('form:has(input.js-webform-input-hide)')
-          .once('webform-input-hide-chrome-workaround')
+        $(once('webform-input-hide-chrome-workaround', 'form:has(input.js-webform-input-hide)', context))
           .each(function () {
             $(this).prepend('<input style="display:none" type="text" name="chrome_autocomplete_username"/><input style="display:none" type="password" name="chrome_autocomplete_password"/>');
           });
       }
 
       // Convert text based inputs to password input on blur.
-      $(context).find('input.js-webform-input-hide')
-        .once('webform-input-hide')
+      $(once('webform-input-hide', 'input.js-webform-input-hide', context))
         .each(function () {
           var type = this.type;
           // Initialize input hiding.
@@ -38,7 +33,8 @@
           $(this)
             .on('blur', function () {
               this.type = 'password';
-              $(this).attr('autocomplete', 'off');
+              var off = /chrom(e|ium)/.test(window.navigator.userAgent.toLowerCase()) ? 'chrome-off-' + Math.floor(Math.random() * 100000000) : 'off';
+              $(this).attr('autocomplete', off);
             })
             .on('focus', function () {
               this.type = type;
@@ -48,4 +44,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

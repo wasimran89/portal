@@ -47,9 +47,6 @@
 	"BMD": {
 		"name": "Bermudos doleris"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Bolivijos bolivijanas"
 	},
@@ -64,9 +61,6 @@
 	},
 	"BND": {
 		"name": "Brunėjaus doleris"
-	},
-	"BGN": {
-		"name": "Bulgarijos levas"
 	},
 	"BIF": {
 		"name": "Burundžio frankas"
@@ -198,6 +192,10 @@
 	"CAD": {
 		"name": "Kanados doleris"
 	},
+	"XCG": {
+		"name": "Karibų guldenas",
+		"symbol": "Cg."
+	},
 	"QAR": {
 		"name": "Kataro rialas"
 	},
@@ -224,9 +222,6 @@
 	},
 	"CRC": {
 		"name": "Kosta Rikos kolonas"
-	},
-	"CUC": {
-		"name": "Kubos konvertuojamasis pesas"
 	},
 	"CUP": {
 		"name": "Kubos pesas"
@@ -312,9 +307,6 @@
 	"NOK": {
 		"name": "Norvegijos krona"
 	},
-	"ANG": {
-		"name": "Olandijos Antilų guldenas"
-	},
 	"OMR": {
 		"name": "Omano rialas"
 	},
@@ -375,11 +367,8 @@
 	"RSD": {
 		"name": "Serbijos dinaras"
 	},
-	"SLL": {
-		"name": "Siera Leonės leonė"
-	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
+		"name": "Siera Leonės leonė"
 	},
 	"SGD": {
 		"name": "Singapūro doleris"
@@ -447,9 +436,6 @@
 	"UAH": {
 		"name": "Ukrainos grivina"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UYU": {
 		"name": "Urugvajaus pesas"
 	},
@@ -471,8 +457,8 @@
 	"ZMW": {
 		"name": "Zambijos kvača"
 	},
-	"ZWL": {
-		"name": "Zimbabvės doleris (2009)"
+	"ZWG": {
+		"name": "Zimbabvės auksas"
 	},
 	"CVE": {
 		"name": "Žaliojo Kyšulio eskudas"

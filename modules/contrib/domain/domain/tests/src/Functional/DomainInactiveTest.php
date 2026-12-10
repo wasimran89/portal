@@ -4,12 +4,16 @@ namespace Drupal\Tests\domain\Functional;
 
 use Drupal\Core\Session\AccountInterface;
 use Drupal\user\RoleInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the access rules and redirects for inactive domains.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainInactiveTest extends DomainTestBase {
 
   /**
@@ -27,31 +31,35 @@ class DomainInactiveTest extends DomainTestBase {
 
     // Create four new domains programmatically.
     $this->domainCreateTestDomains(4);
-    $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    $domains = $this->getDomains();
 
     // Grab a known domain for testing.
     $domain = $domains['two_example_com'];
     $this->drupalGet($domain->getPath());
     $this->assertTrue($domain->status(), 'Tested domain is set to active.');
-    $this->assertTrue($domain->getPath() === $this->getUrl(), 'Loaded the active domain.');
+    $this->assertEquals($domain->getPath(), $this->getUrl(), 'Loaded the active domain.');
 
     // Disable the domain and test for redirect.
     $domain->disable();
-    $default = \Drupal::entityTypeManager()->getStorage('domain')->loadDefaultDomain();
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    $default = $storage->loadDefaultDomain();
     // Our postSave() cache tag clear should allow this to work properly.
     $this->drupalGet($domain->getPath());
 
     $this->assertFalse($domain->status(), 'Tested domain is set to inactive.');
-    $this->assertTrue($default->getPath() === $this->getUrl(), 'Redirected an inactive domain to the default domain.');
+    $this->assertEquals($default->getPath(), $this->getUrl(), 'Redirected an inactive domain to the default domain.');
 
     // Check to see if the user can login.
     $url = $domain->getPath() . 'user/login';
     $this->drupalGet($url);
-    $this->assertSession()->statusCodeEquals(200);
+    // Check if user has been redirected to another domain.
+    $this->assertEquals($url, $this->getUrl(), 'No redirect occurred: requested URL is allowed.');
     // Check to see if the user can reset password.
     $url = $domain->getPath() . 'user/password';
     $this->drupalGet($url);
-    $this->assertSession()->statusCodeEquals(200);
+    // Check if user has been redirected to another domain.
+    $this->assertEquals($url, $this->getUrl(), 'No redirect occurred: requested URL is allowed.');
 
     // Try to access with the proper permission.
     user_role_grant_permissions(AccountInterface::ANONYMOUS_ROLE, ['access inactive domains']);
@@ -65,6 +73,7 @@ class DomainInactiveTest extends DomainTestBase {
     $domain3 = $domains['three_example_com'];
 
     // Check against trusted host patterns.
+    $settings = [];
     $settings['settings']['trusted_host_patterns'] = (object) [
       'value' => ['^' . $this->prepareTrustedHostname($domain->getHostname()) . '$',
         '^' . $this->prepareTrustedHostname($domain2->getHostname()) . '$',
@@ -80,8 +89,7 @@ class DomainInactiveTest extends DomainTestBase {
 
     // Test the trusted host, which should redirect to default.
     $this->drupalGet($domain->getPath());
-    $this->assertTrue($domain2->getPath() === $this->getUrl(), 'Redirected from the inactive domain.');
-    $this->assertSession()->statusCodeEquals(200);
+    $this->assertEquals($domain2->getPath(), $this->getUrl(), 'Redirected from the inactive domain.');
 
     // The redirect is cached, so we must flush cache to test again.
     drupal_flush_all_caches();

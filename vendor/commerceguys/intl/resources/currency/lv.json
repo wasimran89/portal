@@ -59,9 +59,6 @@
 	"BMD": {
 		"name": "Bermudu dolārs"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Bolīvijas boliviano"
 	},
@@ -77,9 +74,6 @@
 	},
 	"BND": {
 		"name": "Brunejas dolārs"
-	},
-	"BGN": {
-		"name": "Bulgārijas leva"
 	},
 	"BIF": {
 		"name": "Burundi franks"
@@ -120,9 +114,6 @@
 	"DJF": {
 		"name": "Džibutijas franks"
 	},
-	"EGP": {
-		"name": "Ēģiptes mārciņa"
-	},
 	"EUR": {
 		"name": "eiro",
 		"symbol": "€"
@@ -132,6 +123,9 @@
 	},
 	"ETB": {
 		"name": "Etiopijas birs"
+	},
+	"EGP": {
+		"name": "Ēģiptes mārciņa"
 	},
 	"FJD": {
 		"name": "Fidži dolārs"
@@ -223,6 +217,10 @@
 		"name": "Kanādas dolārs",
 		"symbol": "CA$"
 	},
+	"XCG": {
+		"name": "Karību guldenis",
+		"symbol": "Cg."
+	},
 	"QAR": {
 		"name": "Kataras riāls"
 	},
@@ -250,9 +248,6 @@
 	"RUB": {
 		"name": "Krievijas rublis"
 	},
-	"CUC": {
-		"name": "Kubas konvertējamais peso"
-	},
 	"CUP": {
 		"name": "Kubas peso"
 	},
@@ -275,12 +270,12 @@
 	"LRD": {
 		"name": "Libērijas dolārs"
 	},
-	"LYD": {
-		"name": "Lībijas dinārs"
-	},
 	"GBP": {
 		"name": "Lielbritānijas mārciņa",
 		"symbol": "£"
+	},
+	"LYD": {
+		"name": "Lībijas dinārs"
 	},
 	"MGA": {
 		"name": "Madagaskaras ariari"
@@ -303,11 +298,11 @@
 	"MAD": {
 		"name": "Marokas dirhēms"
 	},
-	"MUR": {
-		"name": "Maurīcijas rūpija"
-	},
 	"MRU": {
 		"name": "Mauritānijas ugija"
+	},
+	"MUR": {
+		"name": "Maurīcijas rūpija"
 	},
 	"MXN": {
 		"name": "Meksikas peso",
@@ -330,9 +325,6 @@
 	},
 	"NPR": {
 		"name": "Nepālas rūpija"
-	},
-	"ANG": {
-		"name": "Nīderlandes Antiļu guldenis"
 	},
 	"NGN": {
 		"name": "Nigērijas naira"
@@ -392,16 +384,13 @@
 	"RSD": {
 		"name": "Serbijas dinārs"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"SGD": {
 		"name": "Singapūras dolārs"
 	},
 	"SYP": {
 		"name": "Sīrijas mārciņa"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Sjerraleones leone"
 	},
 	"SOS": {
@@ -463,9 +452,6 @@
 	"HUF": {
 		"name": "Ungārijas forints"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UYU": {
 		"name": "Urugvajas peso"
 	},
@@ -482,17 +468,17 @@
 		"name": "Vjetnamas dongi",
 		"symbol": "₫"
 	},
-	"SBD": {
-		"name": "Zālamana Salu dolārs"
-	},
 	"ZMW": {
 		"name": "Zambijas kvača"
+	},
+	"SBD": {
+		"name": "Zālamana Salu dolārs"
 	},
 	"KPW": {
 		"name": "Ziemeļkorejas vona"
 	},
-	"ZWL": {
-		"name": "Zimbabves dolārs (2009)"
+	"ZWG": {
+		"name": "Zimbabves zelts"
 	},
 	"SEK": {
 		"name": "Zviedrijas krona"

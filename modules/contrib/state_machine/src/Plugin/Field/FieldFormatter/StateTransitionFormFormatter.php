@@ -2,6 +2,7 @@
 
 namespace Drupal\state_machine\Plugin\Field\FieldFormatter;
 
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\DependencyInjection\ClassResolverInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
@@ -104,9 +105,13 @@ class StateTransitionFormFormatter extends FormatterBase implements ContainerFac
   public function viewElements(FieldItemListInterface $items, $langcode) {
     /** @var \Drupal\Core\Entity\FieldableEntityInterface $entity */
     $entity = $items->getEntity();
-    // Do not show the form if the user isn't allowed to modify the entity.
-    if (!$entity->access('update')) {
-      return [];
+    // Do not show the form if the user isn't allowed to modify the entity, or
+    // its state field.
+    $access = $entity->access('update', NULL, TRUE)->andIf($items->access('edit', NULL, TRUE));
+    if (!$access->isAllowed()) {
+      $elements = [];
+      CacheableMetadata::createFromObject($access)->applyTo($elements);
+      return $elements;
     }
     /** @var \Drupal\state_machine\Form\StateTransitionFormInterface $form_object */
     $form_object = $this->classResolver->getInstanceFromDefinition(StateTransitionForm::class);

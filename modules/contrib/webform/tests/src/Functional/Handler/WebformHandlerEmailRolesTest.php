@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\Functional\Handler;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for email webform handler email roles functionality.
@@ -22,7 +22,7 @@ class WebformHandlerEmailRolesTest extends WebformBrowserTestBase {
   /**
    * Test email roles handler.
    */
-  public function testEmailRoles() {
+  public function testEmailRoles(): void {
     $assert_session = $this->assertSession();
 
     // Enable all authenticated roles.

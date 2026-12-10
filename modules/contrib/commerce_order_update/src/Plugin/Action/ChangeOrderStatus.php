@@ -14,7 +14,6 @@ use Drupal\Core\Form\FormStateInterface;
  *   id = "change_order_status",
  *   label = @Translation("Change Order Status"),
  *   type = "commerce_order",
- *   confirm = TRUE,
  * )
  */
 class ChangeOrderStatus extends ViewsBulkOperationsActionBase implements PluginFormInterface {
@@ -22,7 +21,7 @@ class ChangeOrderStatus extends ViewsBulkOperationsActionBase implements PluginF
   /**
    * {@inheritdoc}
    */
-  public function defaultConfiguration() {
+  public function defaultConfiguration(): array {
     return [
       'order_state' => '',
     ] + parent::defaultConfiguration();
@@ -31,10 +30,22 @@ class ChangeOrderStatus extends ViewsBulkOperationsActionBase implements PluginF
   /**
    * {@inheritdoc}
    */
-  public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
+  public function buildConfigurationForm(array $form, FormStateInterface $form_state): array {
     $workflow_manager = \Drupal::service('plugin.manager.workflow');
 
-    $orderFulfillmentValidation = $workflow_manager->createInstance('order_fulfillment_validation');
+    /** @var \Drupal\commerce_order\Entity\OrderType $defaultOrderType */
+    $defaultOrderType = \Drupal::entityTypeManager()->getStorage('commerce_order_type')->load('default');
+    
+    // The load method returns null if entity does not exist so we check for that
+    // here in case the default order type has been deleted.
+    if (is_null($defaultOrderType)) {
+      $defaultOrderTypeWorkflow = 'order_fulfillment_validation';
+    }
+    else {
+      $defaultOrderTypeWorkflow = $defaultOrderType->getWorkflowId();
+    }
+    
+    $orderFulfillmentValidation = $workflow_manager->createInstance($defaultOrderTypeWorkflow);
     $states = $orderFulfillmentValidation->getStates();
 
     $order_states = [];
@@ -58,20 +69,20 @@ class ChangeOrderStatus extends ViewsBulkOperationsActionBase implements PluginF
   /**
    * {@inheritdoc}
    */
-  public function validateConfigurationForm(array &$form, FormStateInterface $form_state) {
+  public function validateConfigurationForm(array &$form, FormStateInterface $form_state): void {
   }
 
   /**
    * {@inheritdoc}
    */
-  public function submitConfigurationForm(array &$form, FormStateInterface $form_state) {
+  public function submitConfigurationForm(array &$form, FormStateInterface $form_state): void {
     $this->configuration['order_state'] = $form_state->getValue('order_state');
   }
 
   /**
    * {@inheritdoc}
    */
-  public function execute($entity = NULL) {
+  public function execute($entity = NULL): void {
     if (!empty($this->configuration['order_state'])) {
       $entity->set('state', $this->configuration['order_state']);
       $entity->save();
@@ -81,7 +92,7 @@ class ChangeOrderStatus extends ViewsBulkOperationsActionBase implements PluginF
   /**
    * {@inheritdoc}
    */
-  public function access($object, AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($object, ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     /** @var \Drupal\commerce_order\Entity\Order $object */
     $result = $object->access('update', $account, TRUE);
     return $return_as_object ? $result : $result->isAllowed();

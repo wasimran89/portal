@@ -2,45 +2,69 @@
 
 namespace Drupal\smtp\Plugin\Mail;
 
-use Symfony\Component\Mime\Header\UnstructuredHeader;
-use Symfony\Component\Mime\MimeTypeGuesserInterface;
-use Symfony\Component\HttpFoundation\File\MimeType\MimeTypeGuesserInterface AS D8MimeTypeGuesserInterface;
 use Drupal\Component\Utility\EmailValidatorInterface;
-use Drupal\Component\Utility\Unicode;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\File\FileSystemInterface;
 use Drupal\Core\Logger\LoggerChannelFactoryInterface;
+use Drupal\Core\Logger\LoggerChannelInterface;
+use Drupal\Core\Logger\RfcLogLevel;
+use Drupal\Core\Mail\Attribute\Mail;
 use Drupal\Core\Mail\MailFormatHelper;
 use Drupal\Core\Mail\MailInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\Render\RendererInterface;
+use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\smtp\AdvancedOptions;
+use PHPMailer\PHPMailer\Exception;
 use PHPMailer\PHPMailer\PHPMailer;
 use Symfony\Component\DependencyInjection\ContainerInterface;
-use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\Core\Session\AccountProxyInterface;
+use Symfony\Component\HttpFoundation\Session\SessionInterface;
+use Symfony\Component\Mime\Header\UnstructuredHeader;
+use Symfony\Component\Mime\MimeTypeGuesserInterface;
 
 /**
  * Modify the drupal mail system to use smtp when sending emails.
  *
  * Include the option to choose between plain text or HTML.
- *
- * @Mail(
- *   id = "SMTPMailSystem",
- *   label = @Translation("SMTP Mailer"),
- *   description = @Translation("Sends the message, using SMTP.")
- * )
  */
+#[Mail(
+  id: 'SMTPMailSystem',
+  label: new TranslatableMarkup('SMTP Mailer'),
+  description: new TranslatableMarkup('Sends the message, using SMTP.'),
+)]
 class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
 
   use StringTranslationTrait;
 
+  /**
+   * Flag to allow HTML Formatted email.
+   *
+   * @var bool
+   */
+  // phpcs:ignore
   protected $AllowHtml;
+
+  /**
+   * SMTP Config Object.
+   *
+   * @var \Drupal\Core\Config\ImmutableConfig
+   */
   protected $smtpConfig;
+
+  /**
+   * SMTP Advanced Config Object.
+   *
+   * @var \Drupal\Core\Config\ImmutableConfig
+   */
+  protected $smtpAdvancedConfig;
 
   /**
    * Logger.
    *
-   * @var \Drupal\Core\Logger\LoggerChannelFactoryInterface
+   * @var \Drupal\Core\Logger\LoggerChannelInterface
    */
   protected $logger;
 
@@ -82,7 +106,7 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
   /**
    * The file mime type guesser service.
    *
-   * @var \Symfony\Component\Mime\MimeTypeGuesserInterface|\Symfony\Component\HttpFoundation\File\MimeType\MimeTypeGuesserInterface
+   * @var \Symfony\Component\Mime\MimeTypeGuesserInterface
    */
   protected $mimeTypeGuesser;
 
@@ -94,6 +118,34 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
   protected $persistentSmtp;
 
   /**
+   * The renderer.
+   *
+   * @var \Drupal\Core\Render\RendererInterface
+   */
+  protected $renderer;
+
+  /**
+   * The session object.
+   *
+   * No longer used: debug output is kept in $debugLogs instead. Kept so that
+   * subclasses and code which constructs this plugin directly keep working.
+   *
+   * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
+   */
+  protected $session;
+
+  /**
+   * SMTP debug output collected while sending the current message.
+   *
+   * This is not kept in the session: mail can be sent after the response has
+   * been sent (e.g. in a kernel.terminate listener), when the session can no
+   * longer be started.
+   *
+   * @var array<int, array{message: string, level: int}>
+   */
+  protected array $debugLogs = [];
+
+  /**
    * Constructs a SMPTMailSystem object.
    *
    * @param array $configuration
@@ -102,8 +154,9 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
    *   The plug-in ID.
    * @param mixed $plugin_definition
    *   The plug-in definition.
-   * @param \Drupal\Core\Logger\LoggerChannelFactoryInterface $logger
-   *   The logger object.
+   * @param \Drupal\Core\Logger\LoggerChannelInterface|\Drupal\Core\Logger\LoggerChannelFactoryInterface $logger
+   *   The SMTP logger channel. Passing the logger channel factory, as 8.x-1.4
+   *   required, is deprecated.
    * @param \Drupal\Core\Messenger\MessengerInterface $messenger
    *   The messenger object.
    * @param \Drupal\Component\Utility\EmailValidatorInterface $emailValidator
@@ -114,20 +167,21 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
    *   The current user service.
    * @param \Drupal\Core\File\FileSystemInterface $file_system
    *   The file system service.
-   * @param \Symfony\Component\Mime\MimeTypeGuesserInterface|\Symfony\Component\HttpFoundation\File\MimeType\MimeTypeGuesserInterface $mime_type_guesser
+   * @param \Symfony\Component\Mime\MimeTypeGuesserInterface $mime_type_guesser
    *   The file mime type guesser service.
+   * @param \Drupal\Core\Render\RendererInterface $renderer
+   *   The renderer.
+   * @param \Symfony\Component\HttpFoundation\Session\SessionInterface $session
+   *   The session.
    */
-  public function __construct(array $configuration,
-                              $plugin_id,
-                              $plugin_definition,
-                              LoggerChannelFactoryInterface $logger,
-                              MessengerInterface $messenger,
-                              EmailValidatorInterface $emailValidator,
-                              ConfigFactoryInterface $config_factory,
-                              AccountProxyInterface $account,
-                              FileSystemInterface $file_system,
-                              $mime_type_guesser) {
+  public function __construct(array $configuration, $plugin_id, $plugin_definition, LoggerChannelInterface|LoggerChannelFactoryInterface $logger, MessengerInterface $messenger, EmailValidatorInterface $emailValidator, ConfigFactoryInterface $config_factory, AccountProxyInterface $account, FileSystemInterface $file_system, MimeTypeGuesserInterface $mime_type_guesser, RendererInterface $renderer, SessionInterface $session) {
     $this->smtpConfig = $config_factory->get('smtp.settings');
+    $this->smtpAdvancedConfig = $config_factory->get('smtp.advanced');
+    if ($logger instanceof LoggerChannelFactoryInterface) {
+      @trigger_error('Passing the logger channel factory to ' . __METHOD__ . '() is deprecated in smtp:8.x-1.5 and is removed from smtp:2.0.0. Pass the smtp.logger service instead. See https://www.drupal.org/node/3644943', E_USER_DEPRECATED);
+      // @phpstan-ignore-next-line
+      $logger = \Drupal::service('smtp.logger');
+    }
     $this->logger = $logger;
     $this->messenger = $messenger;
     $this->emailValidator = $emailValidator;
@@ -135,6 +189,8 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
     $this->currentUser = $account;
     $this->fileSystem = $file_system;
     $this->mimeTypeGuesser = $mime_type_guesser;
+    $this->renderer = $renderer;
+    $this->session = $session;
   }
 
   /**
@@ -157,13 +213,15 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
       $configuration,
       $plugin_id,
       $plugin_definition,
-      $container->get('logger.factory'),
+      $container->get('smtp.logger'),
       $container->get('messenger'),
       $container->get('email.validator'),
       $container->get('config.factory'),
       $container->get('current_user'),
       $container->get('file_system'),
-      $container->get('file.mime_type.guesser')
+      $container->get('file.mime_type.guesser'),
+      $container->get('renderer'),
+      $container->get('session')
     );
   }
 
@@ -181,7 +239,7 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
 
     // Join the body array into one string.
     $message['body'] = implode("\n\n", $message['body']);
-    if ($this->AllowHtml == 0) {
+    if (!$this->AllowHtml) {
       // Convert any HTML to plain-text.
       $message['body'] = MailFormatHelper::htmlToText($message['body']);
       // Wrap the mail body for sending.
@@ -197,25 +255,50 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
    * @param array $message
    *   A message array, as described in hook_mail_alter().
    *
-   * @return mixed
+   * @return bool
    *   TRUE if the mail was successfully accepted, otherwise FALSE.
-   *
-   * @throws \PHPMailer\PHPMailer\Exception
    *
    * @see drupal_mail()
    */
   public function mail(array $message) {
-    $logger = $this->logger->get('smtp');
-
     if (!class_exists(PHPMailer::class)) {
-      $logger->error($this->t('Unable to send mail: PHPMailer class was not found.'));
+      $this->logger->error($this->t('Unable to send mail: PHPMailer class was not found.'));
       return FALSE;
     }
 
+    try {
+      $mailerArr = $this->prepareMailer($message);
+    }
+    catch (Exception $e) {
+      $this->logger->error('Error sending e-mail to "@to": @error_message', [
+        '@to' => $message['to'],
+        '@error_message' => $e->getMessage(),
+      ]);
+      return FALSE;
+    }
+
+    return $this->smtpMailerSend($mailerArr);
+  }
+
+  /**
+   * Builds the PHPMailer object for a message, without sending it.
+   *
+   * @param array $message
+   *   A message array, as described in hook_mail_alter().
+   *
+   * @return array
+   *   Data as expected by smtpMailerSend().
+   *
+   * @throws \PHPMailer\PHPMailer\Exception
+   */
+  protected function prepareMailer(array $message): array {
     $to = $message['to'];
     $body = $message['body'];
     $headers = array_change_key_case($message['headers']);
-    $subject = $message['subject'];
+    // Header names keyed by their lowercase form, so custom headers are sent
+    // with the casing the caller gave them.
+    $header_names = array_combine(array_map('strtolower', array_keys($message['headers'])), array_keys($message['headers']));
+    $subject = (new UnstructuredHeader('subject', $message['subject']))->getBodyAsString();
 
     // Optionally reroute all emails to a single address.
     [$to, $headers] = $this->applyRerouting($to, $headers);
@@ -230,10 +313,16 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
       $mailer->Timeout = $smtp_timeout;
     }
 
-    // Turn on debugging, if requested.
-    if ($this->smtpConfig->get('smtp_debugging')
-      && $this->currentUser->hasPermission('administer smtp module')) {
-      $mailer->SMTPDebug = TRUE;
+    // Turn on debugging, if log level is DEBUG.
+    $log_level = $this->smtpConfig->get('log_level') ?? RfcLogLevel::ERROR;
+    if ($log_level === RfcLogLevel::DEBUG) {
+      $mailer->SMTPDebug = $this->smtpConfig->get('smtp_debug_level');
+      $mailer->Debugoutput = function ($message, $debug_level) {
+        $this->debugLogs[] = [
+          'message' => $this->sanitizeDebugMessage($message),
+          'level' => $debug_level,
+        ];
+      };
     }
 
     // Turn on KeepAlive feature if requested.
@@ -263,12 +352,12 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
     }
 
     // If the SMTP module from email has not been provided, use the provided
-    // from email
+    // from email.
     elseif (!empty($message['params']['from_mail'])) {
       $from = $message['params']['from_mail'];
     }
 
-    // Alternative way to set from with email
+    // Alternative way to set from with email.
     elseif (!empty($message['from'])) {
       $from = $message['from'];
     }
@@ -280,22 +369,16 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
 
     // The $from address might contain the "name" part. If it does, split it,
     // since PHPMailer expects $from to be the raw email address.
-    $matches = [];
-    if (preg_match('/^(.*)\s\<(.*)\>$/', $from, $matches)) {
-      $from = $matches[2];
+    $from_comp = $this->getComponents($from);
+    if (!empty($from_comp['email'])) {
+      $from = $from_comp['email'];
     }
 
     // Defines the From value to what we expect.
     $mailer->From = $from;
-    // @todo remove when dropping support for D8 and 9.2.
-    if ($this->mimeTypeGuesser instanceof MimeTypeGuesserInterface) {
-      // phpcs:ignore
-      $mailer->FromName = (new UnstructuredHeader('From', $from_name))->getBodyAsString();
-    }
-    else {
-      // @phpstan-ignore-next-line
-      $mailer->FromName = Unicode::mimeHeaderEncode($from_name);
-    }
+    // phpcs:ignore
+    $mailer->FromName = (new UnstructuredHeader('From', $from_name))->getBodyAsString();
+
     // Sender needs to be set to an email address only to prevent trying to
     // send an email with an invalid sender (where the name is present).
     $mailer->Sender = $from;
@@ -311,11 +394,7 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
     }
 
     // Create the list of 'To:' recipients.
-    $torecipients = explode(',', $to);
-    foreach ($torecipients as $torecipient) {
-      if (empty($torecipient)) {
-        continue;
-      }
+    foreach ($this->splitAddressList($to) as $torecipient) {
       $to_comp = $this->getComponents($torecipient);
       $mailer->AddAddress($to_comp['email'], $to_comp['name']);
     }
@@ -347,11 +426,11 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
 
           // Set the charset based on the provided value,
           // otherwise set it to UTF-8 (which is Drupal's internal default).
-          $mailer->CharSet = isset($vars['charset']) ? $vars['charset'] : 'UTF-8';
+          $mailer->CharSet = $vars['charset'] ?? 'UTF-8';
 
           // If $vars is empty then set an empty value at index 0,
           // to avoid a PHP warning in the next statement.
-          $vars[0] = isset($vars[0]) ? $vars[0] : '';
+          $vars[0] = $vars[0] ?? '';
 
           switch ($vars[0]) {
             case 'text/plain':
@@ -395,7 +474,7 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
               $this->messenger->addMessage($this->t('The %header of your message is not supported by PHPMailer and will be sent as text/plain instead.',
                 ['%header' => "Content-Type: $value"]),
                 'error');
-              $logger->error($this->t('The %header of your message is not supported by PHPMailer and will be sent as text/plain instead.',
+              $this->logger->error($this->t('The %header of your message is not supported by PHPMailer and will be sent as text/plain instead.',
                 ['%header' => "Content-Type: $value"]));
 
               // Force the Content-Type to be text/plain.
@@ -408,7 +487,7 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
           // Only add a "reply-to" if it's not the same as "from".
           $reply_to_comp = $this->getComponents($value);
           $reply_to_email = $reply_to_comp['email'];
-          if ($reply_to_email !== $from) {
+          if (!empty($reply_to_email) && $reply_to_email !== $from) {
             $mailer->AddReplyTo($reply_to_email, $reply_to_comp['name']);
           }
           break;
@@ -430,7 +509,8 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
           break;
 
         case 'return-path':
-          $mailer->Sender = $value;
+          $sender_comp = $this->getComponents($value);
+          $mailer->Sender = $sender_comp['email'];
           break;
 
         case 'from':
@@ -449,49 +529,33 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
           break;
 
         case 'cc':
-          $cc_recipients = explode(',', $value);
-          foreach ($cc_recipients as $cc_recipient) {
+          foreach ($this->splitAddressList($value) as $cc_recipient) {
             $cc_comp = $this->getComponents($cc_recipient);
             $mailer->AddCC($cc_comp['email'], $cc_comp['name']);
           }
           break;
 
         case 'bcc':
-          $bcc_recipients = explode(',', $value);
-          foreach ($bcc_recipients as $bcc_recipient) {
+          foreach ($this->splitAddressList($value) as $bcc_recipient) {
             $bcc_comp = $this->getComponents($bcc_recipient);
 
-            // @todo remove when dropping support for D8 and 9.2.
-            if ($this->mimeTypeGuesser instanceof MimeTypeGuesserInterface) {
-              // phpcs:ignore
-              $mailer->AddBCC($bcc_comp['email'], (new UnstructuredHeader('BCC', $bcc_comp['name']))->getBodyAsString());
-            }
-            else {
-              // @phpstan-ignore-next-line
-              $mailer->FromName = Unicode::mimeHeaderEncode($from_name);
-            }
+            // phpcs:ignore
+            $mailer->AddBCC($bcc_comp['email'], (new UnstructuredHeader('BCC', $bcc_comp['name']))->getBodyAsString());
           }
           break;
 
+        case 'message-id':
+          // PHPMailer always adds a Message-ID header, so set its value rather
+          // than adding a second one.
+          $mailer->MessageID = $value;
+          break;
+
         default:
-          // The header key is not special - add it as is.
-          $mailer->AddCustomHeader($key . ': ' . $value);
+          // The header key is not special - add it with its original casing.
+          $mailer->AddCustomHeader(($header_names[$key] ?? $key) . ': ' . $value);
       }
     }
 
-    // TODO
-    // Need to figure out the following.
-    //
-    // Add one last header item, but not if it has already been added.
-    // $errors_to = FALSE;
-    // foreach ($mailer->CustomHeader as $custom_header) {
-    //   if ($custom_header[0] = '') {
-    //     $errors_to = TRUE;
-    //   }
-    // }
-    // if ($errors_to) {
-    //   $mailer->AddCustomHeader('Errors-To: '. $from);
-    // }.
     // Add the message's subject.
     $mailer->Subject = $subject;
 
@@ -499,7 +563,7 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
     switch ($content_type) {
       case 'multipart/related':
         $mailer->Body = $body;
-        // TODO: Figure out if there is anything more to handling this type.
+        // @todo Figure out if there is anything more to handling this type.
         break;
 
       case 'multipart/alternative':
@@ -631,18 +695,10 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
                 $attachment = $body_part;
               }
 
-              $attachment_new_filename = $this->fileSystem->tempnam('temporary://', 'smtp');
-              if (\Drupal::hasService('file.repository')) {
-                // phpcs:ignore
-                $file_path = \Drupal::service('file.repository')->writeData($attachment, $attachment_new_filename, FileSystemInterface::EXISTS_REPLACE);
-              }
-              else {
-                // @phpstan-ignore-next-line
-                $file_path = file_save_data($attachment, $attachment_new_filename, FileSystemInterface::EXISTS_REPLACE);
-              }
-              $real_path = $this->fileSystem->realpath($file_path->uri);
-
-              if (!$mailer->addStringAttachment(file_get_contents($real_path), $file_name)) {
+              // The decoded content is attached directly; writing it to a
+              // temporary file first would need the File module and leave a
+              // managed file behind for every message.
+              if (!$mailer->addStringAttachment($attachment, $file_name)) {
                 $this->messenger->addMessage($this->t('Attachment could not be found or accessed.'));
               }
             }
@@ -662,8 +718,8 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
         // Support either the attachment being specified as a filepath
         // OR loaded into memory.
         if (isset($attachment['filepath'])) {
-          $filename = isset($attachment['filename']) ? $attachment['filename'] : basename($attachment['filepath']);
-          $filemime = isset($attachment['filemime']) ? $attachment['filemime'] : $this->mimeTypeGuesser->guess($attachment['filepath']);
+          $filename = $attachment['filename'] ?? basename($attachment['filepath']);
+          $filemime = $attachment['filemime'] ?? $this->mimeTypeGuesser->guessMimeType($attachment['filepath']);
           $mailer->addStringAttachment(file_get_contents($attachment['filepath']), $filename, 'base64', $filemime);
         }
         elseif (isset($attachment['filecontent'])) {
@@ -704,20 +760,20 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
     $mailer->Port = $this->smtpConfig->get('smtp_port');
     $mailer->Mailer = 'smtp';
 
-    $mailerArr = [
+    if ($this->smtpAdvancedConfig?->get('enabled')) {
+      $mailer->SMTPOptions = $this->getAdvancedOptions();
+    }
+
+    $variables = [
       'mailer' => $mailer,
       'to' => $to,
       'from' => $from,
+      'mail_system' => $this,
+      // The mailer's subject is already encoded for the header.
+      'subject' => $message['subject'],
     ];
-    if ($this->smtpConfig->get('smtp_queue')) {
-      $logger->info($this->t('Queue sending mail to: @to (subject: %subject)', ['@to' => $to, '%subject' => $subject]));
-      smtp_send_queue($mailerArr);
-    }
-    else {
-      return $this->smtpMailerSend($mailerArr);
-    }
 
-    return TRUE;
+    return $variables;
   }
 
   /**
@@ -836,6 +892,70 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
   }
 
   /**
+   * Splits an address list into individual addresses.
+   *
+   * Commas only separate addresses outside quoted display names, angle
+   * brackets and comments, so '"Paris, Thomas" <tom@example.com>' is kept
+   * as a single address.
+   *
+   * @param string|null $input
+   *   A comma-separated list of addresses, as used in To, Cc and Bcc.
+   *
+   * @return string[]
+   *   The trimmed, non-empty addresses.
+   */
+  protected function splitAddressList($input) {
+    $input = (string) $input;
+    $length = strlen($input);
+    $addresses = [];
+    $current = '';
+    $in_quotes = FALSE;
+    $in_angle = FALSE;
+    $comment_depth = 0;
+
+    for ($i = 0; $i < $length; $i++) {
+      $char = $input[$i];
+      // A backslash escapes the next character in quotes and comments.
+      if ($char === '\\' && ($in_quotes || $comment_depth > 0) && $i + 1 < $length) {
+        $current .= $char . $input[++$i];
+        continue;
+      }
+      if ($in_quotes) {
+        $in_quotes = $char !== '"';
+      }
+      elseif ($comment_depth > 0) {
+        if ($char === '(') {
+          $comment_depth++;
+        }
+        elseif ($char === ')') {
+          $comment_depth--;
+        }
+      }
+      elseif ($char === '"') {
+        $in_quotes = TRUE;
+      }
+      elseif ($char === '(') {
+        $comment_depth++;
+      }
+      elseif ($char === '<') {
+        $in_angle = TRUE;
+      }
+      elseif ($char === '>') {
+        $in_angle = FALSE;
+      }
+      elseif ($char === ',' && !$in_angle) {
+        $addresses[] = $current;
+        $current = '';
+        continue;
+      }
+      $current .= $char;
+    }
+    $addresses[] = $current;
+
+    return array_values(array_filter(array_map('trim', $addresses), 'strlen'));
+  }
+
+  /**
    * Returns an array of name and email address from a string.
    *
    * @param string $input
@@ -875,16 +995,44 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
   /**
    * Wrapper around global static call to increase testability.
    *
-   * @param array $mailerArr
+   * @param array $variables
    *   Variables to send email.
    *
    * @return bool
    *   TRUE if email was sent. FALSE otherwise.
-   *
-   * @see _smtp_mailer_send()
    */
-  public function smtpMailerSend(array $mailerArr) {
-    return _smtp_mailer_send($mailerArr);
+  public function smtpMailerSend(array $variables) {
+    $mailer = $variables['mailer'];
+    $to = $variables['to'];
+    $from = $variables['from'];
+    $system = $variables['mail_system'];
+
+    // Let the people know what is going on.
+    $this->logger->info('Sending mail to: @to (subject: %subject)', [
+      '@to' => $to,
+      '%subject' => $variables['subject'] ?? $mailer->Subject,
+    ]);
+
+    // Try to send e-mail. If it fails, set watchdog entry.
+    try {
+      $mailer->Send();
+    }
+    catch (\Exception $e) {
+      $this->logger->error('Error sending e-mail from @from to @to: @error_message', [
+        '@from' => $from,
+        '@to' => $to,
+        '@error_message' => $mailer->ErrorInfo,
+      ]);
+      return FALSE;
+    }
+    finally {
+      $system->debug();
+    }
+
+    if (!$this->smtpConfig->get('smtp_keepalive')) {
+      $mailer->SmtpClose();
+    }
+    return TRUE;
   }
 
   /**
@@ -918,6 +1066,7 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
    * Get (and, if applicable, build) the PHPMailer object.
    *
    * @return \PHPMailer\PHPMailer\PHPMailer
+   *   The PHPMailer Library.
    */
   protected function getMailer() {
     if ($this->smtpConfig->get('smtp_keepalive')) {
@@ -933,6 +1082,100 @@ class SMTPMailSystem implements MailInterface, ContainerFactoryPluginInterface {
     else {
       return new PHPMailer(TRUE);
     }
+  }
+
+  /**
+   * Sanitize debug messages to remove sensitive information.
+   *
+   * @param string $message
+   *   The debug message to sanitize.
+   *
+   * @return string
+   *   The sanitized debug message.
+   */
+  protected function sanitizeDebugMessage($message) {
+    // Get the username and password from config for more accurate masking.
+    $username = $this->smtpConfig->get('smtp_username');
+    $password = $this->smtpConfig->get('smtp_password');
+
+    // Mask AUTH PLAIN commands (base64-encoded username:password).
+    // Pattern: AUTH PLAIN followed by base64 string.
+    $message = preg_replace(
+      '/AUTH PLAIN\s+[A-Za-z0-9+\/=]+/',
+      'AUTH PLAIN [REDACTED]',
+      $message
+    );
+
+    // Mask any base64 strings that might be credentials (common in AUTH).
+    // This catches AUTH LOGIN and other authentication methods.
+    $message = preg_replace_callback(
+      '/AUTH\s+\w+\s+([A-Za-z0-9+\/=]{20,})/',
+      function ($matches) {
+        // Try to decode and check if it contains password-like patterns.
+        $decoded = base64_decode($matches[1], TRUE);
+        if ($decoded !== FALSE && (strpos($decoded, ':') !== FALSE || strlen($decoded) > 10)) {
+          return preg_replace('/AUTH\s+\w+\s+[A-Za-z0-9+\/=]+/', 'AUTH [METHOD] [REDACTED]', $matches[0]);
+        }
+        return $matches[0];
+      },
+      $message
+    );
+
+    // Mask "password: value" and "pass = value" pairs (always, even if no
+    // password is configured). A separator is required, or the word that
+    // follows "Password" in a server reply such as "Password command failed"
+    // or "Username and Password not accepted" would be masked instead.
+    $message = preg_replace('/\bpassword\s*[:=]\s*\S+/i', 'password: [REDACTED]', $message);
+    $message = preg_replace('/\bpass\s*[:=]\s*\S+/i', 'pass: [REDACTED]', $message);
+
+    // Mask password if it appears in plain text.
+    if (!empty($password)) {
+      $message = str_replace($password, '[REDACTED]', $message);
+    }
+
+    // Mask username if it appears (less sensitive but still good practice).
+    if (!empty($username)) {
+      // Only mask if it's not an email address pattern in a command context.
+      $message = preg_replace('/\b' . preg_quote($username, '/') . '\b/', '[REDACTED]', $message);
+    }
+
+    // Mask common SMTP authentication patterns.
+    $message = preg_replace('/334\s+([A-Za-z0-9+\/=]+)/', '334 [REDACTED]', $message);
+
+    return $message;
+  }
+
+  /**
+   * Log debug messages.
+   */
+  public function debug() {
+    $debug_logs = $this->debugLogs;
+    $this->debugLogs = [];
+
+    $log_level = $this->smtpConfig->get('log_level') ?? RfcLogLevel::ERROR;
+    if ($log_level === RfcLogLevel::DEBUG && !empty($debug_logs)) {
+      $item_list = [
+        '#theme' => 'item_list',
+        '#items' => [],
+      ];
+      foreach ($debug_logs as $debug_log) {
+        // Sanitize again as a safety net (in case sanitization wasn't applied).
+        $sanitized_message = $this->sanitizeDebugMessage($debug_log['message']);
+        $item_list['#items'][] = $sanitized_message;
+      }
+      $debug_logs_message = $this->renderer->render($item_list);
+      $this->logger->log('debug', $debug_logs_message);
+    }
+  }
+
+  /**
+   * Get advanced options.
+   *
+   * @return array
+   *   An array of advanced options.
+   */
+  protected function getAdvancedOptions() {
+    return AdvancedOptions::fromValues((array) $this->smtpAdvancedConfig->get());
   }
 
 }

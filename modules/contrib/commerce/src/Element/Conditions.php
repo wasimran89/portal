@@ -161,6 +161,7 @@ class Conditions extends FormElement {
         $element[$category_id][$plugin_id]['enable'] = [
           '#type' => 'checkbox',
           '#title' => $definition['display_label'],
+          '#description' => $definition['description'] ?? '',
           '#default_value' => $enabled,
           '#attributes' => [
             'class' => ['enable'],
@@ -230,7 +231,7 @@ class Conditions extends FormElement {
     $value = [];
     // Transfer the configuration of each enabled plugin.
     foreach ($element['#categories'] as $category_id) {
-      foreach (Element::getVisibleChildren($element[$category_id]) as $plugin_id) {
+      foreach (Element::children($element[$category_id]) as $plugin_id) {
         $plugin_element = $element[$category_id][$plugin_id];
         $plugin_value = $form_state->getValue($plugin_element['#parents']);
         if ($plugin_value['enable']) {

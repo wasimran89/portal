@@ -14,7 +14,11 @@ interface DomainValidatorInterface {
    *   A hostname to validate.
    *
    * @return array
-   *   An array of validation errors. An empty array indicates a valid domain.
+   *   An array of validation errors.
+   *
+   * @deprecated in domain:3.0.0 and is removed from domain:4.0.0.
+   *   Use entity constraint validation instead.
+   * @see https://www.drupal.org/node/3574840
    */
   public function validate($hostname);
 

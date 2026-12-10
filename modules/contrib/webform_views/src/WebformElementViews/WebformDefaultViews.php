@@ -35,7 +35,7 @@ class WebformDefaultViews extends WebformElementViewsAbstract {
       ];
 
       $views_data['argument'] = [
-        'id' => 'string',
+        'id' => 'standard',
         'real field' => 'value',
       ];
     }

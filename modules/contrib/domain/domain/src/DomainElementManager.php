@@ -3,10 +3,12 @@
 namespace Drupal\domain;
 
 use Drupal\Core\Entity\EntityFormInterface;
+use Drupal\Core\Entity\EntityReferenceSelection\SelectionPluginManagerInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 
 /**
  * Generic base class for handling hidden field options.
@@ -26,28 +28,18 @@ class DomainElementManager implements DomainElementManagerInterface {
   use StringTranslationTrait;
 
   /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
    * The domain storage.
    *
    * @var \Drupal\domain\DomainStorageInterface
    */
   protected $domainStorage;
 
-  /**
-   * Constructs a DomainElementManager object.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager) {
-    $this->entityTypeManager = $entity_type_manager;
-    $this->domainStorage = $entity_type_manager->getStorage('domain');
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected RendererInterface $renderer,
+    protected SelectionPluginManagerInterface $selectPluginManager,
+  ) {
+    $this->domainStorage = $entityTypeManager->getStorage('domain');
   }
 
   /**
@@ -62,12 +54,17 @@ class DomainElementManager implements DomainElementManagerInterface {
     $fields = $this->fieldList($field_name);
     $empty = FALSE;
     $disallowed = $this->disallowedOptions($form_state, $form[$field_name]);
-    if (empty($form[$field_name]['widget']['#options'])
-      || (count($form[$field_name]['widget']['#options']) === 1
-           && isset($form[$field_name]['widget']['#options']['_none'])
-         )
-    ) {
-      $empty = TRUE;
+    $widget = $form[$field_name]['widget'];
+
+    // Select / Checkboxes widget.
+    if (isset($widget['#type']) &&
+      in_array($widget['#type'], ['select', 'checkboxes'])) {
+      $empty = $this->checkSelectCheckboxesIsEmpty($widget);
+    }
+    // Autocomplete widget.
+    elseif (isset($widget['target_id']) &&
+      $widget['target_id']['#type'] == 'entity_autocomplete') {
+      $empty = $this->checkAutocompleteIsEmpty($widget);
     }
 
     // If the domain form element is set as a group, and the field is not
@@ -82,7 +79,7 @@ class DomainElementManager implements DomainElementManagerInterface {
     }
     // Check for domains the user cannot access or the absence of any options.
     if (count($disallowed) > 0 || $empty) {
-      // @TODO: Potentially show this information to users with permission.
+      // @todo Potentially show this information to users with permission.
       $form[$field_name . '_disallowed'] = [
         '#type' => 'value',
         '#value' => $disallowed,
@@ -94,7 +91,7 @@ class DomainElementManager implements DomainElementManagerInterface {
       if ($hide_on_disallow || $empty) {
         $form[$field_name]['#access'] = FALSE;
       }
-      elseif (!empty($disallowed)) {
+      elseif (count($disallowed) > 0) {
         $form[$field_name]['widget']['#description'] .= $this->listDisallowed($disallowed);
       }
       // Call our submit function to merge in values.
@@ -102,7 +99,7 @@ class DomainElementManager implements DomainElementManagerInterface {
       $buttons = ['preview', 'delete'];
       $submit = $this->getSubmitHandler();
       foreach ($form['actions'] as $key => $action) {
-        if (!in_array($key, $buttons) && isset($form['actions'][$key]['#submit']) && !in_array($submit, $form['actions'][$key]['#submit'])) {
+        if (!in_array($key, $buttons, TRUE) && isset($form['actions'][$key]['#submit']) && !in_array($submit, $form['actions'][$key]['#submit'], TRUE)) {
           array_unshift($form['actions'][$key]['#submit'], $submit);
         }
       }
@@ -117,23 +114,28 @@ class DomainElementManager implements DomainElementManagerInterface {
   public static function submitEntityForm(array &$form, FormStateInterface $form_state) {
     $fields = $form_state->getValue('domain_hidden_fields');
     foreach ($fields as $field) {
+      $values = NULL;
       $entity_values = [];
-      $values = $form_state->getValue($field . '_disallowed');
-      if (!empty($values)) {
+      if ($form_state->hasValue($field . '_disallowed')) {
+        $values = $form_state->getValue($field . '_disallowed');
         $entity_values = $form_state->getValue($field);
-      }
-      if (is_array($values)) {
-        foreach ($values as $value) {
-          $entity_values[]['target_id'] = $value;
+
+        if (is_array($values)) {
+          foreach ($values as $value) {
+            $entity_values[]['target_id'] = $value;
+          }
         }
-      }
-      else {
-        $entity_values[]['target_id'] = $values;
+        else {
+          $entity_values[]['target_id'] = $values;
+        }
       }
       // Prevent a fatal error caused by passing a NULL value.
       // See https://www.drupal.org/node/2841962.
-      if (!empty($entity_values)) {
-        $form_state->setValue($field, $entity_values);
+      if ($entity_values !== []) {
+        // Ensure unique values by target_id (required for content translation).
+        // See DomainAccessLanguageSaveTest::testDomainAccessSaveTranslation().
+        $unique_values = array_column($entity_values, NULL, 'target_id');
+        $form_state->setValue($field, array_values($unique_values));
       }
     }
   }
@@ -169,24 +171,27 @@ class DomainElementManager implements DomainElementManagerInterface {
    * {@inheritdoc}
    */
   public function getFieldValues(FieldableEntityInterface $entity, $field_name) {
-    // @TODO: static cache.
+    // @todo static cache.
     $list = [];
-    // @TODO In tests, $entity is returning NULL.
+    // @todo In tests, $entity is returning NULL.
     if (is_null($entity)) {
       return $list;
     }
     // Get the values of an entity.
     $values = $entity->hasField($field_name) ? $entity->get($field_name) : NULL;
     // Must be at least one item.
-    if (!empty($values)) {
+    if (!is_null($values)) {
       foreach ($values as $item) {
-        if ($target = $item->getValue()) {
-          if ($domain = $this->domainStorage->load($target['target_id'])) {
+        $target = $item->getValue();
+        if (isset($target['target_id'])) {
+          $domain = $this->domainStorage->load($target['target_id']);
+          if ($domain instanceof DomainInterface) {
             $list[$domain->id()] = $domain->getDomainId();
           }
         }
       }
     }
+
     return $list;
   }
 
@@ -217,8 +222,42 @@ class DomainElementManager implements DomainElementManagerInterface {
       '#theme' => 'item_list',
       '#items' => $items,
     ];
-    $string .= \Drupal::service('renderer')->render($build);
+    $string .= $this->renderer->render($build);
     return '<div class="disallowed">' . $string . '</div>';
+  }
+
+  /**
+   * Checks if the select or checkboxes widget is empty.
+   *
+   * @param array $widget
+   *   Widget type.
+   *
+   * @return bool
+   *   Returning True or False.
+   */
+  protected function checkSelectCheckboxesIsEmpty(array $widget): bool {
+    if (count($widget['#options']) === 0 ||
+      (count($widget['#options']) === 1 &&
+        isset($widget['#options']['_none']))
+    ) {
+      return TRUE;
+    }
+    return FALSE;
+  }
+
+  /**
+   * Checks if the entity_autocomplete widget is empty.
+   *
+   * @param array $widget
+   *   Widget Type.
+   *
+   * @return bool
+   *   Returning True or False.
+   */
+  protected function checkAutocompleteIsEmpty(array $widget): bool {
+    $plugin = $this->selectPluginManager->createInstance('default:domain', ['target_type' => 'domain']);
+    $options = $plugin->countReferenceableEntities();
+    return $options === 0;
   }
 
 }

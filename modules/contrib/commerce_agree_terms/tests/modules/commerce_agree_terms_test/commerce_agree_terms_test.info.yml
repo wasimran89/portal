@@ -1,0 +1,11 @@
+name: 'Commerce Agree Terms Test'
+description: 'Helpers to test the configuration Commerce Agree Terms'
+type: module
+package: Testing
+dependencies:
+  - drupal:commerce_agree_terms
+
+# Information added by Drupal.org packaging script on 2026-03-26
+version: '2.0.3'
+project: 'commerce_agree_terms'
+datestamp: 1774514527

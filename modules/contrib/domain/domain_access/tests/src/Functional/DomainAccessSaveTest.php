@@ -3,13 +3,18 @@
 namespace Drupal\Tests\domain_access\Functional;
 
 use Drupal\Tests\domain\Functional\DomainTestBase;
+use Drupal\domain_access\DomainAccessManager;
 use Drupal\domain_access\DomainAccessManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for saving the domain access field elements.
  *
  * @group domain_access
  */
+#[Group('domain_access')]
+#[RunTestsInSeparateProcesses]
 class DomainAccessSaveTest extends DomainTestBase {
 
   /**
@@ -32,7 +37,7 @@ class DomainAccessSaveTest extends DomainTestBase {
    */
   public function testDomainAccessSave() {
     $storage = \Drupal::entityTypeManager()->getStorage('node');
-    // Save a node programatically.
+    // Save a node programmatically.
     $node = $storage->create([
       'type' => 'article',
       'title' => 'Test node',
@@ -47,11 +52,10 @@ class DomainAccessSaveTest extends DomainTestBase {
     $node = $storage->load(1);
 
     // Check that two values are set properly.
-    $manager = \Drupal::service('domain_access.manager');
-    $values = $manager->getAccessValues($node);
-    $this->assertTrue(count($values) === 1, 'Node saved with one domain records.');
-    $value = $manager->getAllValue($node);
-    $this->assertTrue(intval($value) === 1, 'Node saved to all affiliates.');
+    $values = DomainAccessManager::getAccessValues($node);
+    $this->assertCount(1, $values, 'Node saved with one domain records.');
+    $value = DomainAccessManager::getAllValue($node);
+    $this->assertTrue($value, 'Node saved to all affiliates.');
 
     // Save a node with different values.
     $node = $storage->create([
@@ -61,7 +65,7 @@ class DomainAccessSaveTest extends DomainTestBase {
       'status' => 1,
       DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD => [
         'example_com',
-        'one_example_com'
+        'one_example_com',
       ],
       DomainAccessManagerInterface::DOMAIN_ACCESS_ALL_FIELD => 0,
     ]);
@@ -69,10 +73,10 @@ class DomainAccessSaveTest extends DomainTestBase {
 
     // Load and check the node.
     $node = $storage->load(2);
-    $values = $manager->getAccessValues($node);
-    $this->assertTrue(count($values) === 2, 'Node saved with two domain records.');
-    $value = $manager->getAllValue($node);
-    $this->assertTrue(intval($value) === 0, 'Node not saved to all affiliates.');
+    $values = DomainAccessManager::getAccessValues($node);
+    $this->assertCount(2, $values, 'Node saved with two domain records.');
+    $value = DomainAccessManager::getAllValue($node);
+    $this->assertFalse($value, 'Node not saved to all affiliates.');
   }
 
 }

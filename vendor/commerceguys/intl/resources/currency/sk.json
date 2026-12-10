@@ -14,9 +14,6 @@
 	"AOA": {
 		"name": "angolská kwanza"
 	},
-	"ANG": {
-		"name": "antilský gulden"
-	},
 	"ARS": {
 		"name": "argentínske peso"
 	},
@@ -56,9 +53,6 @@
 	"BYN": {
 		"name": "bieloruský rubeľ"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "bolívijské boliviano"
 	},
@@ -76,9 +70,6 @@
 	},
 	"BND": {
 		"name": "brunejský dolár"
-	},
-	"BGN": {
-		"name": "bulharský lev"
 	},
 	"BIF": {
 		"name": "burundský frank"
@@ -209,6 +200,10 @@
 	"CVE": {
 		"name": "kapverdské escudo"
 	},
+	"XCG": {
+		"name": "karibský gulden",
+		"symbol": "Cg"
+	},
 	"QAR": {
 		"name": "katarský rial"
 	},
@@ -232,9 +227,6 @@
 	},
 	"CRC": {
 		"name": "kostarický colón"
-	},
-	"CUC": {
-		"name": "kubánske konvertibilné peso"
 	},
 	"CUP": {
 		"name": "kubánske peso"
@@ -373,9 +365,6 @@
 		"name": "seychelská rupia"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
 		"name": "sierraleonský leone"
 	},
 	"SGD": {
@@ -454,9 +443,6 @@
 	"UYU": {
 		"name": "uruguajské peso"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UZS": {
 		"name": "uzbecký sum"
 	},
@@ -480,7 +466,7 @@
 		"name": "západoafrický frank",
 		"symbol": "F CFA"
 	},
-	"ZWL": {
-		"name": "zimbabwiansky dolár (2009)"
+	"ZWG": {
+		"name": "zimbabwiansky zlatý"
 	}
 }

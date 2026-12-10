@@ -12,9 +12,10 @@ uid: null
 template: false
 archive: false
 id: test_element_autocomplete
-title: 'Test: Element: Autocomplete'
-description: 'Test element autocompletion.'
-category: 'Test: Element'
+title: 'Test: Element: Autocomplete CONTAINS'
+description: 'Test element autocompletion contains.'
+categories:
+  - 'Test: Element'
 elements: |
   autocomplete_off:
     '#type': email
@@ -26,6 +27,12 @@ elements: |
     '#autocomplete_items': country_names
     '#autocomplete_limit': 5
     '#autocomplete_match': 1
+  autocomplete_markup:
+    '#type': webform_autocomplete
+    '#title': 'autocomplete (markup option)'
+    '#autocomplete_items':
+      - 'Cherry <em>North</em> & South'
+    '#autocomplete_match': 1
   autocomplete_existing:
     '#type': webform_autocomplete
     '#title': 'autocomplete (existing)'
@@ -35,10 +42,10 @@ elements: |
     '#title': 'autocomplete (both)'
     '#autocomplete_items':
       - 'Example Item'
+      - 'Cherry <em>Configured</em> & South'
     '#autocomplete_existing': true
     '#autocomplete_limit': 5
     '#autocomplete_match': 1
-  
 css: ''
 javascript: ''
 settings:
@@ -126,6 +133,8 @@ settings:
   wizard_toggle: false
   wizard_toggle_show_label: ''
   wizard_toggle_hide_label: ''
+  wizard_page_type: container
+  wizard_page_title_tag: h2
   preview: 0
   preview_label: ''
   preview_title: ''

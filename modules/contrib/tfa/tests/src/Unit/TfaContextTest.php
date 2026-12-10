@@ -2,8 +2,6 @@
 
 namespace Drupal\Tests\tfa\Unit;
 
-use Drupal\user\UserStorageInterface;
-use Prophecy\PhpUnit\ProphecyTrait;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Config\ImmutableConfig;
 use Drupal\Tests\UnitTestCase;
@@ -13,6 +11,8 @@ use Drupal\tfa\TfaLoginPluginManager;
 use Drupal\tfa\TfaValidationPluginManager;
 use Drupal\user\UserDataInterface;
 use Drupal\user\UserInterface;
+use Drupal\user\UserStorageInterface;
+use Prophecy\PhpUnit\ProphecyTrait;
 
 /**
  * @coversDefaultClass \Drupal\tfa\TfaLoginContextTrait
@@ -82,17 +82,17 @@ class TfaContextTest extends UnitTestCase {
     $this->tfaValidationManager = $this->prophesize(TfaValidationPluginManager::class)->reveal();
     $this->tfaLoginManager = $this->prophesize(TfaLoginPluginManager::class)->reveal();
     $this->tfaSettings = $this->prophesize(ImmutableConfig::class)->reveal();
-    $this->configFactory = $this->prophesize(ConfigFactoryInterface::class);
-    $this->configFactory->get('tfa.settings')->willReturn($this->tfaSettings);
-    $this->configFactory = $this->configFactory->reveal();
+    $config_factory_mock = $this->prophesize(ConfigFactoryInterface::class);
+    $config_factory_mock->get('tfa.settings')->willReturn($this->tfaSettings);
+    $this->configFactory = $config_factory_mock->reveal();
 
-    $this->user = $this->prophesize(UserInterface::class);
-    $this->user->id()->willReturn(3);
-    $this->user = $this->user->reveal();
+    $user = $this->prophesize(UserInterface::class);
+    $user->id()->willReturn(3);
+    $this->user = $user->reveal();
 
-    $this->userStorage = $this->prophesize(UserStorageInterface::class);
-    $this->userStorage->load(3)->willReturn($this->user);
-    $this->userStorage = $this->userStorage->reveal();
+    $user_storage = $this->prophesize(UserStorageInterface::class);
+    $user_storage->load(3)->willReturn($this->user);
+    $this->userStorage = $user_storage->reveal();
 
     $this->userData = $this->prophesize(UserDataInterface::class)->reveal();
   }
@@ -218,6 +218,7 @@ class TfaContextTest extends UnitTestCase {
     // Not ready.
     $settings = $this->prophesize(ImmutableConfig::class);
     $settings->get('default_validation_plugin')->willReturn(FALSE);
+    $settings->get('allowed_validation_plugins')->willReturn([]);
     $config_factory = $this->prophesize(ConfigFactoryInterface::class);
     $config_factory->get('tfa.settings')->willReturn($settings->reveal());
     $this->configFactory = $config_factory->reveal();
@@ -226,6 +227,7 @@ class TfaContextTest extends UnitTestCase {
 
     // Is ready.
     $settings->get('default_validation_plugin')->willReturn('foo');
+    $settings->get('allowed_validation_plugins')->willReturn(['foo' => 'foo']);
     $config_factory = $this->prophesize(ConfigFactoryInterface::class);
     $config_factory->get('tfa.settings')->willReturn($settings->reveal());
     $this->configFactory = $config_factory->reveal();

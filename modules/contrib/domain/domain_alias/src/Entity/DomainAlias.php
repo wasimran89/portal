@@ -2,48 +2,50 @@
 
 namespace Drupal\domain_alias\Entity;
 
-use Drupal\domain_alias\DomainAliasInterface;
 use Drupal\Core\Config\Entity\ConfigEntityBase;
 use Drupal\Core\Entity\EntityStorageInterface;
+use Drupal\domain_alias\DomainAliasInterface;
 
 /**
  * Defines the domain alias entity.
  *
  * @ConfigEntityType(
- *   id = "domain_alias",
- *   label = @Translation("Domain alias"),
- *   module = "domain_alias",
- *   handlers = {
- *     "storage" = "Drupal\domain_alias\DomainAliasStorage",
- *     "access" = "Drupal\domain_alias\DomainAliasAccessControlHandler",
- *     "list_builder" = "Drupal\domain_alias\DomainAliasListBuilder",
- *     "form" = {
- *       "default" = "Drupal\domain_alias\Form\DomainAliasForm",
- *       "edit" = "Drupal\domain_alias\Form\DomainAliasForm",
- *       "delete" = "Drupal\domain_alias\Form\DomainAliasDeleteForm"
- *     }
- *   },
- *   config_prefix = "alias",
- *   admin_permission = "administer domain aliases",
- *   entity_keys = {
- *     "id" = "id",
- *     "domain_id" = "domain_id",
- *     "label" = "pattern",
- *     "uuid" = "uuid",
- *     "environment" = "environment",
- *   },
- *   links = {
- *     "delete-form" = "/admin/config/domain/alias/delete/{domain_alias}",
- *     "edit-form" = "/admin/config/domain/alias/edit/{domain_alias}",
- *   },
- *   config_export = {
- *     "id",
- *     "domain_id",
- *     "pattern",
- *     "redirect",
- *     "environment",
- *   }
- * )
+ *    id = "domain_alias",
+ *    label = @Translation("Domain alias"),
+ *    module = "domain_alias",
+ *    handlers = {
+ *      "storage" = "Drupal\domain_alias\DomainAliasStorage",
+ *      "access" = "Drupal\domain_alias\DomainAliasAccessControlHandler",
+ *      "list_builder" = "Drupal\domain_alias\DomainAliasListBuilder",
+ *      "form" = {
+ *        "default" = "Drupal\domain_alias\Form\DomainAliasForm",
+ *        "edit" = "Drupal\domain_alias\Form\DomainAliasForm",
+ *        "delete" = "Drupal\domain_alias\Form\DomainAliasDeleteForm"
+ *      }
+ *    },
+ *    config_prefix = "alias",
+ *    admin_permission = "administer domain aliases",
+ *    entity_keys = {
+ *      "id" = "id",
+ *      "domain_id" = "domain_id",
+ *      "label" = "pattern",
+ *      "uuid" = "uuid",
+ *      "environment" = "environment",
+ *      "weight" = "weight"
+ *    },
+ *    links = {
+ *      "delete-form" = "/admin/config/domain/alias/delete/{domain_alias}",
+ *      "edit-form" = "/admin/config/domain/alias/edit/{domain_alias}",
+ *    },
+ *    config_export = {
+ *      "id",
+ *      "domain_id",
+ *      "pattern",
+ *      "redirect",
+ *      "environment",
+ *      "weight",
+ *    }
+ *  )
  */
 class DomainAlias extends ConfigEntityBase implements DomainAliasInterface {
 
@@ -90,6 +92,26 @@ class DomainAlias extends ConfigEntityBase implements DomainAliasInterface {
   protected $environment;
 
   /**
+   * The weight of the domain alias.
+   *
+   * @var int
+   *
+   * @see \Drupal\domain_alias\DomainAliasStorage::loadByEnvironmentMatch()
+   */
+  protected $weight = 0;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function preCreate(EntityStorageInterface $storage, array &$values) {
+    parent::preCreate($storage, $values);
+    $count = $storage->getQuery()->accessCheck(FALSE)->count()->execute();
+    $values += [
+      'weight' => $count + 1,
+    ];
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function getPattern() {
@@ -100,7 +122,7 @@ class DomainAlias extends ConfigEntityBase implements DomainAliasInterface {
    * {@inheritdoc}
    */
   public function getEnvironment() {
-    return !empty($this->environment) ? $this->environment : 'default';
+    return $this->environment ?? 'default';
   }
 
   /**
@@ -116,7 +138,7 @@ class DomainAlias extends ConfigEntityBase implements DomainAliasInterface {
   public function getDomain() {
     $storage = \Drupal::entityTypeManager()->getStorage('domain');
     $domains = $storage->loadByProperties(['domain_id' => $this->domain_id]);
-    return $domains ? current($domains) : NULL;
+    return count($domains) > 0 ? current($domains) : NULL;
   }
 
   /**
@@ -134,7 +156,7 @@ class DomainAlias extends ConfigEntityBase implements DomainAliasInterface {
     // Invalidate cache tags relevant to domains.
     \Drupal::service('cache_tags.invalidator')->invalidateTags([
       'rendered',
-      'url.site'
+      'url.site',
     ]);
   }
 

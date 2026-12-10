@@ -16,6 +16,7 @@ use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Asset\AttachedAssetsInterface;
 use Drupal\Component\Utility\Xss;
 use Drupal\eu_cookie_compliance\PersonalInformationFormInterface;
+use Drupal\smart_ip\SmartIp;
 
 /**
  * Implements hook_help().
@@ -45,6 +46,23 @@ function eu_cookie_compliance_help($route_name, RouteMatchInterface $route_match
       $output .= '<p><code>Drupal.eu_cookie_compliance.hasAgreed()</code></p>';
 
       return ['#markup' => $output];
+  }
+}
+
+/**
+ * Implements hook_module_implements_alter().
+ */
+function eu_cookie_compliance_module_implements_alter(&$implementations, $hook) {
+  switch ($hook) {
+    case 'js_alter':
+    case 'page_attachments':
+    case 'page_attachments_alter':
+      // Ensure that the module is the last one to be run.
+      // Avoids edge cases where a script is added after the module alters the scripts.
+      $group = $implementations['eu_cookie_compliance'];
+      unset($implementations['eu_cookie_compliance']);
+      $implementations['eu_cookie_compliance'] = $group;
+      break;
   }
 }
 
@@ -152,28 +170,7 @@ function eu_cookie_compliance_page_attachments(&$variables) {
     $hide_the_banner = TRUE;
   }
 
-  $language = \Drupal::languageManager()->getCurrentLanguage();
-
-  // Start building out a cache tag.
-  $cid = 'eu_cookie_compliance_data:' . $language->getId();
-
-  // Check if the domain should be added to the cache tag.
-  $moduleHandler = \Drupal::service('module_handler');
-  if ($moduleHandler->moduleExists('domain') && count(\Drupal::entityTypeManager()->getStorage('domain')->getQuery()->range(0, 1)->execute()) > 0) {
-    $cid .= ':' . \Drupal::service('domain.negotiator')->getActiveId();
-  }
-  // Add the current theme to the cache tag.
-  $cid .= ':' . \Drupal::service('theme.manager')->getActiveTheme()->getName();
-  // Allow other modules to alter the cache id.
-  \Drupal::moduleHandler()->alter('eu_cookie_compliance_cid', $cid);
-
-  if ($cache = \Drupal::cache('render')->get($cid)) {
-    $data = $cache->data;
-  }
-  else {
-    $data = eu_cookie_compliance_build_data();
-    \Drupal::cache('render')->set($cid, $data, Cache::PERMANENT, $config->getCacheTags());
-  }
+  $data = eu_cookie_compliance_build_data();
 
   $system_theme = \Drupal::config('system.theme')->get('default');
   $theme_object = \Drupal::service('theme_handler')->listInfo()[$system_theme];
@@ -231,36 +228,7 @@ function eu_cookie_compliance_page_attachments(&$variables) {
     }
     else {
       \Drupal::messenger()
-        ->addError(t('Could not read the EU Cookie Compliance JavaScript file that is used to handle disabled scripts. There may be a problem with your file system or the file may be missing. Try accessing the EU Cookie Compliance settings page and re-save the form.'));
-    }
-  }
-  // Add inline javascript.
-  $disabled_javascripts = $config->get('disabled_javascripts');
-  // Initialize a variable to keep libraries to we wish to disable.
-  $libraries_to_disable = [];
-  if ($disabled_javascripts != '') {
-    $disabled_javascripts = _eu_cookie_compliance_explode_multiple_lines($disabled_javascripts);
-    $disabled_javascripts = array_filter($disabled_javascripts, 'strlen');
-
-    foreach ($disabled_javascripts as $key => $script) {
-      $parts = explode('%3A', $script);
-      if (count($parts) > 1) {
-        $script = implode(':', $parts);
-      }
-
-      if (strpos($script, '%7C') !== FALSE) {
-        // Swallow a notice in case there are no behavior or library names.
-        @list($script, $attach_name, $library_name) = explode('%7C', $script);
-
-        // Store the library name.
-        if ($library_name) {
-          $libraries_to_disable[] = $library_name;
-        }
-      }
-
-      // Store the actual script name, since we will need it later.
-      $disabled_javascripts[$key] = $script;
-
+        ->addError(t('Could not read the EU Cookie Compliance JavaScript file that is used to handle disabled scripts. There may be a problem with your file system or the file may be missing. Try accessing the <a href=":url">EU Cookie Compliance settings page</a> and re-save the form.', [':url' => Url::fromRoute('eu_cookie_compliance.settings')->toString()]));
     }
   }
 
@@ -278,35 +246,6 @@ function eu_cookie_compliance_page_attachments(&$variables) {
   $variables['#cache']['tags'] = Cache::mergeTags($cache_tags, $config->getCacheTags());
   $category_cache_tags = \Drupal::entityTypeManager()->getStorage('cookie_category')->getEntityType()->getListCacheTags();
   $variables['#cache']['tags'] = Cache::mergeTags($variables['#cache']['tags'], $category_cache_tags);
-
-  if (!empty($disabled_javascripts)) {
-    // Check if disabled scripts are in page html_head.
-    $disabled_javascripts = array_filter($disabled_javascripts);
-
-    foreach ($variables['#attached']['html_head'] as $index => $asset) {
-      $is_script = !empty($asset[0]['#type']) && $asset[0]['#type'] === 'html_tag' && $asset[0]['#tag'] === 'script';
-      $is_src = !empty($asset[0]['#attributes']['src']);
-      if (!$is_script || !$is_src) {
-        continue;
-      }
-      $src = $asset[0]['#attributes']['src'];
-      $src = preg_replace('/\.js\?[^"]+/', '.js', $src);
-      $src = preg_replace('/^\//', '', $src);
-      if (strpos($src, 'http') !== 0 && strpos($src, '//') !== 0) {
-        $src = '/' . $src;
-      }
-      if (in_array($src, $disabled_javascripts)) {
-        $variables['#attached']['html_head'][$index][0]['#access'] = FALSE;
-      }
-    }
-
-    // Remove libraries if they match the ones that we want to exclude.
-    foreach ($variables['#attached']['library'] as $index => $library) {
-      if (in_array($library, $libraries_to_disable)) {
-        unset($variables['#attached']['library'][$index]);
-      }
-    }
-  }
 }
 
 /**
@@ -396,7 +335,10 @@ function eu_cookie_compliance_build_data() {
         'legacy' => 'eu_cookie_compliance_popup_info_consent_default',
         'new' => 'eu_cookie_compliance_popup_info',
       ];
-      $popup_info_template = $info_templates[$config->get('popup_info_template')];
+
+      if ($config->get('popup_info_template')) {
+        $popup_info_template = $info_templates[$config->get('popup_info_template')];
+      }
       break;
 
     case 'opt_in':
@@ -789,6 +731,7 @@ function eu_cookie_compliance_user_in_eu() {
   if (\Drupal::moduleHandler()->moduleExists('smart_ip')) {
     /** @var \Drupal\smart_ip\SmartIpLocation $location_service */
     $location_service = \Drupal::service('smart_ip.smart_ip_location');
+    SmartIp::query($ip_address);
     $country_code = $location_service->get('countryCode');
   }
   // Try to get country_code by geoip module.
@@ -805,7 +748,7 @@ function eu_cookie_compliance_user_in_eu() {
     $country_code = $_SERVER['HTTP_CF_IPCOUNTRY'];
   }
 
-  if (in_array($country_code, $eu_countries) || $country_code == '' || $country_code == '-') {
+  if (in_array($country_code, $eu_countries) || $country_code === '' || $country_code === '-') {
     $geoip_match = TRUE;
   }
 
@@ -819,11 +762,14 @@ function eu_cookie_compliance_user_in_eu() {
  * Implements hook_js_alter().
  */
 function eu_cookie_compliance_js_alter(&$javascript, AttachedAssetsInterface $assets) {
-  $config = \Drupal::config('eu_cookie_compliance.settings');
-  $disabled_javascripts = $config->get('disabled_javascripts');
-  $disabled_javascripts = _eu_cookie_compliance_explode_multiple_lines($disabled_javascripts);
+  if (empty($javascript)) {
+    return;
+  }
 
-  $exclude_paths = explode(PHP_EOL, $config->get('exclude_paths'));
+  $config = \Drupal::config('eu_cookie_compliance.settings');
+
+  $exclude_paths_value = $config->get('exclude_paths');
+  $exclude_paths = !is_null($exclude_paths_value) ? explode(PHP_EOL, $exclude_paths_value) : [];
   $current_path = \Drupal::service('path.current')->getPath();
 
   $path_is_excluded = FALSE;
@@ -853,23 +799,25 @@ function eu_cookie_compliance_js_alter(&$javascript, AttachedAssetsInterface $as
   }
 
   if ($path_is_excluded === FALSE) {
-    foreach ($disabled_javascripts as $script) {
-      // Remove 'category:' if present.
-      $parts = explode('%3A', $script);
-      if (count($parts) > 2) {
-        array_shift($parts);
-        $script = implode(':', $parts);
-      }
-      else {
-        $script = end($parts);
-      }
-      // Parse the string and drop the parameter that is a behavior name.
-      if (strpos($script, '%7C') !== FALSE) {
-        @list($script) = explode('%7C', $script);
-      }
-      _eu_cookie_compliance_convert_relative_uri($script);
+    $disabled_scripts = $config->get('disabled_javascripts');
+    $js_manager = \Drupal::service('eu_cookie_compliance.disabled_javascript_manager');
+    $disabled_items = $js_manager->parse($disabled_scripts);
 
-      unset($javascript[$script]);
+    foreach ($disabled_items['disabled_js'] as $disabled_javascript) {
+      $script_name = $disabled_javascript['script'];
+      unset($javascript[$script_name]);
+    }
+
+    if ($disabled_items['disabled_libraries']) {
+      // Remove libraries if they match the ones that we want to exclude.
+      $libraries = $assets->getLibraries();
+      foreach ($disabled_items['disabled_libraries'] as $disabled_library) {
+        $index = array_search($disabled_library, $libraries, TRUE);
+        if ($index !== FALSE) {
+          unset($libraries[$index]);
+        }
+      }
+      $assets->setLibraries($libraries);
     }
   }
 
@@ -880,28 +828,26 @@ function eu_cookie_compliance_js_alter(&$javascript, AttachedAssetsInterface $as
  */
 function eu_cookie_compliance_page_attachments_alter(array &$attachments) {
   $config = Drupal::config('eu_cookie_compliance.settings');
-  $disabled_javascripts = $config->get('disabled_javascripts');
-  $disabled_javascripts = _eu_cookie_compliance_explode_multiple_lines($disabled_javascripts);
+  $disabled_scripts = $config->get('disabled_javascripts');
 
-  foreach ($disabled_javascripts as $script) {
-    // Remove 'category:' if present.
-    $parts = explode('%3A', $script);
-    // The script can use filesystem stream wrappers, so considerate them.
-    if (count($parts) > 2) {
-      array_shift($parts);
-      $script = implode(':', $parts);
-    }
-    else {
-      $script = end($parts);
-    }
+  /* Get the unverified scripts that may not exist on a page */
+  $unverified_scripts = [];
+  $js_manager = \Drupal::service('eu_cookie_compliance.disabled_javascript_manager');
 
-    // Parse the string and drop the parameter that is a behavior name.
-    if (strpos($script, '%7C') !== FALSE) {
-      @list($script) = explode('%7C', $script);
-    }
+  $all_js = $js_manager->collect_js($attachments['#attached']);
+  $disabled_items = $js_manager->parse($disabled_scripts);
+
+  foreach ($disabled_items['disabled_js'] as $disabled_javascript) {
+    $script = $disabled_javascript['script'];
+
+    // Avoid the prefix of a '/'
+    $original_script = $script;
     if (!UrlHelper::isExternal($script)) {
-      _eu_cookie_compliance_convert_relative_uri($script);
       $script = '/' . $script;
+    }
+
+    if (!in_array($original_script, $all_js)) {
+      $unverified_scripts[] = $script;
     }
 
     if (!empty($attachments['#attached']['html_head'])) {
@@ -925,28 +871,16 @@ function eu_cookie_compliance_page_attachments_alter(array &$attachments) {
       }
     }
   }
-}
 
-/**
- * Splits a return delimited text string into an array.
- *
- * @param string $text
- *   Text to split.
- *
- * @return array
- *   Text split into an array.
- */
-function _eu_cookie_compliance_explode_multiple_lines($text) {
-  $text = explode("\r\n", $text);
-  if (count($text) == 1) {
-    $text = explode("\r", $text[0]);
-  }
-  if (count($text) == 1) {
-    $text = explode("\n", $text[0]);
+  // Remove libraries if they match the ones that we want to exclude.
+  foreach ($disabled_items['disabled_libraries'] as $disabled_library) {
+    $index = array_search($disabled_library, $attachments['#attached']['library'], TRUE);
+    if ($index !== FALSE) {
+      unset($attachments['#attached']['library'][$index]);
+    }
   }
 
-  array_walk($text, '_eu_cookie_compliance_convert_relative_uri');
-  return $text;
+  $attachments['#attached']['drupalSettings']['eu_cookie_compliance']['unverified_scripts'] = $unverified_scripts;
 }
 
 /**
@@ -960,32 +894,15 @@ function eu_cookie_compliance_module_set_weight() {
   // Allow other modules to exclude themselves.
   \Drupal::moduleHandler()->alter('eu_cookie_compliance_module_weight_exclude', $exclude_modules);
 
-  $extension_config = \Drupal::configFactory()->get('core.extension');
+  $installed_modules = \Drupal::service('extension.list.module')->getAllInstalledInfo();
+  $modules_weight = \Drupal::configFactory()->get('core.extension')->get('module');
   // Loop through all installed modules to find the highest weight.
-  foreach ($extension_config->get('module') as $module_name => $module_weight) {
-    if ($module_weight > $weight && !in_array($module_name, $exclude_modules)) {
-      $weight = $module_weight + 1;
+  foreach ($installed_modules as $filename => $module_info) {
+    if (!isset($module_info['hidden']) && $modules_weight[$filename] > $weight && !in_array($filename, $exclude_modules)) {
+      $weight = $modules_weight[$filename] + 1;
     }
   }
   module_set_weight('eu_cookie_compliance', $weight);
-}
-
-/**
- * Convert uri to relative path.
- *
- * Example public://file.js to /sites/default/files/file.js.
- *
- * @param string $element
- *   Url to transform.
- */
-function _eu_cookie_compliance_convert_relative_uri(&$element) {
-  if ((float) \Drupal::VERSION < 9.3) {
-    $element = preg_replace('/^\//', '', file_url_transform_relative(file_create_url($element)));
-  }
-  else {
-    $url = \Drupal::service('file_url_generator')->generateString($element);
-    $element = preg_replace('/^\//', '', $url);
-  }
 }
 
 /**

@@ -16,6 +16,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Drupal\Core\Path\PathMatcherInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Render\RendererInterface;
+use Drupal\lang_dropdown\LanguageDropdownConstants;
 
 /**
  * Language Switch Form.
@@ -62,6 +64,13 @@ class LanguageDropdownForm extends FormBase {
   protected $moduleHandler;
 
   /**
+   * The renderer service.
+   *
+   * @var Drupal\Core\Render\RendererInterface
+   */
+  protected $renderer;
+
+  /**
    * {@inheritdoc}
    */
   public function getFormId() {
@@ -81,13 +90,16 @@ class LanguageDropdownForm extends FormBase {
    *   The current route match.
    * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
    *   The module handler.
+   * @param \Drupal\Core\Render\RendererInterface $renderer
+   *   The Renderer
    */
-  public function __construct(LanguageManagerInterface $language_manager, RequestStack $request_stack, PathMatcherInterface $path_matcher, RouteMatchInterface $route_match, ModuleHandlerInterface $module_handler) {
+  public function __construct(LanguageManagerInterface $language_manager, RequestStack $request_stack, PathMatcherInterface $path_matcher, RouteMatchInterface $route_match, ModuleHandlerInterface $module_handler, RendererInterface $renderer) {
     $this->languageManager = $language_manager;
     $this->requestStack = $request_stack;
     $this->pathMatcher = $path_matcher;
     $this->routeMatch = $route_match;
     $this->moduleHandler = $module_handler;
+    $this->renderer = $renderer;
   }
 
   /**
@@ -99,19 +111,20 @@ class LanguageDropdownForm extends FormBase {
       $container->get('request_stack'),
       $container->get('path.matcher'),
       $container->get('current_route_match'),
-      $container->get('module_handler')
+      $container->get('module_handler'),
+      $container->get('renderer')
     );
   }
 
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state, array $languages = [], $type = '', array $settings = []) {
+  public function buildForm(array $form, FormStateInterface $form_state, array $languages = [], $type = Language::TYPE_URL, array $settings = []) {
     $this->languages = $languages;
     $this->type = $type;
     $this->settings = $settings;
 
-    $language_url = $this->languageManager->getCurrentLanguage(Language::TYPE_URL);
+    $language_url = $this->languageManager->getCurrentLanguage($this->type);
 
     $unique_id = Html::getId('lang_dropdown_form');
 
@@ -145,18 +158,24 @@ class LanguageDropdownForm extends FormBase {
       // Build the options in an associative array,
       // so it will be ready for #options in select form element.
       switch ($this->settings['display']) {
-        case LANGDROPDOWN_DISPLAY_TRANSLATED:
+        case LanguageDropdownConstants::LANGDROPDOWN_DISPLAY_TRANSLATED:
         default:
           $options += [$lang_code => $this->t($language->getName())];
           break;
 
-        case LANGDROPDOWN_DISPLAY_NATIVE:
+        case LanguageDropdownConstants::LANGDROPDOWN_DISPLAY_NATIVE:
           $native_language = $this->languageManager->getNativeLanguages()[$lang_code];
           $options += [$lang_code => $native_language->getName()];
           break;
 
-        case LANGDROPDOWN_DISPLAY_LANGCODE:
+        case LanguageDropdownConstants::LANGDROPDOWN_DISPLAY_LANGCODE:
           $options += [$lang_code => $lang_code];
+          break;
+
+        case LanguageDropdownConstants::LANGDROPDOWN_DISPLAY_SELFTRANSLATED:
+          $native_language = $this->languageManager->getNativeLanguages()[$lang_code];
+          $native_language_translated = $this->t($native_language->getName(), [], ['langcode' => $lang_code]);
+          $options += [$lang_code => $native_language_translated];
           break;
       }
 
@@ -193,7 +212,7 @@ class LanguageDropdownForm extends FormBase {
       if (isset($this->settings['widget']) && $this->moduleHandler->moduleExists('languageicons')) {
         $languageicons_config = $this->configFactory()->get('languageicons.settings');
         $languageicons_path = $languageicons_config->get('path');
-        $js_settings['languageicons'][$lang_code] = file_create_url(str_replace('*', $lang_code, $languageicons_path));
+        $js_settings['languageicons'][$lang_code] = \Drupal::service('file_url_generator')->generateAbsoluteString(str_replace('*', $lang_code, $languageicons_path));
       }
     }
 
@@ -210,11 +229,11 @@ class LanguageDropdownForm extends FormBase {
         '#language' => $language,
         '#title' => $language->getName(),
       ];
-      $selected_option_language_icon = \Drupal::service('renderer')->renderPlain($selected_option_language_icon);
+      $selected_option_language_icon = $this->renderer->renderPlain($selected_option_language_icon);
     }
 
     // Add required files and settings for JS widget.
-    if ($this->settings['widget'] == LANGDROPDOWN_MSDROPDOWN) {
+    if ($this->settings['widget'] == LanguageDropdownConstants::LANGDROPDOWN_MSDROPDOWN) {
       $js_settings += [
         'widget' => 'msdropdown',
         'visibleRows' => $this->settings['msdropdown']['visible_rows'],
@@ -242,7 +261,7 @@ class LanguageDropdownForm extends FormBase {
       $form['#attached']['library'][] = 'lang_dropdown/ms-dropdown';
       $form['#attached']['drupalSettings']['lang_dropdown'][$unique_id] = $js_settings;
     }
-    elseif ($this->settings['widget'] == LANGDROPDOWN_CHOSEN) {
+    elseif ($this->settings['widget'] == LanguageDropdownConstants::LANGDROPDOWN_CHOSEN) {
       $js_settings += [
         'widget' => 'chosen',
         'disable_search' => $this->settings['chosen']['disable_search'],
@@ -252,7 +271,7 @@ class LanguageDropdownForm extends FormBase {
       $form['#attached']['library'][] = 'lang_dropdown/chosen';
       $form['#attached']['drupalSettings']['lang_dropdown'][$unique_id] = $js_settings;
     }
-    elseif ($this->settings['widget'] == LANGDROPDOWN_DDSLICK) {
+    elseif ($this->settings['widget'] == LanguageDropdownConstants::LANGDROPDOWN_DDSLICK) {
       $form['#attached']['library'][] = 'lang_dropdown/ddslick';
       $selected_skin = $this->settings['ddslick']['skin'];
       $js_settings += [
@@ -335,16 +354,14 @@ class LanguageDropdownForm extends FormBase {
       return;
     }
 
-    $route = $this->pathMatcher->isFrontPage() ? '<front>' : '<current>';
-    $url = Url::fromRoute($route);
-    $languages = $this->languageManager->getLanguageSwitchLinks($type, $url);
+    $languages = $this->languageManager->getLanguageSwitchLinks($type, Url::fromRouteMatch(\Drupal::routeMatch()));
 
     $language = $languages->links[$language_code];
 
     $newurl = (isset($language['url']) && $tohome == 0) ? $language['url'] : Url::fromRoute('<front>');
 
     if (!isset($language['query'])) {
-      $language['query'] = $this->requestStack->query->all();
+      $language['query'] = $this->requestStack->getCurrentRequest()->query->all();
     }
 
     $url = new Url($newurl->getRouteName(), $newurl->getRouteParameters(), $language);

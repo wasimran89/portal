@@ -14,7 +14,8 @@ archive: false
 id: test_element_validate_unique
 title: 'Test: Element: Validate Unique'
 description: 'Test #unique element validation support.'
-category: 'Test: Element'
+categories:
+  - 'Test: Element'
 elements: |
   unique_textfield:
     '#type': textfield
@@ -48,6 +49,11 @@ elements: |
     '#title': unique_error_html
     '#unique': true
     '#unique_error': 'unique_error <em>error message</em>.'
+  unique_textfield_false:
+    '#type': textfield
+    '#title': unique_textfield_false
+    '#unique': false
+    '#unique_error': 'unique_textfield_false error message.'
   unique_multiple:
     '#type': checkboxes
     '#title': unique_multiple
@@ -56,7 +62,6 @@ elements: |
     '#options':
       1: one
       2: two
-  
 css: ''
 javascript: ''
 settings:
@@ -144,6 +149,8 @@ settings:
   wizard_toggle: false
   wizard_toggle_show_label: ''
   wizard_toggle_hide_label: ''
+  wizard_page_type: container
+  wizard_page_title_tag: h2
   preview: 0
   preview_label: ''
   preview_title: ''

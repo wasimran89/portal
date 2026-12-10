@@ -4,6 +4,7 @@ namespace Drupal\webform\Form;
 
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Html;
+use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Ajax\AjaxResponse;
 use Drupal\Core\Ajax\AnnounceCommand;
 use Drupal\Core\Ajax\HtmlCommand;
@@ -163,9 +164,8 @@ trait WebformAjaxFormTrait {
     $form['#form_wrapper_id'] = $wrapper_id;
 
     $form += ['#prefix' => '', '#suffix' => ''];
-    $form['#prefix'] .= '<span id="' . $wrapper_id . '-content"></span>';
-    $form['#prefix'] .= '<div' . $wrapper_attributes . '>';
-    $form['#suffix'] = '</div>' . $form['#suffix'];
+    $form['#prefix'] .= '<div id="' . $wrapper_id . '-content" tabindex="-1"><div' . $wrapper_attributes . '>';
+    $form['#suffix'] = '</div></div>' . $form['#suffix'];
 
     // Add Ajax library which contains 'Scroll to top' Ajax command and
     // Ajax callback for confirmation back to link.
@@ -364,7 +364,17 @@ trait WebformAjaxFormTrait {
     // Always check the ?destination which is used by the off-canvas/system tray.
     if ($this->getRequest()->get('destination')) {
       $destination = $this->getRedirectDestination()->get();
-      return (strpos($destination, $destination) === 0) ? $destination : base_path() . $destination;
+      // Only allow local paths from the request. Browser URL parsing can turn
+      // whitespace or backslashes into an external redirect.
+      if (is_string($destination)
+        && $destination !== ''
+        && $destination === trim($destination)
+        && !preg_match('/[\x00-\x1F\x7F]/', $destination)
+        && !str_contains($destination, '\\')
+        && !UrlHelper::isExternal($destination)
+        && !preg_match('/^[a-z][a-z0-9+.-]*:/i', $destination)) {
+        return str_starts_with($destination, '/') ? $destination : base_path() . $destination;
+      }
     }
 
     // ISSUE:

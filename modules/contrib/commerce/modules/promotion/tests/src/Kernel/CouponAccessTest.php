@@ -58,7 +58,7 @@ class CouponAccessTest extends OrderKernelTestBase {
     $collection_url = $coupon->toUrl('collection');
     $access_manager = \Drupal::accessManager();
 
-    $account = $this->createUser([], ['access administration pages']);
+    $account = $this->createUser(['access administration pages']);
     $this->assertFalse($coupon->access('view', $account));
     $this->assertFalse($coupon->access('update', $account));
     $this->assertFalse($coupon->access('delete', $account));
@@ -66,7 +66,7 @@ class CouponAccessTest extends OrderKernelTestBase {
     $this->assertFalse($promotion->access('update', $account));
     $this->assertFalse($access->isAllowed());
 
-    $account = $this->createUser([], ['view commerce_promotion']);
+    $account = $this->createUser(['view commerce_promotion']);
     $this->assertTrue($coupon->access('view', $account));
     $this->assertFalse($coupon->access('update', $account));
     $this->assertFalse($coupon->access('delete', $account));
@@ -74,7 +74,7 @@ class CouponAccessTest extends OrderKernelTestBase {
     $this->assertFalse($promotion->access('update', $account));
     $this->assertFalse($access->isAllowed());
 
-    $account = $this->createUser([], ['update any commerce_promotion']);
+    $account = $this->createUser(['update any commerce_promotion']);
     $this->assertFalse($coupon->access('view', $account));
     $this->assertTrue($coupon->access('update', $account));
     $this->assertTrue($coupon->access('delete', $account));
@@ -82,7 +82,7 @@ class CouponAccessTest extends OrderKernelTestBase {
     $this->assertTrue($promotion->access('update', $account));
     $this->assertTrue($access->isAllowed());
 
-    $account = $this->createUser([], ['administer commerce_promotion']);
+    $account = $this->createUser(['administer commerce_promotion']);
     $this->assertTrue($coupon->access('view', $account));
     $this->assertTrue($coupon->access('update', $account));
     $this->assertTrue($coupon->access('delete', $account));
@@ -97,14 +97,52 @@ class CouponAccessTest extends OrderKernelTestBase {
   public function testCreateAccess() {
     $access_control_handler = \Drupal::entityTypeManager()->getAccessControlHandler('commerce_promotion_coupon');
 
-    $account = $this->createUser([], ['access content']);
+    $account = $this->createUser(['access content']);
     $this->assertFalse($access_control_handler->createAccess('test', $account));
 
-    $account = $this->createUser([], ['update any commerce_promotion']);
+    $account = $this->createUser(['update any commerce_promotion']);
     $this->assertTrue($access_control_handler->createAccess('test', $account));
 
-    $account = $this->createUser([], ['administer commerce_promotion']);
+    $account = $this->createUser(['administer commerce_promotion']);
     $this->assertTrue($access_control_handler->createAccess('test', $account));
+  }
+
+  /**
+   * @covers ::checkFieldAccess
+   */
+  public function testFieldAccess() {
+    $owner = $this->createUser([
+      'view commerce_promotion',
+      'update own commerce_promotion',
+    ]);
+    $promotion = Promotion::create([
+      'order_types' => ['default'],
+      'stores' => [$this->store->id()],
+      'uid' => $owner->id(),
+      'status' => TRUE,
+    ]);
+    $promotion->save();
+    /** @var \Drupal\commerce_promotion\Entity\CouponInterface $coupon */
+    $coupon = Coupon::create([
+      'promotion_id' => $promotion->id(),
+      'code' => $this->randomMachineName(),
+      'status' => TRUE,
+    ]);
+    $coupon->save();
+
+    // Users who can update their own promotions can update their coupons,
+    // but can't move them to another promotion.
+    $this->assertTrue($coupon->access('update', $owner));
+    $this->assertTrue($coupon->get('code')->access('edit', $owner));
+    $this->assertTrue($coupon->get('status')->access('edit', $owner));
+    $this->assertFalse($coupon->get('promotion_id')->access('edit', $owner));
+    $this->assertTrue($coupon->get('promotion_id')->access('view', $owner));
+
+    $account = $this->createUser(['update any commerce_promotion']);
+    $this->assertTrue($coupon->get('promotion_id')->access('edit', $account));
+
+    $account = $this->createUser(['administer commerce_promotion']);
+    $this->assertTrue($coupon->get('promotion_id')->access('edit', $account));
   }
 
 }

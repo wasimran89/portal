@@ -2,9 +2,12 @@
 
 namespace Drupal\commerce_authnet\PluginForm\AcceptJs;
 
-use Drupal\Core\Form\FormStateInterface;
 use Drupal\commerce_payment\PluginForm\PaymentGatewayFormBase;
+use Drupal\Core\Form\FormStateInterface;
 
+/**
+ * Payment approve form for Accept.js.
+ */
 class PaymentApproveForm extends PaymentGatewayFormBase {
 
   /**

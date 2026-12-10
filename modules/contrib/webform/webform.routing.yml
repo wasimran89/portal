@@ -64,13 +64,11 @@ webform.config.advanced:
   requirements:
     _permission: 'administer webform'
 
-# Add-ons
-
-webform.addons:
-  path: '/admin/structure/webform/addons'
+webform.config.repair:
+  path: '/admin/structure/webform/config/repair'
   defaults:
-    _controller: '\Drupal\webform\Controller\WebformAddonsController::index'
-    _title: 'Webforms: Add-ons'
+    _form: '\Drupal\webform\Form\AdminConfig\WebformAdminConfigRepairForm'
+    _title: 'Webforms: Repair webform configuration'
   requirements:
     _permission: 'administer webform'
 
@@ -90,6 +88,23 @@ webform.help.video:
     _form: '\Drupal\webform\Form\WebformHelpVideoForm'
   requirements:
     _permission: 'access content'
+
+# Assets
+webform.assets.javascript:
+  path: '/webform/assets/global.js'
+  defaults:
+    _controller: '\Drupal\webform\Controller\WebformAssetsController::javascript'
+  requirements:
+    # Global JavaScript is available to all users.
+    _access: 'TRUE'
+
+webform.assets.css:
+  path: '/webform/assets/global.css'
+  defaults:
+    _controller: '\Drupal\webform\Controller\WebformAssetsController::css'
+  requirements:
+    # Global CSS is available to all users.
+    _access: 'TRUE'
 
 # Forms
 
@@ -134,14 +149,14 @@ entity.webform.access_denied:
     _access: 'TRUE'
 
 entity.webform.assets.javascript:
-  path: '/webform/javascript/{webform}'
+  path: '/webform/javascript/{webform}/custom.js'
   defaults:
     _controller: '\Drupal\webform\Controller\WebformEntityController::javascript'
   requirements:
     _entity_access: 'webform.view'
 
 entity.webform.assets.css:
-  path: '/webform/css/{webform}'
+  path: '/webform/css/{webform}/custom.css'
   defaults:
     _controller: '\Drupal\webform\Controller\WebformEntityController::css'
   requirements:
@@ -258,6 +273,7 @@ entity.webform.edit_form:
     _title_callback: '\Drupal\webform\Controller\WebformEntityController::title'
   requirements:
     _entity_access: 'webform.update'
+    _permission: 'edit webform source'
 
 entity.webform.duplicate_form:
   path: '/admin/structure/webform/manage/{webform}/duplicate'
@@ -600,7 +616,7 @@ entity.webform_submission.duplicate_form:
     _title_callback: '\Drupal\webform\Controller\WebformSubmissionViewController::title'
     duplicate: TRUE
   requirements:
-    _entity_access: 'webform_submission.update_any'
+    _entity_access: 'webform_submission.update'
 
 entity.webform_submission.delete_form:
   path: '/admin/structure/webform/manage/{webform}/submission/{webform_submission}/delete'

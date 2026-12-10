@@ -34,7 +34,7 @@ class WebformTemplatesFilterForm extends FormBase {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state, $search = NULL, $category = NULL) {
-    $form['#attributes'] = ['class' => ['webform-filter-form']];
+    $form['#attributes'] = ['class' => ['webform-filter-form', 'webform-remove-single-submit']];
     $form['filter'] = [
       '#type' => 'details',
       '#title' => $this->t('Filter templates'),
@@ -67,7 +67,7 @@ class WebformTemplatesFilterForm extends FormBase {
       '#button_type' => 'primary',
       '#value' => $this->t('Filter'),
     ];
-    if (!empty($search)) {
+    if (!empty($search) || !empty($category)) {
       $form['filter']['reset'] = [
         '#type' => 'submit',
         '#submit' => ['::resetForm'],
@@ -85,7 +85,7 @@ class WebformTemplatesFilterForm extends FormBase {
     $category = $form_state->getValue('category') ?? '';
     $query = [
       'search' => trim($search),
-      'category ' => trim($category),
+      'category' => trim($category),
     ];
     $form_state->setRedirect($this->getRouteMatch()->getRouteName(), $this->getRouteMatch()->getRawParameters()->all(), [
       'query' => $query ,

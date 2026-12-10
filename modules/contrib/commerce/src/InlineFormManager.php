@@ -43,7 +43,7 @@ class InlineFormManager extends DefaultPluginManager {
    * @return \Drupal\commerce\Plugin\Commerce\InlineForm\InlineFormInterface
    *   The inline form plugin.
    */
-  public function createInstance($plugin_id, array $configuration = [], EntityInterface $entity = NULL) {
+  public function createInstance($plugin_id, array $configuration = [], ?EntityInterface $entity = NULL) {
     $plugin = parent::createInstance($plugin_id, $configuration);
     if ($plugin instanceof EntityInlineFormInterface) {
       if (!$entity) {

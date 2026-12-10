@@ -3,6 +3,7 @@
 namespace Drupal\webform\Plugin\WebformElement;
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Core\Url;
 use Drupal\webform\WebformSubmissionInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -60,8 +61,10 @@ class WebformLink extends WebformCompositeBase {
     return [
       'link' => [
         '#type' => 'link',
-        '#title' => $value['title'],
-        '#url' => $this->pathValidator->getUrlIfValid($value['url']),
+        '#title' => $value['title'] ?: $value['url'],
+        // Url might be invalid if webform submission wasn't validated, e.g. if
+        // it was saved as a draft.
+        '#url' => $this->pathValidator->getUrlIfValid($value['url']) ?: new Url('<nolink>'),
       ],
     ];
   }

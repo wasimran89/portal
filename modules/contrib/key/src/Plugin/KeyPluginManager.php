@@ -32,6 +32,11 @@ class KeyPluginManager extends DefaultPluginManager {
    *   The module handler.
    */
   public function __construct($type, \Traversable $namespaces, CacheBackendInterface $cache_backend, ModuleHandlerInterface $module_handler) {
+    $type_attributes = [
+      'key_type' => 'Drupal\key\Attribute\KeyType',
+      'key_provider' => 'Drupal\key\Attribute\KeyProvider',
+      'key_input' => 'Drupal\key\Attribute\KeyInput',
+    ];
     $type_annotations = [
       'key_type' => 'Drupal\key\Annotation\KeyType',
       'key_provider' => 'Drupal\key\Annotation\KeyProvider',
@@ -46,7 +51,7 @@ class KeyPluginManager extends DefaultPluginManager {
     $this->pluginType = $type;
     $this->subdir = 'Plugin/' . str_replace(' ', '', ucwords(str_replace('_', ' ', $type)));
 
-    parent::__construct($this->subdir, $namespaces, $module_handler, $plugin_interfaces[$type], $type_annotations[$type]);
+    parent::__construct($this->subdir, $namespaces, $module_handler, $plugin_interfaces[$type], $type_attributes[$type], $type_annotations[$type]);
     $this->alterInfo($type . '_info');
     $this->setCacheBackend($cache_backend, $type, ['key_plugins']);
   }
@@ -58,6 +63,14 @@ class KeyPluginManager extends DefaultPluginManager {
     parent::processDefinition($definition, $plugin_id);
     // Add plugin_type to the definition.
     $definition['plugin_type'] = $this->pluginType;
+
+    if ($this->pluginType === 'key_provider' && !empty($definition['storage_method'])) {
+      @trigger_error("The key provider 'storage_method' definition entry is deprecated in key:1.18.0 and is removed from key:2.0.0. Use the 'tags' definition entry instead. See https://www.drupal.org/node/3364701", E_USER_DEPRECATED);
+      $definition['tags'] = $definition['tags'] ?? [];
+      if (!in_array($definition['storage_method'], $definition['tags'])) {
+        $definition['tags'][] = $definition['storage_method'];
+      }
+    }
   }
 
 }

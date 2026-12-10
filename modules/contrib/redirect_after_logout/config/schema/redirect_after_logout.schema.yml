@@ -10,3 +10,6 @@ redirect_after_logout.settings:
     message:
       type: text
       label: 'Redirect message.'
+    message_type:
+      type: string
+      label: 'Message Type'

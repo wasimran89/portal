@@ -4,4 +4,4 @@ webform_rest.settings:
     _form: '\Drupal\webform_rest\Form\WebformRestForm'
     _title: 'Webform Rest Settings'
   requirements:
-    _permission: 'access webform rest settings'  
+    _permission: 'access webform rest settings'

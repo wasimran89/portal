@@ -2,11 +2,11 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel\Formatter;
 
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 use Drupal\commerce_shipping\Entity\Shipment;
 use Drupal\commerce_shipping\Entity\ShippingMethod;
-use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\language\Entity\ConfigurableLanguage;
-use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 
 /**
  * Tests the shipping method formatter.

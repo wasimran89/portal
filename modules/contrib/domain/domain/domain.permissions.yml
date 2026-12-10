@@ -30,3 +30,6 @@ view domain list:
 view domain information:
   title: 'View debugging information for domain handling'
   restrict access: true
+view domain entity:
+  title: 'View published domain entities'
+  description: 'Allows users to view individual domain entities (e.g., label, ID) when needed for rendering, without granting access to the full list of domains.'

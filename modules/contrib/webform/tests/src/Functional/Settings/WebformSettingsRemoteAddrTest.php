@@ -2,10 +2,10 @@
 
 namespace Drupal\Tests\webform\Functional\Settings;
 
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
 use Drupal\webform\WebformSubmissionForm;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for disable tracking of remote IP address.
@@ -24,7 +24,7 @@ class WebformSettingsRemoteAddrTest extends WebformBrowserTestBase {
   /**
    * Tests webform disable remote IP address.
    */
-  public function testRemoteAddr() {
+  public function testRemoteAddr(): void {
     $this->drupalLogin($this->rootUser);
 
     // Get submission values and data.

@@ -3,10 +3,7 @@
  * JavaScript behaviors for webform wizard pages.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Link the wizard's previous pages.
    *
@@ -16,8 +13,8 @@
    *   Links the wizard's previous pages.
    */
   Drupal.behaviors.webformWizardPagesLink = {
-    attach: function (context) {
-      $('.js-webform-wizard-pages-links', context).once('webform-wizard-pages-links').each(function () {
+    attach(context) {
+      $(once('webform-wizard-pages-links', '.js-webform-wizard-pages-links', context)).each(function () {
         var $pages = $(this);
         var $form = $pages.closest('form');
 
@@ -32,7 +29,7 @@
           // Link progress marker and title.
           if (hasProgressLink) {
             var $progress = $form.find('.webform-progress [data-webform-page="' + page + '"]');
-            $progress.find('.progress-marker, .progress-title')
+            $progress.find('.progress-marker, .progress-title, .webform-progress-bar__page-title')
               .attr({
                 'role': 'link',
                 'title': title,
@@ -48,7 +45,7 @@
                 }
               });
             // Only allow the marker to be tabbable.
-            $progress.find('.progress-marker').attr('tabindex', 0);
+            $progress.find('.progress-marker, .webform-progress-bar__page-title').attr('tabindex', 0);
           }
 
           // Move button to preview page div container with [data-webform-page].
@@ -64,4 +61,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

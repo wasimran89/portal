@@ -3,13 +3,14 @@
 namespace Drupal\commerce_checkout\Plugin\Commerce\CheckoutPane;
 
 use Drupal\commerce\CredentialsCheckFloodInterface;
-use Drupal\commerce_checkout\Plugin\Commerce\CheckoutFlow\CheckoutFlowInterface;
 use Drupal\commerce_checkout\Event\CheckoutCompletionRegisterEvent;
 use Drupal\commerce_checkout\Event\CheckoutEvents;
+use Drupal\commerce_checkout\Plugin\Commerce\CheckoutFlow\CheckoutFlowInterface;
 use Drupal\commerce_order\OrderAssignmentInterface;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\user\UserAuthInterface;
@@ -80,6 +81,13 @@ class CompletionRegister extends CheckoutPaneBase implements CheckoutPaneInterfa
   protected $userStorage;
 
   /**
+   * The language manager.
+   *
+   * @var \Drupal\Core\Language\LanguageManagerInterface
+   */
+  protected $languageManager;
+
+  /**
    * Constructs a new CompletionRegister object.
    *
    * @param array $configuration
@@ -104,8 +112,10 @@ class CompletionRegister extends CheckoutPaneBase implements CheckoutPaneInterfa
    *   The request stack.
    * @param \Drupal\user\UserAuthInterface $user_auth
    *   The user authentication object.
+   * @param \Drupal\Core\Language\LanguageManagerInterface|null $language_manager
+   *   The language manager.
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, CheckoutFlowInterface $checkout_flow, CredentialsCheckFloodInterface $credentials_check_flood, AccountInterface $current_user, EntityTypeManagerInterface $entity_type_manager, EventDispatcherInterface $event_dispatcher, OrderAssignmentInterface $order_assignment, RequestStack $request_stack, UserAuthInterface $user_auth) {
+  public function __construct(array $configuration, $plugin_id, $plugin_definition, CheckoutFlowInterface $checkout_flow, CredentialsCheckFloodInterface $credentials_check_flood, AccountInterface $current_user, EntityTypeManagerInterface $entity_type_manager, EventDispatcherInterface $event_dispatcher, OrderAssignmentInterface $order_assignment, RequestStack $request_stack, UserAuthInterface $user_auth, ?LanguageManagerInterface $language_manager = NULL) {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $checkout_flow, $entity_type_manager);
 
     $this->credentialsCheckFlood = $credentials_check_flood;
@@ -115,12 +125,17 @@ class CompletionRegister extends CheckoutPaneBase implements CheckoutPaneInterfa
     $this->orderAssignment = $order_assignment;
     $this->userAuth = $user_auth;
     $this->userStorage = $entity_type_manager->getStorage('user');
+    if (!$language_manager) {
+      @trigger_error('Calling ' . __METHOD__ . '() without the $language_manager argument is deprecated in commerce:8.x-2.37 and is removed from commerce:3.x.');
+      $language_manager = \Drupal::languageManager();
+    }
+    $this->languageManager = $language_manager;
   }
 
   /**
    * {@inheritdoc}
    */
-  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, CheckoutFlowInterface $checkout_flow = NULL) {
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition, ?CheckoutFlowInterface $checkout_flow = NULL) {
     return new static(
       $configuration,
       $plugin_id,
@@ -132,7 +147,8 @@ class CompletionRegister extends CheckoutPaneBase implements CheckoutPaneInterfa
       $container->get('event_dispatcher'),
       $container->get('commerce_order.order_assignment'),
       $container->get('request_stack'),
-      $container->get('user.auth')
+      $container->get('user.auth'),
+      $container->get('language_manager')
     );
   }
 
@@ -140,6 +156,15 @@ class CompletionRegister extends CheckoutPaneBase implements CheckoutPaneInterfa
    * {@inheritdoc}
    */
   public function isVisible() {
+    $configuration = $this->checkoutFlow->getConfiguration();
+    $guest_new_account = $configuration['guest_new_account'] ?? FALSE;
+    // If a guest account will be automatically created for them, do not show
+    // this pane as they do not need to register.
+    // @todo should we make this visible and allow it to set their created
+    // user password? UX would be weird.
+    if ($guest_new_account) {
+      return FALSE;
+    }
     // This pane can only be shown at the end of checkout.
     if ($this->order->getState()->value == 'draft') {
       return FALSE;
@@ -217,6 +242,9 @@ class CompletionRegister extends CheckoutPaneBase implements CheckoutPaneInterfa
       'name' => $values['name'],
       'pass' => $values['pass'],
       'status' => TRUE,
+      'langcode' => $this->languageManager->getCurrentLanguage()->getId(),
+      'preferred_langcode' => $this->languageManager->getCurrentLanguage()->getId(),
+      'preferred_admin_langcode' => $this->languageManager->getCurrentLanguage()->getId(),
     ]);
 
     /** @var \Drupal\user\UserInterface $account */
@@ -245,6 +273,9 @@ class CompletionRegister extends CheckoutPaneBase implements CheckoutPaneInterfa
       'mail' => $this->order->getEmail(),
       'name' => $values['name'],
       'status' => TRUE,
+      'langcode' => $this->languageManager->getCurrentLanguage()->getId(),
+      'preferred_langcode' => $this->languageManager->getCurrentLanguage()->getId(),
+      'preferred_admin_langcode' => $this->languageManager->getCurrentLanguage()->getId(),
     ]);
     /** @var \Drupal\user\UserInterface $account */
     $form_display = EntityFormDisplay::collectRenderDisplay($account, 'register');

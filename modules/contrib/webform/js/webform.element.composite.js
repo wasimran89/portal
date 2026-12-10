@@ -3,18 +3,15 @@
  * JavaScript behaviors for composite element builder.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Initialize composite element builder.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformElementComposite = {
-    attach: function (context) {
-      $('[data-composite-types]').once('webform-composite-types').each(function () {
+    attach(context) {
+      $(once('webform-composite-types', '[data-composite-types]')).each(function () {
         var $element = $(this);
         var $type = $element.closest('tr').find('.js-webform-composite-type');
 
@@ -39,4 +36,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

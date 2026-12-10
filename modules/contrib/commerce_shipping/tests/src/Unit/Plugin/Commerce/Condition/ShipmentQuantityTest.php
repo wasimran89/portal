@@ -2,11 +2,11 @@
 
 namespace Drupal\Tests\commerce_shipping\Unit\Plugin\Commerce\Condition;
 
+use Drupal\Tests\UnitTestCase;
 use Drupal\commerce_price\Price;
 use Drupal\commerce_shipping\Entity\ShipmentInterface;
 use Drupal\commerce_shipping\Plugin\Commerce\Condition\ShipmentQuantity;
 use Drupal\commerce_shipping\ShipmentItem;
-use Drupal\Tests\UnitTestCase;
 
 /**
  * @coversDefaultClass \Drupal\commerce_shipping\Plugin\Commerce\Condition\ShipmentQuantity
@@ -51,7 +51,7 @@ class ShipmentQuantityTest extends UnitTestCase {
    * @return array
    *   A list of testEvaluate function arguments.
    */
-  public function quantityProvider() {
+  public static function quantityProvider() {
     return [
       ['>', 10, 5, FALSE],
       ['>', 10, 10, FALSE],

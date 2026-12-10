@@ -17,9 +17,6 @@
 	"VES": {
 		"name": "bolívar soberano"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "boliviano"
 	},
@@ -155,9 +152,6 @@
 	"SRD": {
 		"name": "dolar surinamez"
 	},
-	"ZWL": {
-		"name": "dolar Zimbabwe (2009)"
-	},
 	"VND": {
 		"name": "dong vietnamez"
 	},
@@ -218,8 +212,9 @@
 	"PYG": {
 		"name": "guarani"
 	},
-	"ANG": {
-		"name": "gulden neerlandez antilez"
+	"XCG": {
+		"name": "gulden caraib",
+		"symbol": "Cg."
 	},
 	"PGK": {
 		"name": "kina din Papua-Noua Guinee"
@@ -248,7 +243,7 @@
 	"HNL": {
 		"name": "lempira honduriană"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "leone din Sierra Leone"
 	},
 	"MDL": {
@@ -256,9 +251,6 @@
 	},
 	"RON": {
 		"name": "leu românesc"
-	},
-	"BGN": {
-		"name": "leva"
 	},
 	"SZL": {
 		"name": "lilangeni din Swaziland"
@@ -338,9 +330,6 @@
 	"CUP": {
 		"name": "peso cubanez"
 	},
-	"CUC": {
-		"name": "peso cubanez convertibil"
-	},
 	"DOP": {
 		"name": "peso dominican"
 	},
@@ -419,9 +408,6 @@
 	"ILS": {
 		"name": "shekel israelian nou"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "sol"
 	},
@@ -458,9 +444,6 @@
 	"MNT": {
 		"name": "tugrik mongol"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "vatu din Vanuatu"
 	},
@@ -475,6 +458,9 @@
 	},
 	"CNY": {
 		"name": "yuan chinezesc"
+	},
+	"ZWG": {
+		"name": "Zimbabwe Gold"
 	},
 	"PLN": {
 		"name": "zlot"

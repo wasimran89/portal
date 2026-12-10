@@ -7,7 +7,7 @@ use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\webform\Entity\Webform;
 
 /**
- * Tests for entity automcomplete element.
+ * Tests for entity autocomplete element.
  *
  * @group webform
  */
@@ -18,7 +18,7 @@ class WebformElementEntityAutocompleteTest extends WebformElementBrowserTestBase
    *
    * @var array
    */
-  public static $modules = ['filter', 'user', 'node', 'taxonomy', 'webform'];
+  protected static $modules = ['user', 'node', 'taxonomy', 'webform'];
 
   /**
    * Webforms to load.
@@ -30,7 +30,7 @@ class WebformElementEntityAutocompleteTest extends WebformElementBrowserTestBase
   /**
    * Test entity reference elements.
    */
-  public function testEntityReferenceTest() {
+  public function testEntityReferenceTest(): void {
     $assert_session = $this->assertSession();
 
     $node_1 = $this->drupalCreateNode(['title' => 'node 01']);

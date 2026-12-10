@@ -21,12 +21,12 @@ class WebformHandlerSettingsTest extends WebformBrowserTestBase {
   /**
    * Test settings handler.
    */
-  public function testSettingsHandler() {
+  public function testSettingsHandler(): void {
     $assert_session = $this->assertSession();
 
     // NOTE: Using message indentation to make sure the message is matched
     // and not the input value.
-    $message_indentation = '                    ';
+    $message_indentation = '              ';
 
     // Check custom save draft message.
     $this->drupalGet('/webform/test_handler_settings');

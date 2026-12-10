@@ -1,27 +1,53 @@
 /**
  * @file
- * JavaScript integration between Highcharts and Drupal.
+ * JavaScript's integration between Highcharts and Drupal.
  */
-(function ($) {
-  'use strict';
 
+/* global Highcharts */
+(function (Drupal, once, drupalSettings) {
+  Drupal.highchartsCharts = Drupal.highchartsCharts || { instances: {} };
   Drupal.behaviors.chartsHighcharts = {
-    attach: function (context, settings) {
-      $('.charts-highchart', context).once().each(function () {
-        if ($(this).attr('data-chart')) {
-          let config = $.parseJSON($(this).attr('data-chart'));
-          $(this).highcharts(config);
-        }
-      });
-    },
-    detach: function (context, settings, trigger) {
-      if (trigger === 'unload') {
-        let highcharts_in_context = $('.charts-highchart', context).highcharts();
-        if (highcharts_in_context) {
-          highcharts_in_context.destroy();
-        }
+    attach(context) {
+      const contents = new Drupal.Charts.Contents();
+      if (
+        drupalSettings.hasOwnProperty('charts') &&
+        drupalSettings.charts.highcharts.global_options
+      ) {
+        Highcharts.setOptions(drupalSettings.charts.highcharts.global_options);
       }
-    }
+      once('charts-highchart', '.charts-highchart', context).forEach(
+        function (element) {
+          const id = element.id;
+          const config = contents.getData(id);
+          if (!config) {
+            return;
+          }
 
+          config.chart.renderTo = id;
+          Drupal.highchartsCharts.instances[id] = new Highcharts.Chart(config);
+          if (
+            element.nextElementSibling &&
+            element.nextElementSibling.hasAttribute(
+              'data-charts-debug-container',
+            )
+          ) {
+            element.nextElementSibling.querySelector('code').innerText =
+              JSON.stringify(config, null, ' ');
+          }
+        },
+      );
+    },
+    detach(context, settings, trigger) {
+      if (trigger === 'unload') {
+        once('charts-highchart-detach', '.charts-highchart', context).forEach(
+          function (element) {
+            if (Drupal.highchartsCharts.instances[element.id]) {
+              Drupal.highchartsCharts.instances[element.id].destroy();
+              delete Drupal.highchartsCharts.instances[element.id];
+            }
+          },
+        );
+      }
+    },
   };
-}(jQuery));
+})(Drupal, once, drupalSettings);

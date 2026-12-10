@@ -2,18 +2,19 @@
 
 namespace Drupal\domain\Plugin\EntityReferenceSelection;
 
+use Drupal\Core\Entity\Attribute\EntityReferenceSelection;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+
 /**
  * Provides entity reference selections for the domain entity type.
- *
- * @EntityReferenceSelection(
- *   id = "domain:domain",
- *   label = @Translation("Domain administrator selection"),
- *   base_plugin_label = @Translation("Domain administrator"),
- *   entity_types = {"domain"},
- *   group = "domain",
- *   weight = 5
- * )
  */
+#[EntityReferenceSelection(
+  id: 'domain_admin',
+  label: new TranslatableMarkup('Domain administrator selection'),
+  group: 'domain_admin',
+  weight: 5,
+  entity_types: ['domain'],
+)]
 class DomainAdminSelection extends DomainSelection {
 
   /**

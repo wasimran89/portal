@@ -3,18 +3,15 @@
  * JavaScript behaviors for Text format integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Enhance text format element.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformTextFormat = {
-    attach: function (context) {
-      $(context).find('.js-text-format-wrapper textarea').once('webform-text-format').each(function () {
+    attach(context) {
+      $(once('webform-text-format', '.js-text-format-wrapper textarea', context)).each(function () {
         if (!window.CKEDITOR) {
           return;
         }
@@ -42,4 +39,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

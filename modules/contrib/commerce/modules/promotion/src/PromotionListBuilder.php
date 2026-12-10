@@ -4,10 +4,10 @@ namespace Drupal\commerce_promotion;
 
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityListBuilder;
-use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
-use Drupal\Core\Form\FormInterface;
+use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Form\FormBuilderInterface;
+use Drupal\Core\Form\FormInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -206,8 +206,19 @@ class PromotionListBuilder extends EntityListBuilder implements FormInterface {
       '#header' => $this->buildHeader(),
       '#empty' => $this->t('There are no @label yet.', ['@label' => $this->entityType->getPluralLabel()]),
     ];
+    $can_update_any = FALSE;
     foreach ($this->entities as $entity) {
       $row = $this->buildRow($entity);
+      // Only allow reordering the promotions the user can update.
+      if ($entity->access('update')) {
+        $can_update_any = TRUE;
+      }
+      else {
+        $row['#attributes']['class'] = array_diff($row['#attributes']['class'], ['draggable']);
+        if (isset($row['weight'])) {
+          $row['weight']['#disabled'] = TRUE;
+        }
+      }
       $row['name'] = ['#markup' => $row['name']];
       $row['usage'] = ['#markup' => $row['usage']];
       $row['customer_limit'] = ['#markup' => $row['customer_limit']];
@@ -225,6 +236,8 @@ class PromotionListBuilder extends EntityListBuilder implements FormInterface {
         'relationship' => 'sibling',
         'group' => 'weight',
       ];
+    }
+    if ($this->hasTableDrag && $can_update_any) {
       $form['actions']['#type'] = 'actions';
       $form['actions']['submit'] = [
         '#type' => 'submit',
@@ -248,7 +261,10 @@ class PromotionListBuilder extends EntityListBuilder implements FormInterface {
    */
   public function submitForm(array &$form, FormStateInterface $form_state) {
     foreach ($form_state->getValue('promotions') as $id => $value) {
-      if (isset($this->entities[$id]) && $this->entities[$id]->getWeight() != $value['weight']) {
+      if (!isset($this->entities[$id]) || !$this->entities[$id]->access('update')) {
+        continue;
+      }
+      if ($this->entities[$id]->getWeight() != $value['weight']) {
         // Save entity only when its weight was changed.
         $this->entities[$id]->setWeight($value['weight']);
         $this->entities[$id]->save();

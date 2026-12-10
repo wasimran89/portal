@@ -10,7 +10,7 @@ use Drupal\webform\Entity\Webform;
  *
  * These tests proof that the webform block which
  * renders the webform as a block provides the correct
- * cache tags / cache contexts so that cachability works.
+ * cache tags / cache contexts so that cacheability works.
  *
  * @group webform_browser
  */
@@ -19,7 +19,7 @@ class WebformBlockCacheTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  public static $modules = ['block', 'webform', 'page_cache', 'dynamic_page_cache', 'node'];
+  protected static $modules = ['block', 'webform', 'page_cache', 'dynamic_page_cache', 'node'];
 
   /**
    * Authenticated user.
@@ -31,7 +31,7 @@ class WebformBlockCacheTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  public function setUp() {
+  public function setUp(): void {
     parent::setUp();
 
     $this->authenticatedUser = $this->createUser([
@@ -54,7 +54,7 @@ class WebformBlockCacheTest extends WebformBrowserTestBase {
   /**
    * Test that an anonymous can visit the webform block and the page is cacheable.
    */
-  public function testAnonymousVisitIsCacheable() {
+  public function testAnonymousVisitIsCacheable(): void {
     $session = $this->getSession();
     $assert_session = $this->assertSession();
 
@@ -68,7 +68,7 @@ class WebformBlockCacheTest extends WebformBrowserTestBase {
   /**
    * Test that admin user can visit the page and the it is cacheable.
    */
-  public function testAuthenticatedVisitIsCacheable() {
+  public function testAuthenticatedVisitIsCacheable(): void {
     $session = $this->getSession();
     $assert_session = $this->assertSession();
 
@@ -84,7 +84,7 @@ class WebformBlockCacheTest extends WebformBrowserTestBase {
   /**
    * Test that if an Webform is access restricted the page can still be cached.
    */
-  public function testAuthenticatedAndRestrictedVisitIsCacheable() {
+  public function testAuthenticatedAndRestrictedVisitIsCacheable(): void {
     $session = $this->getSession();
     $assert_session = $this->assertSession();
 

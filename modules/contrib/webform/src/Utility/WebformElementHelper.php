@@ -29,12 +29,16 @@ class WebformElementHelper {
     // Properties that will cause unpredictable rendering.
     '#weight' => '#weight',
     // Callbacks are blocked to prevent unwanted code executions.
+    // @phpstan-ignore-next-line
     '#access_callback' => '#access_callback',
     '#ajax' => '#ajax',
     '#after_build' => '#after_build',
     '#element_validate' => '#element_validate',
+    // @phpstan-ignore-next-line
     '#lazy_builder' => '#lazy_builder',
+    // @phpstan-ignore-next-line
     '#post_render' => '#post_render',
+    // @phpstan-ignore-next-line
     '#pre_render' => '#pre_render',
     '#process' => '#process',
     '#submit' => '#submit',
@@ -42,13 +46,22 @@ class WebformElementHelper {
     '#value_callback' => '#value_callback',
     // Element specific callbacks.
     '#file_value_callbacks' => '#file_value_callbacks',
+    // @phpstan-ignore-next-line
     '#date_date_callbacks' => '#date_date_callbacks',
+    // @phpstan-ignore-next-line
     '#date_time_callbacks' => '#date_time_callbacks',
     '#captcha_validate' => '#captcha_validate',
+    // Element-specific callback containers.
+    '#machine_name' => '#machine_name',
+    '#propsAlter' => '#propsAlter',
+    '#slotsAlter' => '#slotsAlter',
+    // Webform sets this internally. Configuration must not select a different
+    // plugin for an element's #type and bypass its callback preparation.
+    '#webform_plugin_id' => '#webform_plugin_id',
   ];
 
   /**
-   * Allowed (whitelist) element properties.
+   * Allowed element properties.
    *
    * @var array
    */
@@ -513,13 +526,13 @@ class WebformElementHelper {
     if (isset(self::$allowedProperties[$property])) {
       return FALSE;
     }
-    elseif (strpos($property, '__') !== FALSE && preg_match(self::$allowedSubPropertiesRegExp, $property)) {
+    elseif (str_contains($property, '__') && preg_match(self::$allowedSubPropertiesRegExp, $property)) {
       return FALSE;
     }
     elseif (isset(self::$ignoredProperties[$property])) {
       return TRUE;
     }
-    elseif (strpos($property, '__') !== FALSE && preg_match(self::$ignoredSubPropertiesRegExp, $property)) {
+    elseif (str_contains($property, '__') && preg_match(self::$ignoredSubPropertiesRegExp, $property)) {
       return TRUE;
     }
     elseif (preg_match('/_(validates?|callbacks?)$/', $property)) {
@@ -527,6 +540,34 @@ class WebformElementHelper {
     }
     else {
       return FALSE;
+    }
+  }
+
+  /**
+   * Merge element options.
+   *
+   * NOTE: This is a modified version of WebformElementHelper::merge(),
+   * designed to only run when dealing with an #options property. See issue #3320160
+   *
+   * @param array $options
+   *   An array of options.
+   * @param array $source_options
+   *   An array of options to be merged.
+   */
+  public static function mergeOptions(array &$options, array $source_options) {
+    foreach ($options as $key => $option) {
+      if (isset($source_options[$key]) && is_scalar($option) && gettype($option) === gettype($source_options[$key])) {
+        $options[$key] = $source_options[$key];
+      }
+      elseif (is_array($option)) {
+        unset($options[$key]);
+      }
+    }
+    unset($option);
+    foreach ($source_options as $key => $option) {
+      if (is_array($option)) {
+        $options[$key] = $option;
+      }
     }
   }
 
@@ -550,7 +591,12 @@ class WebformElementHelper {
       }
 
       if (is_array($element)) {
-        self::merge($element, $source_element);
+        if ($key === '#options') {
+          self::mergeOptions($element, $source_element);
+        }
+        else {
+          self::merge($element, $source_element);
+        }
       }
       elseif (is_scalar($element)) {
         $elements[$key] = $source_element;
@@ -587,7 +633,12 @@ class WebformElementHelper {
       }
 
       if (is_array($value)) {
-        self::merge($value, $translation_value);
+        if ($key === '#options') {
+          self::mergeOptions($value, $translation_value);
+        }
+        else {
+          self::merge($value, $translation_value);
+        }
       }
       elseif (is_scalar($value)) {
         $element[$key] = $translation_value;
@@ -677,7 +728,7 @@ class WebformElementHelper {
    */
   public static function convertToString($element) {
     if (is_array($element)) {
-      return (string) \Drupal::service('renderer')->renderPlain($element);
+      return (string) \Drupal::service('renderer')->renderInIsolation($element);
     }
     else {
       return (string) $element;
@@ -713,7 +764,7 @@ class WebformElementHelper {
    */
   public static function setElementValidate(array $element, array $element_validate = [WebformElementHelper::class, 'suppressElementValidate']) {
     // Element validation can only overridden once so we need to reset
-    // the #eleemnt_validate callback.
+    // the #element_validate callback.
     if (isset($element['#_element_validate'])) {
       $element['#element_validate'] = $element['#_element_validate'];
       unset($element['#_element_validate']);
@@ -852,7 +903,7 @@ class WebformElementHelper {
   }
 
   /**
-   * Randomoize an associative array of element values and disable page caching.
+   * Randomize an associative array of element values and disable page caching.
    *
    * @param array $values
    *   An associative array of element values.

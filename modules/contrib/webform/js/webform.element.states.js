@@ -3,18 +3,15 @@
  * JavaScript behaviors for element #states.
  */
 
-(function ($, Drupal, drupalSettings) {
-
-  'use strict';
-
+(function ($, Drupal, drupalSettings, once) {
   /**
    * Element #states builder.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformElementStates = {
-    attach: function (context) {
-      $(context).find('.webform-states-table--condition').once('webform-element-states-condition').each(function () {
+    attach(context) {
+      $(once('webform-element-states-condition', '.webform-states-table--condition', context)).each(function () {
         var $condition = $(this);
         var $selector = $condition.find('.webform-states-table--selector select');
         var $value = $condition.find('.webform-states-table--value input');
@@ -46,7 +43,8 @@
               .removeClass('form-autocomplete');
           }
           // Always disable browser auto completion.
-          $value.attr('autocomplete', 'off');
+          var off = /chrom(e|ium)/.test(window.navigator.userAgent.toLowerCase()) ? 'chrome-off-' + Math.floor(Math.random() * 100000000) : 'off';
+          $value.attr('autocomplete', off);
         }).trigger('change');
       });
 
@@ -54,7 +52,7 @@
       // should be checked and disabled.
       var $state = $(context).find('.webform-states-table--state select');
       if ($state.length) {
-        $state.once('webform-element-states-state')
+        $(once('webform-element-states-state', $state))
           .on('change', toggleRequiredCheckbox);
         toggleRequiredCheckbox();
       }
@@ -101,4 +99,4 @@
     $input.trigger('change');
   }
 
-})(jQuery, Drupal, drupalSettings);
+})(jQuery, Drupal, drupalSettings, once);

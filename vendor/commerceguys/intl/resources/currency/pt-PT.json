@@ -18,9 +18,6 @@
 	"VES": {
 		"name": "bolívar"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "boliviano"
 	},
@@ -136,9 +133,6 @@
 	"SRD": {
 		"name": "dólar do Suriname"
 	},
-	"ZWL": {
-		"name": "Dólar do Zimbábue (2009)"
-	},
 	"USD": {
 		"name": "dólar dos Estados Unidos",
 		"symbol": "US$"
@@ -176,8 +170,9 @@
 		"name": "euro",
 		"symbol": "€"
 	},
-	"ANG": {
-		"name": "florim das Antilhas Holandesas"
+	"XCG": {
+		"name": "florim caribenho",
+		"symbol": "Cg."
 	},
 	"AWG": {
 		"name": "florim de Aruba"
@@ -258,7 +253,7 @@
 	"HNL": {
 		"name": "lempira das Honduras"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "leone de Serra Leoa"
 	},
 	"MDL": {
@@ -266,9 +261,6 @@
 	},
 	"RON": {
 		"name": "leu romeno"
-	},
-	"BGN": {
-		"name": "lev búlgaro"
 	},
 	"FKP": {
 		"name": "libra das Ilhas Falkland"
@@ -335,6 +327,9 @@
 	"MRU": {
 		"name": "ouguiya mauritana"
 	},
+	"ZWG": {
+		"name": "ouro zimbabuense"
+	},
 	"TOP": {
 		"name": "paʻanga tonganesa"
 	},
@@ -352,9 +347,6 @@
 	},
 	"CUP": {
 		"name": "peso cubano"
-	},
-	"CUC": {
-		"name": "peso cubano conversível"
 	},
 	"DOP": {
 		"name": "peso dominicano"
@@ -438,9 +430,6 @@
 		"name": "sheqel novo israelita",
 		"symbol": "₪"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "sol peruano"
 	},
@@ -464,9 +453,6 @@
 	},
 	"MNT": {
 		"name": "tugrik mongol"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"VUV": {
 		"name": "vatu de Vanuatu"

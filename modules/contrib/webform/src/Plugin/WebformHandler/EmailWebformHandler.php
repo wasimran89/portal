@@ -7,8 +7,10 @@ use Drupal\Component\Utility\Html;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\OptGroup;
 use Drupal\Core\Render\Markup;
+use Drupal\Core\StringTranslation\ByteSizeMarkup;
 use Drupal\Core\Url;
 use Drupal\webform\Element\WebformAjaxElementTrait;
+use Drupal\webform\Element\WebformHtmlEditor;
 use Drupal\webform\Element\WebformMessage;
 use Drupal\webform\Element\WebformSelectOther;
 use Drupal\webform\Plugin\WebformElement\WebformCompositeBase;
@@ -18,6 +20,7 @@ use Drupal\webform\Twig\WebformTwigExtension;
 use Drupal\webform\Utility\WebformElementHelper;
 use Drupal\webform\Utility\WebformMailHelper;
 use Drupal\webform\Utility\WebformOptionsHelper;
+use Drupal\webform\Utility\WebformUserHelper;
 use Drupal\webform\WebformSubmissionInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -111,6 +114,13 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
   protected $themeManager;
 
   /**
+   * The webform translation manager.
+   *
+   * @var \Drupal\webform\WebformTranslationManagerInterface
+   */
+  protected $translationManager;
+
+  /**
    * The webform element plugin manager.
    *
    * @var \Drupal\webform\Plugin\WebformElementManagerInterface
@@ -135,6 +145,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
     $instance->mailManager = $container->get('plugin.manager.mail');
     $instance->themeManager = $container->get('webform.theme_manager');
     $instance->tokenManager = $container->get('webform.token_manager');
+    $instance->translationManager = $container->get('webform.translation_manager');
     $instance->elementManager = $container->get('plugin.manager.webform.element');
     return $instance;
   }
@@ -174,6 +185,12 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       $settings['theme_name'] = $this->themeManager->getThemeName($settings['theme_name']);
     }
 
+    // Set langcode.
+    if ($settings['langcode']) {
+      $language = $this->languageManager->getLanguage($settings['langcode']);
+      $settings['langcode'] = ($language) ? $language->getName() : $settings['langcode'];
+    }
+
     return [
       '#settings' => $settings,
     ] + parent::getSummary();
@@ -210,6 +227,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       'sender_mail' => '',
       'sender_name' => '',
       'theme_name' => '',
+      'langcode' => '',
       'parameters' => [],
     ];
   }
@@ -249,6 +267,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       'sender_mail' => $webform_settings->get('mail.default_sender_mail') ?: '',
       'sender_name' => $webform_settings->get('mail.default_sender_name') ?: '',
       'theme_name' => '',
+      'langcode' => '',
     ];
 
     return $this->defaultValues;
@@ -381,7 +400,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
     // Get roles.
     $roles_element_options = [];
     if ($roles = $this->configFactory->get('webform.settings')->get('mail.roles')) {
-      $role_names = array_map('\Drupal\Component\Utility\Html::escape', user_role_names(TRUE));
+      $role_names = array_map('\Drupal\Component\Utility\Html::escape', WebformUserHelper::getRoleNames(TRUE));
       if (!in_array('authenticated', $roles)) {
         $role_names = array_intersect_key($role_names, array_combine($roles, $roles));
       }
@@ -403,8 +422,8 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       '[current-user:account-name]' => 'Current user account name',
       '[webform:author:display-name]' => 'Webform author display name',
       '[webform:author:account-name]' => 'Webform author account name',
-      '[webform_submission:author:display-name]' => 'Webform submission author display name',
-      '[webform_submission:author:account-name]' => 'Webform submission author account name',
+      '[webform_submission:user:display-name]' => 'Webform submission author display name',
+      '[webform_submission:user:account-name]' => 'Webform submission author account name',
     ];
 
     // Disable client-side HTML5 validation which is having issues with hidden
@@ -764,6 +783,16 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       '#default_value' => $this->configuration['theme_name'],
     ];
 
+    // Setting: Langcode.
+    $form['additional']['langcode'] = [
+      '#type' => 'language_select',
+      '#empty_value' => '',
+      '#empty_option' => $this->t('Current'),
+      '#title' => $this->t('Language to render this email'),
+      '#description' => $this->t('Select the language that will be used to render this email.'),
+      '#default_value' => $this->configuration['langcode'],
+    ];
+
     $form['additional']['parameters'] = [
       '#type' => 'webform_codemirror',
       '#mode' => 'yaml',
@@ -873,10 +902,17 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
    * {@inheritdoc}
    */
   public function getMessage(WebformSubmissionInterface $webform_submission) {
-    $theme_name = $this->configuration['theme_name'];
 
     // Switch to custom or default theme.
+    $theme_name = $this->configuration['theme_name'];
     $this->themeManager->setCurrentTheme($theme_name);
+
+    // Switch to custom language.
+    $custom_langcode = $this->configuration['langcode'];
+    $current_langcode = $this->languageManager->getCurrentLanguage()->getId();
+    if ($custom_langcode && $custom_langcode !== $current_langcode) {
+      $this->setWebformTranslation($custom_langcode);
+    }
 
     $token_options = [
       'email' => TRUE,
@@ -896,7 +932,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
     foreach ($this->configuration as $configuration_key => $configuration_value) {
       // Get configuration name (to, cc, bcc, from, name, subject, mail)
       // and type (mail, options, or text).
-      [$configuration_name, $configuration_type] = (strpos($configuration_key, '_') !== FALSE) ? explode('_', $configuration_key) : [$configuration_key, 'text'];
+      [$configuration_name, $configuration_type] = str_contains($configuration_key, '_') ? explode('_', $configuration_key) : [$configuration_key, 'text'];
 
       // Set options and continue.
       if ($configuration_type === 'options') {
@@ -924,7 +960,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       }
       else {
         // Clear tokens from email values.
-        $token_options['clear'] = (strpos($configuration_key, '_mail') !== FALSE) ? TRUE : FALSE;
+        $token_options['clear'] = str_contains($configuration_key, '_mail');
 
         // Get replace token values.
         $token_value = $this->replaceTokens($configuration_value, $webform_submission, $token_data, $token_options);
@@ -946,7 +982,8 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       // Apply optional global format to body.
       // NOTE: $message['body'] is not passed-thru Xss::filter() to allow
       // style tags to be supported.
-      if ($format = $this->configFactory->get('webform.settings')->get('html_editor.mail_format')) {
+      $format = $this->configFactory->get('webform.settings')->get('html_editor.mail_format');
+      if ($format && $format !== WebformHtmlEditor::DEFAULT_FILTER_FORMAT) {
         $build = [
           '#type' => 'processed_text',
           '#text' => $message['body'],
@@ -965,10 +1002,46 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
     // Add handler.
     $message['handler'] = $this;
 
+    // Switch back to the current language.
+    if ($custom_langcode && $custom_langcode !== $current_langcode) {
+      $this->setWebformTranslation($current_langcode);
+    }
+
     // Switch back to active theme.
     $this->themeManager->setActiveTheme();
 
     return $message;
+  }
+
+  /**
+   * Set the webform translation for the email message.
+   *
+   * @param string $langcode
+   *   The langcode.
+   */
+  protected function setWebformTranslation($langcode) {
+    $this->languageManager->setConfigOverrideLanguage(
+      $this->languageManager->getLanguage($langcode)
+    );
+
+    $webform_submission = $this->getWebformSubmission();
+
+    // Reset the webform's translation.
+    $webform = $this->entityTypeManager
+      ->getStorage('webform')
+      ->loadUnchanged($this->getWebform()->id());
+    $webform->applyVariants($webform_submission);
+
+    // Reset the handler configuration.
+    $config = $this->configFactory
+      ->reset($webform->getConfigDependencyName())
+      ->get($webform->getConfigDependencyName());
+    $handler_settings = $config->get('handlers.' . $this->getHandlerId() . '.settings');
+    $this->configuration = $handler_settings;
+
+    // Reset the webform in the submission and email handler.
+    $webform_submission->setWebform($webform);
+    $this->setWebform($webform);
   }
 
   /**
@@ -1053,7 +1126,11 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       if ($this->moduleHandler->moduleExists('webform_group')) {
         $token_data['webform_group'] = $webform_submission;
       }
-      $emails = $this->replaceTokens($emails, $webform_submission, $token_data);
+      // Resolve configured recipients even when the submitter cannot view
+      // the referenced entity. The resolved value is used for delivery only.
+      $emails = $this->replaceTokens($emails, $webform_submission, $token_data, [
+        'webform_entity_reference_view' => TRUE,
+      ]);
     }
 
     // Resplit emails to make sure that emails are unique.
@@ -1062,7 +1139,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
     $emails = array_filter($emails);
     // Make sure all email addresses are unique.
     $emails = array_unique($emails);
-    // Sort email addresses to make it easier to debug queuing and/or sending
+    // Sort email addresses to make it easier to debug queueing and/or sending
     // issues.
     asort($emails);
 
@@ -1391,7 +1468,6 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
     }
     // Preload HTML Editor and CodeMirror so that they can be properly
     // initialized when loaded via Ajax.
-    $element['#attached']['library'][] = 'webform/webform.element.html_editor';
     $element['#attached']['library'][] = 'webform/webform.element.codemirror.text';
 
     return $element;
@@ -1560,18 +1636,18 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
    *   TRUE if the element is required.
    * @param array $element_options
    *   The element options.
-   * @param array $options_options
+   * @param array|null $options_options
    *   The options options.
-   * @param array $role_options
+   * @param array|null $role_options
    *   The (user) role options.
-   * @param array $other_options
+   * @param array|null $other_options
    *   The other options.
    *
    * @return array
    *   A select other element.
    */
-  protected function buildElement($name, $title, $label, $required = FALSE, array $element_options = [], array $options_options = NULL, array $role_options = NULL, array $other_options = NULL) {
-    [$element_name, $element_type] = (strpos($name, '_') !== FALSE) ? explode('_', $name) : [$name, 'text'];
+  protected function buildElement($name, $title, $label, $required = FALSE, array $element_options = [], ?array $options_options = NULL, ?array $role_options = NULL, ?array $other_options = NULL) {
+    [$element_name, $element_type] = str_contains($name, '_') ? explode('_', $name) : [$name, 'text'];
 
     $default_option = $this->getDefaultConfigurationValue($name);
 
@@ -1736,7 +1812,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
       $t_args = [
         '@filename' => $attachment['filename'],
         '@filemime' => $attachment['filemime'],
-        '@filesize' => format_size(mb_strlen($attachment['filecontent'])),
+        '@filesize' => ByteSizeMarkup::create(mb_strlen($attachment['filecontent'])),
       ];
       if (!empty($attachment['_fileurl'])) {
         $t_args[':href'] = $attachment['_fileurl'];
@@ -1761,7 +1837,7 @@ class EmailWebformHandler extends WebformHandlerBase implements WebformHandlerMe
    *   The element key or NULL if token can not be parsed.
    */
   protected function getElementKeyFromToken($token, $format = 'raw') {
-    if (preg_match('/^\[webform_submission:values:([^:]+):' . $format . '\]$/', $token, $match)) {
+    if ($token && preg_match('/^\[webform_submission:values:([^:]+):' . $format . '\]$/', $token, $match)) {
       return $match[1];
     }
     else {

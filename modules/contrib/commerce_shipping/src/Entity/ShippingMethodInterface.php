@@ -2,9 +2,9 @@
 
 namespace Drupal\commerce_shipping\Entity;
 
-use Drupal\commerce_store\Entity\EntityStoresInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityChangedInterface;
+use Drupal\commerce_store\Entity\EntityStoresInterface;
 
 /**
  * Defines the interface for shipping methods.

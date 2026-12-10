@@ -1,0 +1,10 @@
+services:
+  login_history.user_report_access:
+    class: Drupal\login_history\Access\UserReportAccessCheck
+    tags:
+      - { name: access_check, applies_to: _login_history_user_report_access }
+
+  login_history.route_subscriber:
+    class: Drupal\login_history\Routing\RouteSubscriber
+    tags:
+      - { name: event_subscriber }

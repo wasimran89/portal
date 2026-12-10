@@ -2,18 +2,18 @@
 
 namespace Drupal\commerce_shipping\Entity;
 
-use Drupal\commerce_price\Calculator;
-use Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageTypeInterface as PackageTypePluginInterface;
-use Drupal\commerce_shipping\ProposedShipment;
-use Drupal\commerce_shipping\ShipmentItem;
-use Drupal\commerce_order\Adjustment;
-use Drupal\commerce_price\Price;
 use Drupal\Core\Entity\ContentEntityBase;
 use Drupal\Core\Entity\EntityChangedTrait;
 use Drupal\Core\Entity\EntityMalformedException;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\commerce_order\Adjustment;
+use Drupal\commerce_price\Calculator;
+use Drupal\commerce_price\Price;
+use Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageTypeInterface as PackageTypePluginInterface;
+use Drupal\commerce_shipping\ProposedShipment;
+use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\physical\Weight;
 use Drupal\profile\Entity\ProfileInterface;
 
@@ -37,7 +37,7 @@ use Drupal\profile\Entity\ProfileInterface;
  *     "storage" = "Drupal\commerce_shipping\ShipmentStorage",
  *     "access" = "Drupal\commerce_shipping\ShipmentAccessControlHandler",
  *     "permission_provider" = "Drupal\commerce_shipping\ShipmentPermissionProvider",
- *     "views_data" = "Drupal\commerce\CommerceEntityViewsData",
+ *     "views_data" = "Drupal\commerce_shipping\ShipmentViewsData",
  *     "form" = {
  *       "default" = "Drupal\commerce_shipping\Form\ShipmentForm",
  *       "add" = "Drupal\commerce_shipping\Form\ShipmentForm",
@@ -71,6 +71,11 @@ use Drupal\profile\Entity\ProfileInterface;
  *   },
  *   bundle_entity_type = "commerce_shipment_type",
  *   field_ui_base_route = "entity.commerce_shipment_type.edit_form",
+ *   restricted_fields = {
+ *     "order_id", "package_type", "shipping_service", "title", "items",
+ *     "weight", "original_amount", "amount", "adjustments", "tracking_code",
+ *     "state", "data", "shipped",
+ *   },
  * )
  */
 class Shipment extends ContentEntityBase implements ShipmentInterface {
@@ -464,6 +469,18 @@ class Shipment extends ContentEntityBase implements ShipmentInterface {
   /**
    * {@inheritdoc}
    */
+  public function unsetData($key) {
+    if (!$this->get('data')->isEmpty()) {
+      $data = $this->get('data')->first()->getValue();
+      unset($data[$key]);
+      $this->set('data', $data);
+    }
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getCreatedTime() {
     return $this->get('created')->value;
   }
@@ -647,7 +664,7 @@ class Shipment extends ContentEntityBase implements ShipmentInterface {
       ->setDisplayConfigurable('view', TRUE);
 
     $fields['weight'] = BaseFieldDefinition::create('physical_measurement')
-      ->setLabel(t('Weight'))
+      ->setLabel(t('Weight', [], ['context' => 'physical']))
       ->setRequired(TRUE)
       ->setSetting('measurement_type', 'weight')
       ->setDisplayConfigurable('form', TRUE)

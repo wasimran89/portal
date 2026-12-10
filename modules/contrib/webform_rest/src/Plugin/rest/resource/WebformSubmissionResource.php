@@ -2,11 +2,12 @@
 
 namespace Drupal\webform_rest\Plugin\rest\resource;
 
-use Drupal\webform\WebformSubmissionForm;
-use Drupal\rest\Plugin\ResourceBase;
 use Drupal\rest\ModifiedResourceResponse;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Drupal\rest\Plugin\ResourceBase;
+use Drupal\rest\ResourceResponse;
+use Drupal\webform\WebformSubmissionForm;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Creates a resource for retrieving webform submission data.
@@ -40,7 +41,6 @@ class WebformSubmissionResource extends ResourceBase {
    *
    * @var \Drupal\Core\Session\AccountInterface
    */
-
   protected $currentUser;
 
   /**
@@ -62,7 +62,7 @@ class WebformSubmissionResource extends ResourceBase {
    * @param string $uuid
    *   Webform Submission UUID.
    *
-   * @return \Drupal\rest\ModifiedResourceResponse
+   * @return \Drupal\rest\ResourceResponse
    *   HTTP response object containing webform submission.
    *
    * @throws \Symfony\Component\HttpKernel\Exception\HttpException
@@ -101,10 +101,10 @@ class WebformSubmissionResource extends ResourceBase {
         if (!$webform_submission->access('view', $this->currentUser)) {
           $errors = [
             'error' => [
-              'message' => $this->t('Permisson denied'),
+              'message' => $this->t('Permission denied'),
             ],
           ];
-            return new ModifiedResourceResponse($errors, 400);
+          return new ModifiedResourceResponse($errors, 400);
         }
 
         // Grab submission data.
@@ -116,12 +116,13 @@ class WebformSubmissionResource extends ResourceBase {
         ];
 
         // Return the submission.
-        return new ModifiedResourceResponse($response);
+        $resource_response = new ResourceResponse($response);
+        $resource_response->addCacheableDependency($webform_submission);
+        return $resource_response;
       }
     }
 
-    throw new NotFoundHttpException(t("Can't load webform submission."));
-
+    throw new NotFoundHttpException("Can't load webform submission.");
   }
 
   /**
@@ -178,11 +179,11 @@ class WebformSubmissionResource extends ResourceBase {
       // Check webform_id.
       if ($submission_webform_id == $webform_id) {
 
-      // Check if user have permission to update a submission.
+        // Check if user have permission to update a submission.
         if (!$webform_submission->access('update', $this->currentUser)) {
           $errors = [
             'error' => [
-              'message' => $this->t('Permisson denied'),
+              'message' => $this->t('Permission denied'),
             ],
           ];
           return new ModifiedResourceResponse($errors, 400);
@@ -209,7 +210,7 @@ class WebformSubmissionResource extends ResourceBase {
       }
     }
 
-    throw new NotFoundHttpException(t("Can't load webform submission."));
+    throw new NotFoundHttpException("Can't load webform submission.");
   }
 
   /**
@@ -242,23 +243,23 @@ class WebformSubmissionResource extends ResourceBase {
         'error' => [
           'message' => $this->t('Invalid submission UUID.'),
         ],
-       ];
+      ];
       return new ModifiedResourceResponse($errors, 400);
     }
     $webform_submission = reset($webform_submission);
-  
+
     // Check for a submission.
     if (!empty($webform_submission)) {
       $submission_webform_id = $webform_submission->get('webform_id')->getString();
-  
+
       // Check webform_id.
       if ($submission_webform_id == $webform_id) {
-  
+
         // Check user have permission to delete webform submission.
         if (!$webform_submission->access('delete', $this->currentUser)) {
           $errors = [
             'error' => [
-              'message' => $this->t('Permisson denied'),
+              'message' => $this->t('Permission denied'),
             ],
           ];
           return new ModifiedResourceResponse($errors, 400);
@@ -267,9 +268,9 @@ class WebformSubmissionResource extends ResourceBase {
         return new ModifiedResourceResponse(['status' => 1]);
         // The entity  can be deleted.
       }
-     }
-  
-    throw new NotFoundHttpException(t("Can't load webform submission."));
+    }
+
+    throw new NotFoundHttpException("Can't load webform submission.");
   }
 
 }

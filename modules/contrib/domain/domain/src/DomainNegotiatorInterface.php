@@ -36,12 +36,12 @@ interface DomainNegotiatorInterface {
    * The negotiator is passed an httpHost value, which is checked against domain
    * records for a match.
    *
-   * @param string $httpHost
+   * @param string $hostname
    *   A string representing the hostname of the request (e.g. example.com).
    * @param bool $reset
    *   Indicates whether to reset the internal cache.
    */
-  public function setRequestDomain($httpHost, $reset = FALSE);
+  public function setRequestDomain($hostname, $reset = FALSE);
 
   /**
    * Sets the active domain.
@@ -52,18 +52,18 @@ interface DomainNegotiatorInterface {
   public function setActiveDomain(DomainInterface $domain);
 
   /**
-   * Stores the inbound httpHost request.
+   * Sets the normalized hostname of the active request.
    *
-   * @param string $httpHost
-   *   A string representing the hostname of the request (e.g. example.com).
+   * @param string $hostname
+   *   The normalized hostname.
    */
-  public function setHttpHost($httpHost);
+  public function setHttpHost($hostname);
 
   /**
-   * Gets the inbound httpHost request.
+   * Gets the normalized hostname of the active request.
    *
    * @return string
-   *   A string representing the hostname of the request (e.g. example.com).
+   *   The normalized hostname.
    */
   public function getHttpHost();
 
@@ -71,7 +71,9 @@ interface DomainNegotiatorInterface {
    * Gets the id of the active domain.
    *
    * @return string
-   *   The id of the active domain.
+   *   The id of the active domain, empty string if it cannot be determined.
+   *
+   * @see \Drupal\domain\DomainNegotiatorInterface::getActiveDomain()
    */
   public function getActiveId();
 
@@ -96,10 +98,27 @@ interface DomainNegotiatorInterface {
    * @param bool $reset
    *   Reset the internal cache of the active domain.
    *
-   * @return \Drupal\domain\DomainInterface
-   *   The active domain object.
+   * @return \Drupal\domain\DomainInterface|null
+   *   The active domain object, or NULL if no domain
+   *   could be negotiated.
    */
   public function getActiveDomain($reset = FALSE);
+
+  /**
+   * Indicates if the active domain is being negotiated.
+   *
+   * @return bool
+   *   TRUE if the active domain is being negotiated, FALSE otherwise.
+   */
+  public function isNegotiating();
+
+  /**
+   * Indicates if the active domain has been negotiated.
+   *
+   * @return bool
+   *   TRUE if the active domain has been negotiated, FALSE otherwise.
+   */
+  public function isNegotiated();
 
   /**
    * Checks that a URL's hostname is registered as a valid domain or alias.
@@ -112,5 +131,22 @@ interface DomainNegotiatorInterface {
    *   FALSE.
    */
   public function isRegisteredDomain($hostname);
+
+  /**
+   * Disambiguates domains sharing a hostname by path prefix.
+   *
+   * When multiple domains share the same hostname, this method
+   * matches the request path against each domain's path prefix.
+   * The longest matching prefix wins. If no prefix matches, the
+   * domain without a prefix is used as fallback. Returns NULL
+   * when no candidate matches the request path at all.
+   *
+   * @param \Drupal\domain\DomainInterface[] $candidates
+   *   All domains sharing the negotiated hostname.
+   *
+   * @return \Drupal\domain\DomainInterface|null
+   *   The matching domain, or NULL if no prefix matches.
+   */
+  public function negotiateByPathPrefix(array $candidates): ?DomainInterface;
 
 }

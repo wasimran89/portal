@@ -16,7 +16,7 @@ class WebformElementEntityReferenceTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['filter', 'user', 'node', 'webform'];
+  protected static $modules = ['user', 'node', 'webform'];
 
   /**
    * Webforms to load.
@@ -28,7 +28,7 @@ class WebformElementEntityReferenceTest extends WebformElementBrowserTestBase {
   /**
    * Test entity reference elements.
    */
-  public function testEntityReferenceTest() {
+  public function testEntityReferenceTest(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('test_element_entity_reference');

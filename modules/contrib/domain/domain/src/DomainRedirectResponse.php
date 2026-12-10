@@ -2,29 +2,18 @@
 
 namespace Drupal\domain;
 
-use Drupal\Core\Routing\CacheableSecuredRedirectResponse;
-use Drupal\Core\Routing\RequestContext;
 use Drupal\Component\Utility\UrlHelper;
+use Drupal\Core\Routing\LocalRedirectResponse;
 use Drupal\Core\Site\Settings;
 
 /**
- * A redirect response which understands domain URLs are local to the install.
+ * Redirect that recognizes domain URLs as local to the installation.
  *
  * This class can be used in cases where LocalRedirectResponse needs to be
  * domain sensitive. The main implementation is in
- * DomainSourceRedirectResponseSubscriber.
- *
- * This class combines LocalAwareRedirectResponseTrait and UrlHelper methods
- * that cannot be overridden safely otherwise.
+ * DomainRedirectResponseSubscriber.
  */
-class DomainRedirectResponse extends CacheableSecuredRedirectResponse {
-
-  /**
-   * The request context.
-   *
-   * @var \Drupal\Core\Routing\RequestContext
-   */
-  protected $requestContext;
+class DomainRedirectResponse extends LocalRedirectResponse {
 
   /**
    * The trusted host patterns.
@@ -44,8 +33,7 @@ class DomainRedirectResponse extends CacheableSecuredRedirectResponse {
    * {@inheritdoc}
    */
   protected function isLocal($url) {
-    $base_url = $this->getRequestContext()->getCompleteBaseUrl();
-    return !UrlHelper::isExternal($url) || UrlHelper::externalIsLocal($url, $base_url) || $this->externalIsRegistered($url, $base_url);
+    return !UrlHelper::isExternal($url) || self::externalIsRegistered($url, $this->getRequestContext()->getCompleteBaseUrl());
   }
 
   /**
@@ -53,33 +41,6 @@ class DomainRedirectResponse extends CacheableSecuredRedirectResponse {
    */
   protected function isSafe($url) {
     return $this->isLocal($url);
-  }
-
-  /**
-   * Returns the request context.
-   *
-   * @return \Drupal\Core\Routing\RequestContext
-   *   The request context.
-   */
-  protected function getRequestContext() {
-    if (!isset($this->requestContext)) {
-      $this->requestContext = \Drupal::service('router.request_context');
-    }
-    return $this->requestContext;
-  }
-
-  /**
-   * Sets the request context.
-   *
-   * @param \Drupal\Core\Routing\RequestContext $request_context
-   *   The request context.
-   *
-   * @return $this
-   */
-  public function setRequestContext(RequestContext $request_context) {
-    $this->requestContext = $request_context;
-
-    return $this;
   }
 
   /**
@@ -101,32 +62,48 @@ class DomainRedirectResponse extends CacheableSecuredRedirectResponse {
    *   Exception thrown when $url is not fully qualified.
    */
   public static function externalIsRegistered($url, $base_url) {
-    $url_parts = parse_url($url);
-    $base_parts = parse_url($base_url);
+    // Some browsers treat \ as / so normalize to forward slashes.
+    $url = str_replace('\\', '/', $url);
 
-    if (empty($url_parts['host'])) {
-      throw new \InvalidArgumentException('A path was passed when a fully qualified domain was expected.');
-    }
-
-    // Check that the host name is registered with trusted hosts.
-    $trusted = self::checkTrustedHost($url_parts['host']);
-    if (!$trusted) {
+    // Leading control characters may be ignored or mishandled by browsers, so
+    // assume such a path may lead to a non-local location. The \p{C} character
+    // class matches all UTF-8 control, unassigned, and private characters.
+    if (preg_match('/^\p{C}/u', $url) !== 0) {
       return FALSE;
     }
 
-    // Check that the requested $url is registered.
-    $negotiator = \Drupal::service('domain.negotiator');
-    $registered_domain = $negotiator->isRegisteredDomain($url_parts['host']);
+    $url_parts = parse_url($url);
+    $base_parts = parse_url($base_url);
 
-    if (!isset($url_parts['path']) || !isset($base_parts['path'])) {
-      return $registered_domain;
+    if (empty($base_parts['host']) || empty($url_parts['host'])) {
+      throw new \InvalidArgumentException('A path was passed when a fully qualified domain was expected.');
     }
-    else {
-      // When comparing base paths, we need a trailing slash to make sure a
-      // partial URL match isn't occurring. Since base_path() always returns
-      // with a trailing slash, we don't need to add the trailing slash here.
-      return ($registered_domain && stripos($url_parts['path'], $base_parts['path']) === 0);
+
+    // Check if the requested url host is local.
+    $local_host = $url_parts['host'] == $base_parts['host'];
+
+    if (!$local_host) {
+      // Check that the host name is registered with trusted hosts.
+      $trusted = self::checkTrustedHost($url_parts['host']);
+      if (!$trusted) {
+        return FALSE;
+      }
+
+      // Check that the requested $url domain is registered.
+      // @phpstan-ignore-next-line
+      $negotiator = \Drupal::service('domain.negotiator');
+      if (!$negotiator->isRegisteredDomain($url_parts['host'])) {
+        return FALSE;
+      }
     }
+
+    if (!isset($url_parts['path'], $base_parts['path'])) {
+      return (!isset($base_parts['path']) || $base_parts['path'] === '/');
+    }
+    // When comparing base paths, we need a trailing slash to make sure a
+    // partial URL match isn't occurring. Since base_path() always returns
+    // with a trailing slash, we don't need to add the trailing slash here.
+    return stripos($url_parts['path'], $base_parts['path']) === 0;
   }
 
   /**
@@ -160,7 +137,7 @@ class DomainRedirectResponse extends CacheableSecuredRedirectResponse {
     if (count(self::$trustedHostPatterns) > 0) {
       // To avoid host header injection attacks, you should provide a list of
       // trusted host patterns.
-      if (in_array($host, self::$trustedHosts)) {
+      if (in_array($host, self::$trustedHosts, TRUE)) {
         return TRUE;
       }
       foreach (self::$trustedHostPatterns as $pattern) {

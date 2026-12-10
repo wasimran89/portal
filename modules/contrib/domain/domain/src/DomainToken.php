@@ -17,44 +17,24 @@ class DomainToken {
   use StringTranslationTrait;
 
   /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
    * The Domain storage handler.
    *
    * @var \Drupal\domain\DomainStorageInterface
    */
   protected $domainStorage;
 
-  /**
-   * The Domain negotiator.
-   *
-   * @var \Drupal\domain\DomainNegotiatorInterface
-   */
-  protected $negotiator;
-
-  /**
-   * Constructs a DomainToken object.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   * @param \Drupal\domain\DomainNegotiatorInterface $negotiator
-   *   The domain negotiator.
-   */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, DomainNegotiatorInterface $negotiator) {
-    $this->entityTypeManager = $entity_type_manager;
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected DomainNegotiationContext $domainNegotiationContext,
+  ) {
     $this->domainStorage = $this->entityTypeManager->getStorage('domain');
-    $this->negotiator = $negotiator;
   }
 
   /**
    * Implements hook_token_info().
    */
   public function getTokenInfo() {
+    $info = [];
     // Domain token types.
     $info['types']['domain'] = [
       'name' => $this->t('Domains'),
@@ -129,16 +109,16 @@ class DomainToken {
     // Based on the type, get the proper domain context.
     switch ($type) {
       case 'domain':
-        if (!empty($data['domain'])) {
+        if (isset($data['domain'])) {
           $domain = $data['domain'];
         }
         else {
-          $domain = $this->negotiator->getActiveDomain();
+          $domain = $this->domainNegotiationContext->getDomain();
         }
         break;
 
       case 'current-domain':
-        $domain = $this->negotiator->getActiveDomain();
+        $domain = $this->domainNegotiationContext->getDomain();
         break;
 
       case 'default-domain':
@@ -147,11 +127,11 @@ class DomainToken {
     }
 
     // Set the token information.
-    if (!empty($domain)) {
+    if ($domain instanceof DomainInterface) {
       $callbacks = $this->getCallbacks();
       foreach ($tokens as $name => $original) {
         if (isset($callbacks[$name])) {
-          $replacements[$original] = $domain->{$callbacks[$name]}();
+          $replacements[$original] = call_user_func_array([$domain, $callbacks[$name]], []);
           $bubbleable_metadata->addCacheableDependency($domain);
         }
       }

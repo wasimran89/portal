@@ -332,7 +332,7 @@ class AddressBookController implements ContainerInjectionInterface {
    * @return \Drupal\profile\Entity\ProfileTypeInterface[]
    *   The filtered profile types.
    */
-  protected function filterTypesByViewAccess(array $profile_types, UserInterface $owner, AccountInterface $account = NULL) {
+  protected function filterTypesByViewAccess(array $profile_types, UserInterface $owner, ?AccountInterface $account = NULL) {
     $storage = $this->entityTypeManager->getStorage('profile');
     $access_control_handler = $this->entityTypeManager->getAccessControlHandler('profile');
     foreach ($profile_types as $profile_type_id => $profile_type) {

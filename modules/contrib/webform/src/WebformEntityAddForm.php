@@ -6,6 +6,7 @@ use Drupal\Core\Entity\BundleEntityFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\webform\Form\WebformDialogFormTrait;
+use Drupal\webform\Utility\WebformElementHelper;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -44,6 +45,11 @@ class WebformEntityAddForm extends BundleEntityFormBase {
   protected $languageManager;
 
   /**
+   * The Webform path alias service.
+   */
+  protected WebformPathAliasManagerInterface $pathAliasManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
@@ -51,6 +57,7 @@ class WebformEntityAddForm extends BundleEntityFormBase {
     $instance->state = $container->get('state');
     $instance->routeMatch = $container->get('current_route_match');
     $instance->languageManager = $container->get('language_manager');
+    $instance->pathAliasManager = $container->get('webform.path_alias_manager');
     return $instance;
   }
 
@@ -75,6 +82,7 @@ class WebformEntityAddForm extends BundleEntityFormBase {
     if ($this->operation === 'duplicate') {
       // Display custom title.
       $form['#title'] = $this->t("Duplicate '@label' form", ['@label' => $webform->label()]);
+      $form['#attached']['library'][] = 'webform/webform.admin.machine-name';
     }
 
     $form = parent::buildForm($form, $form_state);
@@ -96,7 +104,6 @@ class WebformEntityAddForm extends BundleEntityFormBase {
         'exists' => '\Drupal\webform\Entity\Webform::load',
         'source' => ['title'],
         'label' => '<br/>' . $this->t('Machine name'),
-
       ],
       '#maxlength' => 32,
       '#field_suffix' => ' (' . $this->t('Maximum @max characters', ['@max' => 32]) . ')',
@@ -121,13 +128,15 @@ class WebformEntityAddForm extends BundleEntityFormBase {
     ];
     /** @var \Drupal\webform\WebformEntityStorageInterface $webform_storage */
     $webform_storage = $this->entityTypeManager->getStorage('webform');
-    $form['category'] = [
+    $form['categories'] = [
       '#type' => 'webform_select_other',
-      '#title' => $this->t('Category'),
-      '#options' => $webform_storage->getCategories(),
-      '#empty_option' => $this->t('- None -'),
-      '#default_value' => $webform->get('category'),
+      '#title' => $this->t('Categories'),
+      '#options' => $webform_storage->getCategories(NULL, TRUE),
+      '#multiple' => TRUE,
+      '#select2' => TRUE,
+      '#default_value' => $webform->get('categories'),
     ];
+    WebformElementHelper::process($form['categories']);
     $form['status'] = [
       '#type' => 'radios',
       '#title' => $this->t('Status'),
@@ -139,9 +148,46 @@ class WebformEntityAddForm extends BundleEntityFormBase {
       '#options_display' => 'side_by_side',
     ];
 
+    if ($this->moduleHandler->moduleExists('config_translation')) {
+      $langcode_options = [];
+      foreach ($this->languageManager->getLanguages() as $language) {
+        $langcode_options[$language->getId()] = $language->getName();
+      }
+      $form['langcode'] = [
+        '#type' => 'select',
+        '#title' => $this->t('Language'),
+        '#options' => $langcode_options,
+        '#default_value' => $this->languageManager->getCurrentLanguage()->getId(),
+        '#access' => (count($langcode_options) > 1),
+      ];
+    }
+
     $form = $this->protectBundleIdElement($form);
 
     return parent::form($form, $form_state);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function validateForm(array &$form, FormStateInterface $form_state): void {
+    parent::validateForm($form, $form_state);
+
+    if (!$this->moduleHandler->moduleExists('path')) {
+      return;
+    }
+
+    /** @var \Drupal\webform\WebformInterface $webform */
+    $webform = $this->getEntity();
+    if (!$webform->hasPage()) {
+      return;
+    }
+
+    $id = $form_state->getValue('id');
+    $conflict = $this->pathAliasManager->findConflictForSettings($id, $webform->getSetting('page_submit_path') ?: '', $webform->getSetting('page_confirm_path') ?: '');
+    if ($conflict) {
+      $form_state->setError($form['id'], $this->t('The URL alias %alias is already in use by another page.', ['%alias' => $conflict['alias']]));
+    }
   }
 
   /**
@@ -197,7 +243,7 @@ class WebformEntityAddForm extends BundleEntityFormBase {
     /** @var \Drupal\webform\WebformInterface $webform */
     $webform = $this->getEntity();
 
-    $webform->save();
+    $status = $webform->save();
 
     $context = [
       '@label' => $webform->label(),
@@ -206,6 +252,7 @@ class WebformEntityAddForm extends BundleEntityFormBase {
     $t_args = ['%label' => $webform->label()];
     $this->logger('webform')->notice('Webform @label created.', $context);
     $this->messenger()->addStatus($this->t('Webform %label created.', $t_args));
+    return $status;
   }
 
 }

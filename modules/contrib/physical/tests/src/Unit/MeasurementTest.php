@@ -2,8 +2,10 @@
 
 namespace Drupal\Tests\physical\Unit;
 
-use Drupal\physical\Length;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
+use Drupal\physical\Length;
+use Drupal\physical\Measurement;
 
 /**
  * Tests the measurement base class.
@@ -11,6 +13,7 @@ use Drupal\Tests\UnitTestCase;
  * @coversDefaultClass \Drupal\physical\Measurement
  * @group physical
  */
+#[Group('physical')]
 class MeasurementTest extends UnitTestCase {
 
   /**
@@ -18,7 +21,7 @@ class MeasurementTest extends UnitTestCase {
    *
    * @var \Drupal\physical\Measurement
    */
-  protected $measurement;
+  protected Measurement $measurement;
 
   /**
    * {@inheritdoc}

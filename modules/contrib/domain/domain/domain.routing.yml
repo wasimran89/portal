@@ -5,7 +5,7 @@ domain.admin:
     _title: 'Domains'
     _title_context: 'With modules'
   requirements:
-    _custom_access: 'Drupal\domain\Access\DomainListCheck::viewDomainList'
+    _permission: 'administer domains+view domain list+view assigned domains'
 
 domain.settings:
   path: '/admin/config/domain/settings'

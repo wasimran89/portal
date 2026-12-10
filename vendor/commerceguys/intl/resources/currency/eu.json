@@ -157,9 +157,6 @@
 		"name": "dolar zeelandaberritarra",
 		"symbol": "NZ$"
 	},
-	"ZWL": {
-		"name": "dolar zimbabwetarra (2009)"
-	},
 	"VND": {
 		"name": "dong vietnamdarra",
 		"symbol": "₫"
@@ -206,11 +203,12 @@
 	"CVE": {
 		"name": "ezkutu caboverdetarra"
 	},
-	"ANG": {
-		"name": "florin antillarra"
-	},
 	"AWG": {
 		"name": "florin arubarra"
+	},
+	"XCG": {
+		"name": "florin karibetarra",
+		"symbol": "Cg."
 	},
 	"HUF": {
 		"name": "forint hungariarra"
@@ -296,17 +294,11 @@
 	"SLE": {
 		"name": "leone sierraleonar berria"
 	},
-	"SLL": {
-		"name": "leone sierraleonarra"
-	},
 	"RON": {
 		"name": "leu errumaniarra"
 	},
 	"MDL": {
 		"name": "leu moldaviarra"
-	},
-	"BGN": {
-		"name": "lev bulgariarra"
 	},
 	"EGP": {
 		"name": "libera egiptoarra"
@@ -371,9 +363,6 @@
 	},
 	"ARS": {
 		"name": "peso argentinarra"
-	},
-	"CUC": {
-		"name": "peso bihurgarri kubatarra"
 	},
 	"DOP": {
 		"name": "peso dominikarra"
@@ -475,6 +464,9 @@
 	},
 	"MRU": {
 		"name": "uguiya mauritaniarra"
+	},
+	"ZWG": {
+		"name": "urre zimbabwetarra"
 	},
 	"VUV": {
 		"name": "vatu vanuatuarra"

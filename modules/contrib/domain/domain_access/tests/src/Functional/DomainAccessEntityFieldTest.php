@@ -3,14 +3,18 @@
 namespace Drupal\Tests\domain_access\Functional;
 
 use Drupal\Core\Language\LanguageInterface;
-use Drupal\taxonomy\Entity\Vocabulary;
 use Drupal\Tests\domain\Functional\DomainTestBase;
+use Drupal\taxonomy\Entity\Vocabulary;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain access entity reference field type for custom entities.
  *
  * @group domain_access
  */
+#[Group('domain_access')]
+#[RunTestsInSeparateProcesses]
 class DomainAccessEntityFieldTest extends DomainTestBase {
 
   /**
@@ -49,12 +53,14 @@ class DomainAccessEntityFieldTest extends DomainTestBase {
       'weight' => 100,
     ]);
     $vocabulary->save();
-    $text['taxonomy_term'] = [
-      'name' => 'term',
-      'label' => 'Send to all affiliates',
-      'description' => 'Make this term available on all domains.',
+    $text = [
+      'taxonomy_term' => [
+        'name' => 'term',
+        'label' => 'Send to all affiliates',
+        'description' => 'Make this term available on all domains.',
+      ],
     ];
-    domain_access_confirm_fields('taxonomy_term', 'domain_access', $text);
+    $this->container->get('domain_access.helper')->confirmFields('taxonomy_term', 'domain_access', $text);
     $admin_user = $this->drupalCreateUser([
       'bypass node access',
       'administer content types',

@@ -6,7 +6,11 @@ use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Random;
 use GuzzleHttp\Client;
+use GuzzleHttp\Exception\ConnectException;
+use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
+use Psr\Http\Message\ResponseInterface;
 
 /**
  * Extend Guzzle client so that we can override remote posts.
@@ -16,8 +20,8 @@ class WebformTestHandlerRemotePostClient extends Client {
   /**
    * {@inheritdoc}
    */
-  public function request($method, $uri = '', array $options = []) {
-    if (strpos($uri, 'http://webform-test-handler-remote-post/') === FALSE) {
+  public function request($method, $uri = '', array $options = []): ResponseInterface {
+    if (!str_contains($uri, 'http://webform-test-handler-remote-post/')) {
       return parent::request($method, $uri, $options);
     }
 
@@ -25,7 +29,7 @@ class WebformTestHandlerRemotePostClient extends Client {
       parse_str(parse_url($uri, PHP_URL_QUERY), $params);
     }
     else {
-      $params = $options['json'] ?? $options['form_params'];
+      $params = $options['json'] ?? $options['form_params'] ?? [];
     }
 
     $response_type = $params['response_type'] ?? 200;
@@ -65,6 +69,13 @@ class WebformTestHandlerRemotePostClient extends Client {
         ];
         return new Response($status, $headers, Json::encode($json));
 
+      // Guzzle Exceptions.
+      case 'RequestException':
+        throw new RequestException('This is a RequestException message.', new Request($method, $uri));
+
+      case 'ConnectException':
+        throw new ConnectException('This is a ConnectException message.', new Request($method, $uri));
+
       case 201:
         $status = 201;
         $headers = ['Content-Type' => ['application/json']];
@@ -89,6 +100,9 @@ class WebformTestHandlerRemotePostClient extends Client {
           'options' => $options,
           'confirmation_number' => $random->name(20, TRUE),
         ];
+        if (isset($params['unsafe_markup'])) {
+          $json['unsafe_markup'] = $params['unsafe_markup'];
+        }
         return new Response($status, $headers, Json::encode($json));
     }
   }

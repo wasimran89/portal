@@ -3,10 +3,7 @@
  * JavaScript behaviors for Choices integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see https://github.com/Choices-js/Choices
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.choices = Drupal.webform.choices || {};
@@ -19,14 +16,12 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformChoices = {
-    attach: function (context) {
+    attach(context) {
       if (!window.Choices) {
         return;
       }
 
-      $(context)
-        .find('select.js-webform-choices, .js-webform-choices select')
-        .once('webform-choices')
+      $(once('webform-choices', 'select.js-webform-choices, .js-webform-choices select', context))
         .each(function () {
           var $select = $(this);
           var options = {
@@ -67,6 +62,11 @@
             options.maxItemCount = $select.data('limit');
           }
 
+          // Allow custom options.
+          if ($select.attr('data-options')) {
+            options = $.extend(true, options, JSON.parse($select.attr('data-options')));
+          }
+
           var choices = new Choices(this, options);
 
           // Store reference to this element's choices instance so that
@@ -92,4 +92,4 @@
     });
   });
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

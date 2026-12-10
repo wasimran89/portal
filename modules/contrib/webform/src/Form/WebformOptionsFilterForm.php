@@ -21,7 +21,7 @@ class WebformOptionsFilterForm extends FormBase {
    * {@inheritdoc}
    */
   public function buildForm(array $form, FormStateInterface $form_state, $search = NULL, $category = NULL, array $categories = []) {
-    $form['#attributes'] = ['class' => ['webform-filter-form']];
+    $form['#attributes'] = ['class' => ['webform-filter-form', 'webform-remove-single-submit']];
     $form['filter'] = [
       '#type' => 'details',
       '#title' => $this->t('Filter options'),
@@ -68,7 +68,7 @@ class WebformOptionsFilterForm extends FormBase {
     $category = $form_state->getValue('category') ?? '';
     $query = [
       'search' => trim($search),
-      'category ' => trim($category),
+      'category' => trim($category),
     ];
     $form_state->setRedirect($this->getRouteMatch()->getRouteName(), $this->getRouteMatch()->getRawParameters()->all(), [
       'query' => $query ,

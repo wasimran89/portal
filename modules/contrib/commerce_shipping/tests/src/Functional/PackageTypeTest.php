@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\commerce_shipping\Functional;
 
-use Drupal\commerce_shipping\Entity\PackageType;
 use Drupal\Tests\commerce\Functional\CommerceBrowserTestBase;
+use Drupal\commerce_shipping\Entity\PackageType;
 
 /**
  * Tests the package type UI.

@@ -30,7 +30,7 @@ class PromotionUsage implements PromotionUsageInterface {
   /**
    * {@inheritdoc}
    */
-  public function register(OrderInterface $order, PromotionInterface $promotion, CouponInterface $coupon = NULL) {
+  public function register(OrderInterface $order, PromotionInterface $promotion, ?CouponInterface $coupon = NULL) {
     $this->connection->insert('commerce_promotion_usage')
       ->fields([
         'promotion_id' => $promotion->id(),
@@ -44,7 +44,7 @@ class PromotionUsage implements PromotionUsageInterface {
   /**
    * {@inheritdoc}
    */
-  public function unregister(OrderInterface $order, PromotionInterface $promotion, CouponInterface $coupon = NULL) {
+  public function unregister(OrderInterface $order, PromotionInterface $promotion, ?CouponInterface $coupon = NULL) {
     $query = $this->connection->delete('commerce_promotion_usage');
     $query->condition('promotion_id', $promotion->id());
     $query->condition('order_id', $order->id());

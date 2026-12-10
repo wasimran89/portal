@@ -1,9 +1,16 @@
-# Drupal 8/9 - Edit in-place field
+# Drupal 9/10/11 - Edit in-place field
 
 Provide formatters to allow in-place editing in a View or other display (full content, teaser...).
 
 ## Available functionalities by version
 
+### [2.0.0-beta5](https://www.drupal.org/project/edit_in_place_field/releases/2.0.0-beta5)
+
+- Drupal 11 compatibility
+
+### [2.0.0-beta4](https://www.drupal.org/project/edit_in_place_field/releases/2.0.0-beta4)
+
+- Drupal 10 compatibility
 
 ### [2.0.0-beta3](https://www.drupal.org/project/edit_in_place_field/releases/2.0.0-beta3)
 

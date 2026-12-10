@@ -1,0 +1,4 @@
+services:
+  Drupal\edit_in_place_field\Hook\EditInPlaceFieldHooks:
+    class: Drupal\edit_in_place_field\Hook\EditInPlaceFieldHooks
+    autowire: true

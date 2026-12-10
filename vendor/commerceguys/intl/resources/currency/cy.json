@@ -15,9 +15,6 @@
 	"ETB": {
 		"name": "Birr Ethiopia"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "Bolívar Venezuela"
 	},
@@ -152,9 +149,6 @@
 	"SBD": {
 		"name": "Doler Ynysoedd Solomon"
 	},
-	"ZWL": {
-		"name": "Doler Zimbabwe (2009)"
-	},
 	"AMD": {
 		"name": "Dram Armenia"
 	},
@@ -210,8 +204,9 @@
 	"PYG": {
 		"name": "Guarani Paraguay"
 	},
-	"ANG": {
-		"name": "Guilder Antilles yr Iseldiroedd"
+	"XCG": {
+		"name": "guilder Caribïaidd",
+		"symbol": "Cg."
 	},
 	"BTN": {
 		"name": "Ngultrum Bhutan"
@@ -261,7 +256,7 @@
 	"HNL": {
 		"name": "Lempira Honduras"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Leone Sierra Leone"
 	},
 	"MDL": {
@@ -269,9 +264,6 @@
 	},
 	"RON": {
 		"name": "Leu Rwmania"
-	},
-	"BGN": {
-		"name": "Lev Bwlgaria"
 	},
 	"SZL": {
 		"name": "Lilangeni Gwlad Swazi"
@@ -327,9 +319,6 @@
 	},
 	"PHP": {
 		"name": "Peso Philipinas"
-	},
-	"CUC": {
-		"name": "Peso Trosadwy Ciwba"
 	},
 	"UYU": {
 		"name": "Peso Uruguay"
@@ -434,9 +423,6 @@
 		"name": "Shegel Newydd Israel",
 		"symbol": "₪"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "Sol Periw"
 	},
@@ -473,9 +459,6 @@
 	"MNT": {
 		"name": "Tugrik Mongolia"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "Vatu Vanuatu"
 	},
@@ -492,6 +475,9 @@
 	"CNY": {
 		"name": "Yuan Tsieina",
 		"symbol": "CN¥"
+	},
+	"ZWG": {
+		"name": "Zimbabwean Gold"
 	},
 	"PLN": {
 		"name": "Zloty Gwlad Pwyl"

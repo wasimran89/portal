@@ -114,4 +114,21 @@ class LoginHistoryTest extends BrowserTestBase {
     $this->drupalLogout();
   }
 
+  /**
+   * Tests access to the settings page.
+   */
+  public function testSettingsAccess() {
+    // Users without the permission cannot access the settings page.
+    $this->drupalLogin($this->adminUser);
+    $this->drupalGet('admin/config/people/login-history');
+    $this->assertSession()->statusCodeEquals(403);
+    $this->drupalLogout();
+
+    // Users with the permission can access the settings page.
+    $settings_admin = $this->drupalCreateUser(['administer login history']);
+    $this->drupalLogin($settings_admin);
+    $this->drupalGet('admin/config/people/login-history');
+    $this->assertSession()->statusCodeEquals(200);
+  }
+
 }

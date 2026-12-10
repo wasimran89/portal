@@ -12,11 +12,18 @@ use Drupal\Tests\webform\FunctionalJavascript\WebformWebDriverTestBase;
 class WebformClientSideValidationJavaScriptTest extends WebformWebDriverTestBase {
 
   /**
+   * {@inheritdoc}
+   *
+   * @todo Figure out what the errors are and why they're failing the test.
+   */
+  protected $failOnJavascriptConsoleErrors = FALSE;
+
+  /**
    * Modules to enable.
    *
    * @var array
    */
-  public static $modules = ['webform', 'file', 'webform_clientside_validation_test', 'webform_clientside_validation'];
+  protected static $modules = ['webform', 'file', 'webform_clientside_validation_test', 'webform_clientside_validation'];
 
   /**
    * Webforms to load.
@@ -31,7 +38,7 @@ class WebformClientSideValidationJavaScriptTest extends WebformWebDriverTestBase
   /**
    * Tests custom states.
    */
-  public function testClientSideValidation() {
+  public function testClientSideValidation(): void {
     $page = $this->getSession()->getPage();
     $assert_session = $this->assertSession();
 

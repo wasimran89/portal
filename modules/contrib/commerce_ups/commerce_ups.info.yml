@@ -6,7 +6,7 @@ package: Commerce (shipping)
 dependencies:
   - commerce_shipping:commerce_shipping
 
-# Information added by Drupal.org packaging script on 2024-06-08
-version: '4.0.0'
+# Information added by Drupal.org packaging script on 2026-02-12
+version: '4.0.2'
 project: 'commerce_ups'
-datestamp: 1717818053
+datestamp: 1770914387

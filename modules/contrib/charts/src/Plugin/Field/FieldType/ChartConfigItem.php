@@ -2,22 +2,22 @@
 
 namespace Drupal\charts\Plugin\Field\FieldType;
 
+use Drupal\Core\Field\Attribute\FieldType;
 use Drupal\Core\Field\FieldItemBase;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\TypedData\DataDefinition;
 
 /**
- * Plugin implementation of the 'chart_config' field type.
- *
- * @FieldType(
- *   id = "chart_config",
- *   label = @Translation("Chart"),
- *   description = @Translation("An entity field containing data for a chart item"),
- *   default_widget = "chart_config_default",
- *   default_formatter = "chart_config_default"
- * )
+ * Defines the 'chart_config' field type.
  */
+#[FieldType(
+  id: "chart_config",
+  label: new TranslatableMarkup("Chart"),
+  description: new TranslatableMarkup("An entity field containing data for a chart item"),
+  default_widget: "chart_config_default",
+  default_formatter: "chart_config_default"
+)]
 class ChartConfigItem extends FieldItemBase {
 
   /**
@@ -46,7 +46,7 @@ class ChartConfigItem extends FieldItemBase {
    * {@inheritdoc}
    */
   public static function schema(FieldStorageDefinitionInterface $field_definition) {
-    $schema = [
+    return [
       'columns' => [
         'config' => [
           'type' => 'blob',
@@ -68,8 +68,6 @@ class ChartConfigItem extends FieldItemBase {
         ],
       ],
     ];
-
-    return $schema;
   }
 
   /**
@@ -83,9 +81,11 @@ class ChartConfigItem extends FieldItemBase {
    * {@inheritdoc}
    */
   public function setValue($values, $notify = TRUE) {
-    if (isset($values) && isset($values['config'])) {
-      $values['library'] = $values['config']['library'];
-      $values['type'] = $values['config']['type'];
+    if (is_array($values['config'])) {
+      $values += [
+        'library' => $values['config']['library'] ?? NULL,
+        'type' => $values['config']['type'] ?? NULL,
+      ];
     }
 
     parent::setValue($values, $notify);

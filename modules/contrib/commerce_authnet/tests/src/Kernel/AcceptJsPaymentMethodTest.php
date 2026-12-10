@@ -52,9 +52,9 @@ class AcceptJsPaymentMethodTest extends OrderKernelTestBase implements ServiceMo
       'plugin' => 'authorizenet_acceptjs',
     ]);
     $gateway->getPlugin()->setConfiguration([
-      'api_login' => '64EZ77a2w8',
-      'transaction_key' => '2rrbVvBR6949En2d',
-      'client_key' => '2fejMFQEzA2cg6C5wV3Kz398S94XkPbS56RU2Zq2tfjcmDhDVp8h8XmZ49JQLbY6',
+      'api_login' => getenv('COMMERCE_AUTHNET_TEST_API_LOGIN'),
+      'transaction_key' => getenv('COMMERCE_AUTHNET_TEST_TRANSACTION_KEY'),
+      'client_key' => getenv('COMMERCE_AUTHNET_TEST_CLIENT_KEY'),
       'mode' => 'test',
       'payment_method_types' => ['credit_card'],
     ]);
@@ -117,7 +117,7 @@ class AcceptJsPaymentMethodTest extends OrderKernelTestBase implements ServiceMo
         'cardNumber' => '5424000000000015',
         'expirationDate' => '122027',
         'cardCode' => '900',
-        'fullName' => 'Testy McTesterson',
+        'fullName' => 'Test Name',
       ],
     ]);
 
@@ -132,7 +132,7 @@ class AcceptJsPaymentMethodTest extends OrderKernelTestBase implements ServiceMo
    * Tests creating the payment method for an authenticated users.
    */
   public function testCreatePaymentMethodForAuthenticated() {
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
     $profile = Profile::create([
       'type' => 'customer',
       'address' => [
@@ -226,9 +226,9 @@ class AcceptJsPaymentMethodTest extends OrderKernelTestBase implements ServiceMo
   }
 
   /**
-   * Tests creating a payment method which has the delimeter in the address.
+   * Tests creating a payment method which has the delimiter in the address.
    */
-  public function testWithDataWhichHasDelimeter() {
+  public function testWithDataWhichHasDelimiter() {
     $user = User::getAnonymousUser();
     $profile = Profile::create([
       'type' => 'customer',
@@ -282,9 +282,10 @@ class AcceptJsPaymentMethodTest extends OrderKernelTestBase implements ServiceMo
   public function testDuplicateProfiles() {
     // Force the uid and email to match so the customer profile is flagged
     // as being a duplicate.
-    $user = $this->createUser([
+    $user = $this->createUser([], NULL, FALSE, [
       'uid' => 10,
       'mail' => 'fred.pabst@example.com',
+      'preferred_langcode' => 'en',
     ]);
     $profile = Profile::create([
       'type' => 'customer',
@@ -333,7 +334,7 @@ class AcceptJsPaymentMethodTest extends OrderKernelTestBase implements ServiceMo
    * Tests creating the payment method for an authenticated users.
    */
   public function testUpdatePaymentMethod() {
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
     $profile = Profile::create([
       'type' => 'customer',
       'address' => [
@@ -389,10 +390,12 @@ class AcceptJsPaymentMethodTest extends OrderKernelTestBase implements ServiceMo
     /** @var \Drupal\commerce\Plugin\Field\FieldType\RemoteIdFieldItemListInterface $remote_ids */
     $remote_ids = $user->get('commerce_remote_id');
     $customer_remote_id = $remote_ids->getByProvider($this->gateway->id() . '|' . $plugin->getMode());
+    /** @var \Drupal\commerce_authnet\PaymentGatewayUtilityInterface $payment_gateway_utility */
+    $payment_gateway_utility = $this->container->get('commerce_authnet.payment_gateway_utility');
     $configuration = $this->createApiConfiguration();
     $request = new GetCustomerPaymentProfileRequest($configuration, $this->container->get('http_client'));
     $request->setCustomerProfileId($customer_remote_id);
-    $request->setCustomerPaymentProfileId($plugin->getRemoteProfileId($payment_method));
+    $request->setCustomerPaymentProfileId($payment_gateway_utility->getRemoteProfileId($payment_method));
     $request->setUnmaskExpirationDate(TRUE);
 
     $response = $request->execute();

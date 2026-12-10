@@ -6,14 +6,15 @@ use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
-use Drupal\Core\Image\ImageFactory;
 use Drupal\Core\File\FileSystem;
+use Drupal\Core\File\FileUrlGeneratorInterface;
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Image\ImageFactory;
 use Drupal\Core\Link;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
-use Drupal\Core\Form\FormStateInterface;
 use Drupal\image\Plugin\Field\FieldFormatter\ImageFormatter;
-use Drupal\Core\Render\Markup;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -48,22 +49,30 @@ class ImageBase64Formatter extends ImageFormatter {
    *
    * @var \Drupal\Core\Image\ImageFactory
    */
-  protected $imageFactory;
+  protected ImageFactory $imageFactory;
 
   /**
    * The file_system service.
    *
    * @var \Drupal\Core\File\FileSystem
    */
-  protected $fileSystem;
+  protected FileSystem $fileSystem;
+
+  /**
+   * The file URL generator.
+   *
+   * @var \Drupal\Core\File\FileUrlGeneratorInterface
+   */
+  protected $fileUrlGenerator;
 
   /**
    * {@inheritdoc}
    */
-  public function __construct($plugin_id, $plugin_definition, FieldDefinitionInterface $field_definition, array $settings, $label, $view_mode, array $third_party_settings, AccountInterface $current_user, EntityStorageInterface $image_style_storage, ImageFactory $image_factory, FileSystem $fileSystem) {
-    parent::__construct($plugin_id, $plugin_definition, $field_definition, $settings, $label, $view_mode, $third_party_settings, $current_user, $image_style_storage);
+  public function __construct($plugin_id, $plugin_definition, FieldDefinitionInterface $field_definition, array $settings, $label, $view_mode, array $third_party_settings, AccountInterface $current_user, EntityStorageInterface $image_style_storage, ImageFactory $image_factory, FileSystem $fileSystem, FileUrlGeneratorInterface $file_url_generator) {
+    parent::__construct($plugin_id, $plugin_definition, $field_definition, $settings, $label, $view_mode, $third_party_settings, $current_user, $image_style_storage, $file_url_generator);
     $this->imageFactory = $image_factory;
     $this->fileSystem = $fileSystem;
+    $this->fileUrlGenerator = $file_url_generator;
   }
 
   /**
@@ -81,7 +90,8 @@ class ImageBase64Formatter extends ImageFormatter {
       $container->get('current_user'),
       $container->get('entity_type.manager')->getStorage('image_style'),
       $container->get('image.factory'),
-      $container->get('file_system')
+      $container->get('file_system'),
+      $container->get('file_url_generator')
     );
   }
 
@@ -234,18 +244,26 @@ class ImageBase64Formatter extends ImageFormatter {
       }
 
       // Encode image in base64 format.
-      $image_file = file_get_contents($absolute_path);
-      $base_64_image = base64_encode($image_file);
-      $base_64_data = "data:$image_type;base64,$base_64_image";
-
-      // Get the image's width and height, int|null.
-      $image_media = $this->imageFactory->get($absolute_path);
-      if ($image_media->isValid()) {
-        $width = $image_media->getWidth();
-        $height = $image_media->getHeight();
-      }
-      else {
+      if (empty($absolute_path) || !file_exists($absolute_path)) {
+      
+        \Drupal::logger('image_base64_formatter')->error('Image file not found at: @uri', ['@uri' => $absolute_path]);
+        
+        $base_64_data = NULL;
         $width = $height = NULL;
+      } else {
+          // Encode image in base64 format.
+          $image_file = file_get_contents($absolute_path);
+          $base_64_image = base64_encode($image_file);
+          $base_64_data = "data:$image_type;base64,$base_64_image";
+      
+          // Get the image's width and height, int|null.
+          $image_media = $this->imageFactory->get($absolute_path);
+          if ($image_media->isValid()) {
+              $width = $image_media->getWidth();
+              $height = $image_media->getHeight();
+          } else {
+              $width = $height = NULL;
+          }
       }
 
       switch ($image_display) {
@@ -261,7 +279,7 @@ class ImageBase64Formatter extends ImageFormatter {
           elseif (isset($url)) {
             $markup = '<a href="' . $url . '">' . $markup . '</a>';
           }
-          $markup = Markup::create(\Drupal::service('renderer')->render($markup));
+          $markup = Markup::create($markup);
           break;
 
         case 'file':

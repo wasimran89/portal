@@ -1,0 +1,10 @@
+commerce_decoupled_checkout.settings:
+  type: config_object
+  label: 'Commerce Decoupled Checkout settings'
+  mapping:
+    allowed_order_fields:
+      type: sequence
+      label: 'Additional allowed order fields'
+      sequence:
+        type: string
+        label: 'Order field machine name'

@@ -13,25 +13,40 @@ declare(strict_types=1);
 
 namespace League\Csv;
 
+use Deprecated;
 use OutOfRangeException;
 use php_user_filter;
 use RuntimeException;
+use Throwable;
 use TypeError;
 
-use function array_combine;
 use function array_map;
+use function array_reduce;
+use function get_resource_type;
+use function gettype;
 use function in_array;
 use function is_numeric;
+use function is_resource;
 use function mb_convert_encoding;
 use function mb_list_encodings;
+use function min;
 use function preg_match;
 use function sprintf;
+use function str_starts_with;
 use function stream_bucket_append;
 use function stream_bucket_make_writeable;
+use function stream_bucket_new;
 use function stream_filter_register;
 use function stream_get_filters;
+use function strlen;
 use function strtolower;
 use function substr;
+
+use const PSFS_ERR_FATAL;
+use const PSFS_FEED_ME;
+use const PSFS_PASS_ON;
+use const STREAM_FILTER_READ;
+use const STREAM_FILTER_WRITE;
 
 /**
  * Converts resource stream or tabular data content charset.
@@ -45,31 +60,12 @@ class CharsetConverter extends php_user_filter
     protected string $input_encoding = 'UTF-8';
     protected string $output_encoding = 'UTF-8';
     protected bool $skipBomSequence =  false;
-
-    /**
-     * Static method to add the stream filter to a {@link Reader} object to handle BOM skipping.
-     */
-    public static function addBOMSkippingTo(Reader $document, string $output_encoding = 'UTF-8'): Reader
-    {
-        self::register();
-
-        $document->addStreamFilter(
-            self::getFiltername((Bom::tryFrom($document->getInputBOM()) ?? Bom::Utf8)->encoding(), $output_encoding),
-            [self::BOM_SEQUENCE => self::SKIP_BOM_SEQUENCE]
-        );
-
-        return $document;
-    }
-
-    /**
-     * Static method to add the stream filter to a {@link AbstractCsv} object.
-     */
-    public static function addTo(AbstractCsv $csv, string $input_encoding, string $output_encoding, ?array $params = null): AbstractCsv
-    {
-        self::register();
-
-        return $csv->addStreamFilter(self::getFiltername($input_encoding, $output_encoding), $params);
-    }
+    protected string $buffer = '';
+    protected ?string $bomEncoding = null;
+    /** Longest incomplete multibyte sequence that can be found at the end of a chunk. */
+    protected const MAX_INCOMPLETE_SEQUENCE_LENGTH = 4;
+    /** Maximum number of bytes buffered while waiting for the end of a split multibyte sequence. */
+    protected const MAX_BUFFER_LENGTH = 65536;
 
     /**
      * Static method to register the class as a stream filter.
@@ -82,29 +78,17 @@ class CharsetConverter extends php_user_filter
     }
 
     /**
-     * @param resource $stream
-     *
-     * @throws TypeError
-     * @throws RuntimeException
-     *
-     * @return resource
+     * Static method to add the stream filter to a {@link AbstractCsv} object.
      */
-    public static function appendTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    public static function addTo(AbstractCsv $csv, string $input_encoding, string $output_encoding, ?array $params = null): AbstractCsv
     {
         self::register();
 
-        is_resource($stream) || throw new TypeError('Argument passed must be a stream resource, '.gettype($stream).' given.');
-        'stream' === ($type = get_resource_type($stream)) || throw new TypeError('Argument passed must be a stream resource, '.$type.' resource given');
+        if ($csv instanceof Reader) {
+            return $csv->appendStreamFilterOnRead(self::getFiltername($input_encoding, $output_encoding), $params);
+        }
 
-        $filtername = self::getFiltername($input_encoding, $output_encoding);
-
-        set_error_handler(fn (int $errno, string $errstr, string $errfile, int $errline) => true);
-        $filter = stream_filter_append($stream, $filtername);
-        restore_error_handler();
-
-        is_resource($filter) || throw new RuntimeException('Could not append the registered stream filter: '.$filtername);
-
-        return $filter;
+        return $csv->appendStreamFilterOnWrite(self::getFiltername($input_encoding, $output_encoding), $params);
     }
 
     /**
@@ -115,22 +99,101 @@ class CharsetConverter extends php_user_filter
      *
      * @return resource
      */
-    public static function prependTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    public static function appendOnReadTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    {
+        return self::appendFilter($stream, STREAM_FILTER_READ, $input_encoding, $output_encoding);
+    }
+
+    /**
+     * @param resource $stream
+     *
+     * @throws TypeError
+     * @throws RuntimeException
+     *
+     * @return resource
+     */
+    public static function appendOnWriteTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    {
+        return self::appendFilter($stream, STREAM_FILTER_WRITE, $input_encoding, $output_encoding);
+    }
+
+    /**
+     * @param resource $stream
+     *
+     * @throws TypeError
+     * @throws RuntimeException
+     *
+     * @return resource
+     */
+    public static function prependOnReadTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    {
+        return self::prependFilter($stream, STREAM_FILTER_READ, $input_encoding, $output_encoding);
+    }
+
+    /**
+     * @param resource $stream
+     *
+     * @throws TypeError
+     * @throws RuntimeException
+     *
+     * @return resource
+     */
+    public static function prependOnWriteTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    {
+        return self::prependFilter($stream, STREAM_FILTER_WRITE, $input_encoding, $output_encoding);
+    }
+
+    /**
+     * @param resource $stream
+     *
+     * @throws RuntimeException|TypeError
+     *
+     * @return resource
+     */
+    final protected static function appendFilter(mixed $stream, int $mode, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
     {
         self::register();
+        $filtername = self::getFiltername($input_encoding, $output_encoding);
 
+        /** @var resource|false $filter */
+        $filter = Warning::cloak(stream_filter_append(...), self::filterStream($stream), $filtername, $mode);
+        is_resource($filter) || throw new RuntimeException('Could not append the registered stream filter: '.$filtername);
+
+        return $filter;
+    }
+
+    /**
+     * @param resource $stream
+     *
+     * @throws RuntimeException|TypeError
+     *
+     * @return resource
+     */
+    final protected static function prependFilter(mixed $stream, int $mode, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    {
+        self::register();
+        $filtername = self::getFiltername($input_encoding, $output_encoding);
+
+        /** @var resource|false $filter */
+        $filter = Warning::cloak(stream_filter_prepend(...), self::filterStream($stream), $filtername, $mode);
+        is_resource($filter) || throw new RuntimeException('Could not append the registered stream filter: '.$filtername);
+
+        return $filter;
+    }
+
+    /**
+     * @param resource $stream
+     *
+     * @throws TypeError
+     *
+     * @return resource
+     */
+    final protected static function filterStream(mixed $stream): mixed
+    {
         is_resource($stream) || throw new TypeError('Argument passed must be a stream resource, '.gettype($stream).' given.');
         'stream' === ($type = get_resource_type($stream)) || throw new TypeError('Argument passed must be a stream resource, '.$type.' resource given');
 
-        $filtername = self::getFiltername($input_encoding, $output_encoding);
-
-        set_error_handler(fn (int $errno, string $errstr, string $errfile, int $errline) => true);
-        $filter = stream_filter_prepend($stream, $filtername);
-        restore_error_handler();
-
-        is_resource($filter) || throw new RuntimeException('Could not prepend the registered stream filter: '.$filtername);
-
-        return $filter;
+        return $stream;
     }
 
     /**
@@ -151,17 +214,13 @@ class CharsetConverter extends php_user_filter
      *
      * @throws OutOfRangeException if the charset is malformed or unsupported
      */
-    protected static function filterEncoding(string $encoding): string
+    final protected static function filterEncoding(string $encoding): string
     {
         static $encoding_list;
-        if (null === $encoding_list) {
-            $list = mb_list_encodings();
-            $encoding_list = array_combine(array_map(strtolower(...), $list), $list);
-        }
 
-        $key = strtolower($encoding);
+        $encoding_list ??= array_reduce(mb_list_encodings(), fn (array $list, string $encoding): array => [...$list, ...[strtolower($encoding) => $encoding]], []);
 
-        return $encoding_list[$key] ?? throw new OutOfRangeException('The submitted charset '.$encoding.' is not supported by the mbstring extension.');
+        return $encoding_list[strtolower($encoding)] ?? throw new OutOfRangeException('The submitted charset '.$encoding.' is not supported by the mbstring extension.');
     }
 
     public function onCreate(): bool
@@ -191,21 +250,72 @@ class CharsetConverter extends php_user_filter
 
     public function filter($in, $out, &$consumed, bool $closing): int
     {
-        set_error_handler(fn (int $errno, string $errstr, string $errfile, int $errline) => true);
-        $alreadyRun = false;
+        $inputBuffer = $this->buffer;
         while (null !== ($bucket = stream_bucket_make_writeable($in))) {
-            $content = $bucket->data;
-            if (!$alreadyRun && $this->skipBomSequence && null !== ($bom = Bom::tryFromSequence($content))) {
-                $content = substr($content, $bom->length());
-            }
-            $alreadyRun = true;
-            $bucket->data = mb_convert_encoding($content, $this->output_encoding, $this->input_encoding);
+            $inputBuffer .= $bucket->data;
             $consumed += $bucket->datalen;
-            stream_bucket_append($out, $bucket);
         }
-        restore_error_handler();
 
-        return PSFS_PASS_ON;
+        if ('' === $inputBuffer && !$closing) {
+            return PSFS_FEED_ME;
+        }
+
+        if ($this->skipBomSequence && null !== ($bom = Bom::tryFromSequence($inputBuffer))) {
+            $inputBuffer = substr($inputBuffer, $bom->length());
+        }
+
+        $inputEncoding = $this->bomEncoding ?? $this->input_encoding;
+
+        // If the content ends with an incomplete multibyte sequence (a character split
+        // between two chunks) we store it and ask for more content, as long as the
+        // stored content stays small. Any other invalid byte sequence cannot be fixed
+        // by reading more data: it is converted right away instead of buffering (and
+        // re-validating on every chunk) the whole remaining stream.
+        $tail = '';
+        if (!$closing && !mb_check_encoding($inputBuffer, $inputEncoding)) {
+            $validLength = self::validPrefixLength($inputBuffer, $inputEncoding);
+            if (null !== $validLength) {
+                if (strlen($inputBuffer) <= self::MAX_BUFFER_LENGTH) {
+                    $this->buffer = $inputBuffer;
+
+                    return PSFS_FEED_ME;
+                }
+
+                $tail = substr($inputBuffer, $validLength);
+                $inputBuffer = substr($inputBuffer, 0, $validLength);
+            }
+        }
+
+        try {
+            Warning::cloak(function () use ($inputBuffer, $out) {
+                $outputBuffer = (string) mb_convert_encoding($inputBuffer, $this->output_encoding, $this->input_encoding);
+                $streamBucket = stream_bucket_new($this->stream, $outputBuffer);
+
+                stream_bucket_append($out, $streamBucket);
+            });
+            return PSFS_PASS_ON;
+        } catch (Throwable) {
+            return PSFS_ERR_FATAL;
+        } finally {
+            $this->buffer = $tail;
+        }
+    }
+
+    /**
+     * Returns the length of the valid content when the only invalid bytes
+     * are an incomplete multibyte sequence at the end of the buffer, null otherwise.
+     */
+    private static function validPrefixLength(string $buffer, string $encoding): ?int
+    {
+        $maxLength = min(self::MAX_INCOMPLETE_SEQUENCE_LENGTH, strlen($buffer));
+        for ($length = 1; $length <= $maxLength; ++$length) {
+            $head = substr($buffer, 0, -$length);
+            if ('' === $head || mb_check_encoding($head, $encoding)) {
+                return strlen($head);
+            }
+        }
+
+        return null;
     }
 
     /**
@@ -237,7 +347,7 @@ class CharsetConverter extends php_user_filter
     /**
      * Walker method to convert the offset and the value of a CSV record field.
      */
-    protected function encodeField(int|float|string|null $value, int|string $offset): array
+    final protected function encodeField(int|float|string|null $value, int|string $offset): array
     {
         if (null !== $value && !is_numeric($value)) {
             $value = mb_convert_encoding($value, $this->output_encoding, $this->input_encoding);
@@ -280,5 +390,62 @@ class CharsetConverter extends php_user_filter
         $clone->output_encoding = $encoding;
 
         return $clone;
+    }
+
+    /**
+     * DEPRECATION WARNING! This method will be removed in the next major point release.
+     *
+     * @codeCoverageIgnore
+     * @see self::appendOnReadTo()
+     * @see self::appendOnWriteTo()
+     * @deprecated since version 9.22.0
+     *
+     * @param resource $stream
+     *
+     * @throws TypeError
+     * @throws RuntimeException
+     *
+     * @return resource
+     */
+    #[Deprecated(message:'use League\Csv\CharserConverter::appendOnReadTo() or League\Csv\CharserConverter::appendOnWriteTo() instead', since:'league/csv:9.22.0')]
+    public static function appendTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    {
+        return self::appendFilter($stream, 0, $input_encoding, $output_encoding);
+    }
+
+    /**
+     * DEPRECATION WARNING! This method will be removed in the next major point release.
+     *
+     * @codeCoverageIgnore
+     * @see self::prependOnReadTo()
+     * @see self::prependOnWriteTo()
+     * @deprecated since version 9.22.0
+     *
+     * @param resource $stream
+     *
+     * @throws TypeError
+     * @throws RuntimeException
+     *
+     * @return resource
+     */
+    #[Deprecated(message:'use League\Csv\CharserConverter::prependOnReadTo() or League\Csv\CharserConverter::prependOnWriteTo() instead', since:'league/csv:9.22.0')]
+    public static function prependTo(mixed $stream, string $input_encoding = 'UTF-8', string $output_encoding = 'UTF-8'): mixed
+    {
+        return self::prependFilter($stream, 0, $input_encoding, $output_encoding);
+    }
+
+    /**
+     * Static method to add the stream filter to a {@link Reader} object to handle BOM skipping.
+     */
+    public static function addBOMSkippingTo(Reader $document, string $output_encoding = 'UTF-8'): Reader
+    {
+        self::register();
+
+        $document->appendStreamFilterOnRead(
+            self::getFiltername((Bom::tryFrom($document->getInputBOM()) ?? Bom::Utf8)->encoding(), $output_encoding),
+            [self::BOM_SEQUENCE => self::SKIP_BOM_SEQUENCE]
+        );
+
+        return $document;
     }
 }

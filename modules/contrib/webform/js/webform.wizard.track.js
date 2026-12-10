@@ -3,10 +3,7 @@
  * JavaScript behaviors for webform wizard.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Tracks the wizard's current page in the URL.
    *
@@ -16,10 +13,9 @@
    *   Tracks the wizard's current page in the URL.
    */
   Drupal.behaviors.webformWizardTrackPage = {
-    attach: function (context) {
+    attach(context) {
       // Make sure on page load or Ajax refresh the browser's URL ?page= query
       // parameter is correct since conditional logic can skip pages.
-      // Note: window.history is only supported by IE 10+.
       if (window.history && window.history.replaceState) {
         var $form = $(context).hasData('webform-wizard-current-page')
           ? $(context)
@@ -38,7 +34,7 @@
       // NOTE: If conditional wizard page logic is configured the
       // expected page name or index may not be accurate but the above code
       // uses window.history.replaceState to update the browser's URL.
-      $(':button[data-webform-wizard-page], :submit[data-webform-wizard-page]', context).once('webform-wizard-page').on('click', function () {
+      $(once('webform-wizard-page', $(':button[data-webform-wizard-page], :submit[data-webform-wizard-page]', context))).on('click', function () {
         var page = $(this).attr('data-webform-wizard-page');
         this.form.action = setUrlPageParameter(this.form.action, page);
       });
@@ -67,4 +63,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

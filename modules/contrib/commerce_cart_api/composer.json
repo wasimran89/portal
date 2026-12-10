@@ -11,7 +11,7 @@
     "source": "http://cgit.drupalcode.org/commerce_cart_api"
   },
   "require": {
-      "drupal/commerce": "^2.13",
+    "drupal/commerce": "^2.13 || ^3",
     "drupal/core": "^9.5 || ^10 || ^11"
   }
 }

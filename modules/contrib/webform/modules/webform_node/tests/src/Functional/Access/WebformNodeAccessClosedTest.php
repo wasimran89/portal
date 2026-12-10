@@ -16,12 +16,12 @@ class WebformNodeAccessClosedTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_node'];
+  protected static $modules = ['webform', 'webform_node'];
 
   /**
    * Tests webform node closed access.
    */
-  public function testAccessClosed() {
+  public function testAccessClosed(): void {
     $assert_session = $this->assertSession();
 
     $node = $this->createWebformNode('contact');

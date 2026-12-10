@@ -16,7 +16,7 @@ class WebformBrowserTestBaseTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'block', 'user'];
+  protected static $modules = ['webform', 'block', 'user'];
 
   /**
    * Webforms to load.
@@ -28,14 +28,14 @@ class WebformBrowserTestBaseTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
   }
 
   /**
    * Test base  helper methods.
    */
-  public function testWebformBase() {
+  public function testWebformBase(): void {
     $assert_session = $this->assertSession();
 
     // Check that test webform is installed.

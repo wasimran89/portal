@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain_alias\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests domain alias request sorting.
  *
  * @group domain_alias
  */
+#[Group('domain_alias')]
+#[RunTestsInSeparateProcesses]
 class DomainAliasSortTest extends DomainAliasTestBase {
 
   /**
@@ -14,7 +19,7 @@ class DomainAliasSortTest extends DomainAliasTestBase {
    */
   public function testAliasSort() {
     $list = $this->sortList();
-
+    /** @var \Drupal\domain_alias\DomainAliasStorageInterface $storage */
     $storage = \Drupal::entityTypeManager()->getStorage('domain_alias');
     foreach ($list as $key => $values) {
       $patterns = $storage->getPatterns($key);

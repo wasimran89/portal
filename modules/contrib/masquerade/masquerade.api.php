@@ -23,7 +23,7 @@ use Drupal\user\UserInterface;
  * @param \Drupal\user\UserInterface $target_account
  *   The target user account to check for masquerade access.
  *
- * @return bool
+ * @return bool|null
  *   Either a Boolean or NULL:
  *   - FALSE to explicitly deny access. If a module denies access, no other
  *     module is able to grant access and access is denied.
@@ -37,7 +37,7 @@ function hook_masquerade_access(UserInterface $user, UserInterface $target_accou
   if ($target_account->id() == 1) {
     return FALSE;
   }
-  // Example: If the target username is 'demo', always grant access for everone.
+  // Example: If the target username is 'demo', always grant access for anyone.
   if ($target_account->label() == 'demo') {
     return TRUE;
   }

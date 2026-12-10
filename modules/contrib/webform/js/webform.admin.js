@@ -3,18 +3,15 @@
  * JavaScript behaviors for admin pages.
  */
 
-(function ($, Drupal, debounce) {
-
-  'use strict';
-
+(function ($, Drupal, debounce, once) {
   /**
    * Filter webform autocomplete handler.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformFilterAutocomplete = {
-    attach: function (context) {
-      $('.webform-filter-form input.form-autocomplete', context).once('webform-autocomplete')
+    attach(context) {
+      $(once('webform-autocomplete', '.webform-filter-form input.form-autocomplete', context))
         .each(function () {
           // If input value is an autocomplete match, reset the input to its
           // default value.
@@ -39,10 +36,10 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformTableRowHref = {
-    attach: function (context) {
+    attach(context) {
       // Only attach the click event handler to the entire table and determine
       // which row triggers the event.
-      $('.webform-results-table', context).once('webform-results-table').on('click', function (event) {
+      $(once('webform-results-table', '.webform-results-table', context)).on('click', function (event) {
         if (event.target.tagName === 'A' || event.target.tagName === 'BUTTON' || event.target.tagName === 'INPUT') {
           return true;
         }
@@ -64,10 +61,13 @@
           return true;
         }
 
-        window.location = $tr.attr('data-webform-href');
+        const url = $tr.attr('data-webform-href');
+        if (Drupal.webform.xss.isAllowedUrl(url)) {
+          window.location = url;
+        }
         return false;
       });
     }
   };
 
-})(jQuery, Drupal, Drupal.debounce);
+})(jQuery, Drupal, Drupal.debounce, once);

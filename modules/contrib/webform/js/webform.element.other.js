@@ -3,10 +3,7 @@
  * JavaScript behaviors for other elements.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Toggle other input (text) field.
    *
@@ -59,7 +56,9 @@
       // Hide the element.
       $element[hideEffect]();
       // Save the input's value.
-      $input.data('webform-value', $input.val());
+      if ($input.val() !== '') {
+        $input.data('webform-value', $input.val());
+      }
       // Empty and un-required the input.
       $input.val('').prop('required', false).removeAttr('aria-required');
     }
@@ -71,8 +70,8 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformSelectOther = {
-    attach: function (context) {
-      $(context).find('.js-webform-select-other').once('webform-select-other').each(function () {
+    attach(context) {
+      $(once('webform-select-other', '.js-webform-select-other', context)).each(function () {
         var $element = $(this);
 
         var $select = $element.find('select');
@@ -99,8 +98,8 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformCheckboxesOther = {
-    attach: function (context) {
-      $(context).find('.js-webform-checkboxes-other').once('webform-checkboxes-other').each(function () {
+    attach(context) {
+      $(once('webform-checkboxes-other', '.js-webform-checkboxes-other', context)).each(function () {
         var $element = $(this);
         var $checkbox = $element.find('input[value="_other_"]');
         var $input = $element.find('.js-webform-checkboxes-other-input');
@@ -120,8 +119,8 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformRadiosOther = {
-    attach: function (context) {
-      $(context).find('.js-webform-radios-other').once('webform-radios-other').each(function () {
+    attach(context) {
+      $(once('webform-radios-other', '.js-webform-radios-other', context)).each(function () {
         var $element = $(this);
 
         var $radios = $element.find('input[type="radio"]');
@@ -142,8 +141,8 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformButtonsOther = {
-    attach: function (context) {
-      $(context).find('.js-webform-buttons-other').once('webform-buttons-other').each(function () {
+    attach(context) {
+      $(once('webform-buttons-other', '.js-webform-buttons-other', context)).each(function () {
         var $element = $(this);
 
         var $buttons = $element.find('input[type="radio"]');
@@ -160,4 +159,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

@@ -40,22 +40,37 @@ trait DomainTestTrait {
    * The script may also add test1, test2, test3 up to any number to test a
    * large number of domains.
    *
+   * When $prefixes is TRUE, all domains share the base hostname
+   * and are differentiated by path prefix instead of subdomain.
+   * The $list items are used as prefixes: the first entry ('')
+   * becomes an empty prefix (default domain), 'one' becomes
+   * prefix 'one', etc. Machine names are preserved so that
+   * existing test references remain valid.
+   *
    * @param int $count
    *   The number of domains to create.
    * @param string|null $base_hostname
-   *   The root domain to use for domain creation (e.g. example.com). You should
-   *   normally leave this blank to account for alternate test environments.
+   *   The root domain to use for domain creation
+   *   (e.g. example.com). You should normally leave this
+   *   blank to account for alternate test environments.
    * @param array $list
-   *   An optional list of subdomains to apply instead of the default set.
+   *   An optional list of subdomains to apply instead of
+   *   the default set. When $prefixes is TRUE, these values
+   *   are used as path prefixes instead.
+   * @param bool $prefixes
+   *   When TRUE, all domains share the base hostname and
+   *   $list items are used as path prefixes.
    */
-  public function domainCreateTestDomains($count = 1, $base_hostname = NULL, array $list = []) {
-    if (empty($base_hostname)) {
+  public function domainCreateTestDomains($count = 1, $base_hostname = NULL, array $list = [], bool $prefixes = FALSE) {
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    if (is_null($base_hostname)) {
       $base_hostname = $this->baseHostname;
     }
     // Note: these domains are rigged to work on my test server.
     // For proper testing, yours should be set up similarly, but you can pass a
     // $list array to change the default.
-    if (empty($list)) {
+    if ($list === []) {
       $list = [
         '',
         'one',
@@ -76,14 +91,18 @@ trait DomainTestTrait {
         $machine_name = 'example.com';
         $name = 'Example';
       }
-      elseif (!empty($list[$i])) {
-        $hostname = $list[$i] . '.' . $base_hostname;
+      elseif (isset($list[$i])) {
+        $hostname = $prefixes
+          ? $base_hostname
+          : $list[$i] . '.' . $base_hostname;
         $machine_name = $list[$i] . '.example.com';
         $name = 'Test ' . ucfirst($list[$i]);
       }
       // These domains are not setup and are just for UX testing.
       else {
-        $hostname = 'test' . $i . '.' . $base_hostname;
+        $hostname = $prefixes
+          ? $base_hostname
+          : 'test' . $i . '.' . $base_hostname;
         $machine_name = 'test' . $i . '.example.com';
         $name = 'Test ' . $i;
       }
@@ -91,11 +110,36 @@ trait DomainTestTrait {
       $values = [
         'hostname' => $hostname,
         'name' => $name,
-        'id' => \Drupal::entityTypeManager()->getStorage('domain')->createMachineName($machine_name),
+        'id' => $storage->createMachineName($machine_name),
       ];
-      $domain = \Drupal::entityTypeManager()->getStorage('domain')->create($values);
+      // Use the list item as path prefix.
+      if ($prefixes && isset($list[$i])) {
+        $values['path_prefix'] = $list[$i];
+      }
+      $domain = $storage->create($values);
       $domain->save();
     }
+
+    // Refresh domain negotiation context after creating test domains.
+    $this->getActiveDomain(TRUE);
+  }
+
+  /**
+   * Gets the active domain.
+   *
+   * Determines and returns the currently active domain based on the request.
+   * If negotiation hasn't occurred yet or needs to be reset, this method
+   * will trigger the domain negotiation process.
+   *
+   * @param bool $reset
+   *   (optional) If TRUE, forces re-negotiation of the active domain.
+   *   Defaults to FALSE.
+   *
+   * @return \Drupal\domain\DomainInterface|null
+   *   The active domain object, or NULL if no domain could be determined.
+   */
+  public function getActiveDomain($reset = FALSE) {
+    return \Drupal::service('domain.negotiator')->getActiveDomain($reset);
   }
 
   /**
@@ -111,7 +155,9 @@ trait DomainTestTrait {
    *   The name of the domain field used to attach to the entity.
    */
   public function addDomainsToEntity($entity_type, $entity_id, $ids, $field) {
-    $entity = \Drupal::entityTypeManager()->getStorage($entity_type)->load($entity_id);
+    /** @var \Drupal\Core\Entity\EntityStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage($entity_type);
+    $entity = $storage->load($entity_id);
     if ($entity instanceof FieldableEntityInterface) {
       $entity->set($field, $ids);
       $entity->save();
@@ -121,23 +167,29 @@ trait DomainTestTrait {
   /**
    * Returns an uncached list of all domains.
    *
-   * @return array
+   * @return \Drupal\domain\DomainInterface[]
    *   An array of domain entities.
    */
   public function getDomains() {
-    \Drupal::entityTypeManager()->getStorage('domain')->resetCache();
-    return \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    $storage->resetCache();
+
+    return $storage->loadMultiple();
   }
 
   /**
    * Returns an uncached list of all domains, sorted by weight.
    *
-   * @return array
+   * @return \Drupal\domain\DomainInterface[]
    *   An array of domain entities.
    */
   public function getDomainsSorted() {
-    \Drupal::entityTypeManager()->getStorage('domain')->resetCache();
-    return \Drupal::entityTypeManager()->getStorage('domain')->loadMultipleSorted();
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    $storage->resetCache();
+
+    return $storage->loadMultipleSorted();
   }
 
   /**
@@ -158,7 +210,9 @@ trait DomainTestTrait {
    * Set the base hostname for this test.
    */
   public function setBaseHostname() {
-    $this->baseHostname = \Drupal::entityTypeManager()->getStorage('domain')->createHostname();
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    $this->baseHostname = $storage->createHostname();
     $this->setBaseDomain();
   }
 
@@ -175,9 +229,11 @@ trait DomainTestTrait {
    * Reusable test function for checking initial / empty table status.
    */
   public function domainTableIsEmpty() {
-    $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    $domains = $storage->loadMultiple();
     $this->assertEmpty($domains, 'No domains have been created.');
-    $default_id = \Drupal::entityTypeManager()->getStorage('domain')->loadDefaultId();
+    $default_id = $storage->loadDefaultId();
     $this->assertEmpty($default_id, 'No default domain has been set.');
   }
 
@@ -186,14 +242,19 @@ trait DomainTestTrait {
    */
   public function domainPostValues() {
     $edit = [];
-    $domain = \Drupal::entityTypeManager()->getStorage('domain')->create();
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    /** @var \Drupal\domain\DomainInterface $domain */
+    $domain = $storage->create();
     $required = \Drupal::service('domain.validator')->getRequiredFields();
     foreach ($required as $key) {
       $edit[$key] = $domain->get($key);
     }
-    // URL validation has issues on Travis, so only do it when requested.
+    $edit['id'] = $storage->createMachineName($edit['hostname']);
+
+    // Validation requires extra test steps, so do not do it by default.
     $edit['validate_url'] = 0;
-    $edit['id'] = \Drupal::entityTypeManager()->getStorage('domain')->createMachineName($edit['hostname']);
+
     return $edit;
   }
 

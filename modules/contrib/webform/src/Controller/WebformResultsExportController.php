@@ -13,6 +13,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\RedirectResponse;
 use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Controller routines for webform submission export.
@@ -22,7 +23,7 @@ class WebformResultsExportController extends ControllerBase implements Container
   /**
    * The MIME type guesser.
    *
-   * @var \Symfony\Component\HttpFoundation\File\MimeType\MimeTypeGuesserInterface
+   * @var \Symfony\Component\Mime\MimeTypesInterface
    */
   protected $mimeTypeGuesser;
 
@@ -68,6 +69,9 @@ class WebformResultsExportController extends ControllerBase implements Container
     $query = $request->query->all();
     unset($query['destination']);
     if (isset($query['filename'])) {
+      if (!$this->isValidExportFilename($query['filename'])) {
+        throw new NotFoundHttpException();
+      }
       $build = $this->formBuilder()->getForm('Drupal\webform\Form\WebformResultsExportForm');
 
       // Redirect to file export.
@@ -93,15 +97,24 @@ class WebformResultsExportController extends ControllerBase implements Container
     }
     elseif ($query && empty($query['ajax_form']) && isset($query['download'])) {
       $default_options = $this->submissionExporter->getDefaultExportOptions();
+      // Convert comma-separated URL values for options that expect arrays.
       foreach ($query as $key => $value) {
         if (isset($default_options[$key]) && is_array($default_options[$key]) && is_string($value)) {
           $query[$key] = explode(',', $value);
         }
       }
       if (!empty($query['excluded_columns'])) {
+        // Excluded columns are keyed by their own column names.
         $query['excluded_columns'] = array_combine($query['excluded_columns'], $query['excluded_columns']);
       }
+      // Browser exports must check access, even if the URL requests otherwise.
+      // Drush sets its own options without passing through this controller.
+      $query['access_check'] = TRUE;
+      // This option can bypass referenced-entity view access during rendering.
+      unset($query['webform_entity_reference_view']);
+      // Keep normalized URL values and fill in any missing defaults.
       $export_options = $query + $default_options;
+
       $this->submissionExporter->setExporter($export_options);
       if ($this->submissionExporter->isBatch()) {
         static::batchSet($webform, $source_entity, $export_options);
@@ -135,6 +148,9 @@ class WebformResultsExportController extends ControllerBase implements Container
     $this->submissionExporter->setWebform($webform);
     $this->submissionExporter->setSourceEntity($source_entity);
 
+    if (!$this->isValidExportFilename($filename)) {
+      throw new NotFoundHttpException();
+    }
     $file_path = $this->submissionExporter->getFileTempDirectory() . '/' . $filename;
     if (!file_exists($file_path)) {
       $t_args = [
@@ -148,6 +164,19 @@ class WebformResultsExportController extends ControllerBase implements Container
     else {
       return $this->downloadFile($file_path);
     }
+  }
+
+  /**
+   * Checks that the filename belongs to this export and has no path components.
+   */
+  protected function isValidExportFilename(mixed $filename): bool {
+    if (!is_string($filename) || str_contains($filename, '/') || str_contains($filename, '\\')) {
+      return FALSE;
+    }
+
+    $base_file_name = $this->submissionExporter->setExporter()->getBaseFileName();
+    $base_file_name_pattern = '#^' . preg_quote($base_file_name, '#') . '\.(tar\.gz|[a-z0-9]+)\z#';
+    return (bool) preg_match($base_file_name_pattern, $filename);
   }
 
   /**
@@ -198,7 +227,7 @@ class WebformResultsExportController extends ControllerBase implements Container
    *
    * @see http://www.jeffgeerling.com/blogs/jeff-geerling/using-batch-api-build-huge-csv
    */
-  public static function batchSet(WebformInterface $webform, EntityInterface $source_entity = NULL, array $export_options) {
+  public static function batchSet(WebformInterface $webform, ?EntityInterface $source_entity, array $export_options) {
     if (!empty($export_options['excluded_columns']) && is_string($export_options['excluded_columns'])) {
       $excluded_columns = explode(',', $export_options['excluded_columns']);
       $export_options['excluded_columns'] = array_combine($excluded_columns, $excluded_columns);
@@ -240,7 +269,7 @@ class WebformResultsExportController extends ControllerBase implements Container
    * @param mixed|array $context
    *   The batch current context.
    */
-  public static function batchProcess(WebformInterface $webform, EntityInterface $source_entity = NULL, array $export_options = [], &$context = []) {
+  public static function batchProcess(WebformInterface $webform, ?EntityInterface $source_entity, array $export_options = [], &$context = []) {
     /** @var \Drupal\webform\WebformSubmissionExporterInterface $submission_exporter */
     $submission_exporter = \Drupal::service('webform_submission.exporter');
     $submission_exporter->setWebform($webform);
@@ -250,7 +279,7 @@ class WebformResultsExportController extends ControllerBase implements Container
     if (empty($context['sandbox'])) {
       $context['sandbox']['progress'] = 0;
       $context['sandbox']['offset'] = 0;
-      $context['sandbox']['max'] = $submission_exporter->getQuery()->count()->execute();
+      $context['sandbox']['max'] = $submission_exporter->getTotal();
       // Store entity ids and not the actual webform or source entity in the
       // $context to prevent "The container was serialized" errors.
       // @see https://www.drupal.org/node/2822023
@@ -268,14 +297,27 @@ class WebformResultsExportController extends ControllerBase implements Container
     $webform_submissions = WebformSubmission::loadMultiple($entity_ids);
     $submission_exporter->writeRecords($webform_submissions);
 
+    // Free up memory by resetting the entity caches for the processed
+    // submissions and any related entities (users, files, etc.) loaded during
+    // export. Without this, caches grow with each batch iteration, leading to
+    // memory exhaustion during large exports (e.g., 20,000+ submissions).
+    \Drupal::entityTypeManager()
+      ->getStorage('webform_submission')
+      ->resetCache(array_keys($webform_submissions));
+    \Drupal::service('entity.memory_cache')->deleteAll();
+
     // Track progress.
     $context['sandbox']['progress'] += count($webform_submissions);
     $context['sandbox']['offset'] += $submission_exporter->getBatchLimit();
 
     $context['message'] = t('Exported @count of @total submissions…', ['@count' => $context['sandbox']['progress'], '@total' => $context['sandbox']['max']]);
 
-    // Track finished.
-    if ($context['sandbox']['max'] > 0 && $context['sandbox']['progress'] !== $context['sandbox']['max']) {
+    // Track finished, if there are results and progress does not match the
+    // expected total, calculate finished percentage. A safety guard is added
+    // if the current run didn't find any results, then consider it finished as
+    // well. This could happen when records are added ore removed during the
+    // export.
+    if ($entity_ids && $context['sandbox']['max'] > 0 && $context['sandbox']['progress'] !== $context['sandbox']['max']) {
       $context['finished'] = $context['sandbox']['progress'] / $context['sandbox']['max'];
     }
     else {
@@ -315,6 +357,7 @@ class WebformResultsExportController extends ControllerBase implements Container
     $submission_exporter->setExporter($export_options);
 
     if (!$success) {
+      $filename = '';
       $file_path = $submission_exporter->getExportFilePath();
       @unlink($file_path);
       $archive_path = $submission_exporter->getArchiveFilePath();
@@ -330,12 +373,12 @@ class WebformResultsExportController extends ControllerBase implements Container
         $submission_exporter->writeExportToArchive();
         $filename = $submission_exporter->getArchiveFileName();
       }
-
-      /** @var \Drupal\webform\WebformRequestInterface $request_handler */
-      $request_handler = \Drupal::service('webform.request');
-      $redirect_url = $request_handler->getUrl($webform, $source_entity, 'webform.results_export', ['query' => ['filename' => $filename], 'absolute' => TRUE]);
-      return new RedirectResponse($redirect_url->toString());
     }
+
+    /** @var \Drupal\webform\WebformRequestInterface $request_handler */
+    $request_handler = \Drupal::service('webform.request');
+    $redirect_url = $request_handler->getUrl($webform, $source_entity, 'webform.results_export', ['query' => ['filename' => $filename], 'absolute' => TRUE]);
+    return new RedirectResponse($redirect_url->toString());
   }
 
 }

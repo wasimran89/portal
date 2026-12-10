@@ -6,6 +6,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Plugin\WebformElementWizardPageInterface;
 use Drupal\webform\Utility\WebformElementHelper;
+use Drupal\webform\Utility\WebformXss;
 use Drupal\webform\WebformSubmissionInterface;
 
 /**
@@ -116,13 +117,13 @@ class WebformWizardPage extends Details implements WebformElementWizardPageInter
     $form['wizard_page']['prev_button_label'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Previous page button label'),
-      '#description' => $this->t('This is used for the Next Page button on the page before this page break.') . '<br /><br />' .
+      '#description' => $this->t('This is used for the Previous Page button on the page before this page break.') . '<br /><br />' .
       $this->t('Defaults to: %value', ['%value' => $webform->getSetting('wizard_prev_button_label', TRUE)]),
     ];
     $form['wizard_page']['next_button_label'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Next page button label'),
-      '#description' => $this->t('This is used for the Previous Page button on the page after this page break.') . '<br /><br />' .
+      '#description' => $this->t('This is used for the Next Page button on the page after this page break.') . '<br /><br />' .
       $this->t('Defaults to: %value', ['%value' => $webform->getSetting('wizard_next_button_label', TRUE)]),
     ];
 
@@ -165,6 +166,10 @@ class WebformWizardPage extends Details implements WebformElementWizardPageInter
     // @see \Drupal\webform\Plugin\WebformElement\WebformSection
     if ($page_type === 'webform_section') {
       $element['#title_tag'] = $webform->getSetting('wizard_page_title_tag');
+      if (!is_string($element['#title_tag'])
+        || !in_array(strtolower($element['#title_tag']), WebformXss::getAdminTagList(), TRUE)) {
+        $element['#title_tag'] = 'h2';
+      }
     }
 
     // Unset default details properties.

@@ -2,13 +2,19 @@
 
 namespace Drupal\charts\Element;
 
-use Drupal\charts\Settings\ChartsDefaultSettings;
+use Drupal\charts\TypeManager;
 use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\NestedArray;
+use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element;
-use Drupal\Core\Render\Element\FormElement;
+use Drupal\Core\Render\Element\FormElementBase;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\charts\ColorHelperTrait;
+use Drupal\charts\Plugin\chart\Library\ChartInterface;
+use Drupal\views\Views;
 
 /**
  * Provides a form element for setting a chart.
@@ -33,7 +39,10 @@ use Drupal\Core\StringTranslation\TranslatableMarkup;
  *
  * @FormElement("charts_settings")
  */
-class BaseSettings extends FormElement {
+class BaseSettings extends FormElementBase {
+
+  use ColorHelperTrait;
+  use ElementFormStateTrait;
 
   /**
    * {@inheritdoc}
@@ -79,7 +88,7 @@ class BaseSettings extends FormElement {
    *
    * @throws \Drupal\Component\Plugin\Exception\PluginException
    */
-  public static function processSettings(array &$element, FormStateInterface $form_state, array &$complete_form) {
+  public static function processSettings(array &$element, FormStateInterface $form_state, array &$complete_form = []) {
     $supported_usage = ['basic_form', 'config_form', 'view_form'];
     if (empty($element['#used_in']) || !in_array($element['#used_in'], $supported_usage)) {
       throw new \InvalidArgumentException('The chart_base_settings element can only be used in basic, config and view forms.');
@@ -92,30 +101,49 @@ class BaseSettings extends FormElement {
     $wrapper_id = Html::getUniqueId($id_prefix . '-ajax-wrapper');
     $value = $element['#value'];
 
+    // Collect the main prefix and suffix just in case this element is wrapped
+    // with one.
+    $main_prefix = $element['#prefix'] ?? '';
+    $main_suffix = $element['#suffix'] ?? '';
+
     // Enforce tree.
     $element = [
       '#tree' => TRUE,
-      '#prefix' => '<div id="' . $wrapper_id . '">',
-      '#suffix' => '</div>',
+      '#prefix' => $main_prefix . '<div id="' . $wrapper_id . '">',
+      '#suffix' => '</div>' . $main_suffix,
       // Pass the id along to other methods.
       '#wrapper_id' => $wrapper_id,
     ] + $element;
     $used_in = $element['#used_in'] ?: '';
 
     $required = !empty($element['#required']) ? $element['#required'] : FALSE;
-    $options = $value ?? [];
+    $options = $value;
 
-    $library_options = [];
-    if ($used_in !== 'config_form') {
-      $library_options['site_default'] = new TranslatableMarkup('Site Default');
+    $library_options = self::getLibraries();
+    if ($used_in !== 'config_form' && $library_options) {
+      $library_options = [
+        'site_default' => new TranslatableMarkup('Site Default'),
+      ] + $library_options;
     }
-    $library_options += self::getLibraries();
+    if (!$library_options) {
+      $element['no_chart_plugin_error'] = [
+        '#type' => 'container',
+        '#attributes' => [
+          'class' => ['messages', 'messages--error'],
+        ],
+        'content' => [
+          '#markup' => new TranslatableMarkup('<p>Please <a href="/admin/modules">install</a> at least one module that implements a chart library plugin.</p>'),
+        ],
+      ];
+      return $element;
+    }
 
     if (!empty($element['#library']) && isset($library_options[$element['#library']])) {
       $element['library'] = [
-        '#type' => 'value',
+        '#type' => 'hidden',
         '#value' => $element['#library'],
       ];
+      $selected_library = $element['#library'];
     }
     else {
       $element['library'] = [
@@ -131,13 +159,22 @@ class BaseSettings extends FormElement {
           'wrapper' => $wrapper_id,
         ],
       ];
+      $selected_library = $options['library'] ?: array_key_first($library_options);
     }
 
+    // Making sure that the selected chart type is part of chart type options
+    // associated with the library.
+    $chart_type_options = self::getChartTypes($selected_library);
+    $selected_chart_type = $options['type'] ?? '';
+    if (!isset($chart_type_options[$selected_chart_type])) {
+      $selected_chart_type = NULL;
+    }
     $element['type'] = [
       '#title' => new TranslatableMarkup('Chart type'),
       '#type' => 'radios',
-      '#default_value' => $options['type'],
-      '#options' => self::getChartTypes(),
+      '#default_value' => $selected_chart_type,
+      '#options' => $chart_type_options,
+      '#access' => !empty($chart_type_options),
       '#required' => $required,
       '#attributes' => [
         'class' => [
@@ -145,7 +182,27 @@ class BaseSettings extends FormElement {
           'container-inline',
         ],
       ],
+      '#value' => $selected_chart_type,
+      '#ajax' => [
+        'callback' => [get_called_class(), 'ajaxRefresh'],
+        'wrapper' => $wrapper_id,
+      ],
     ];
+
+    if (!$chart_type_options) {
+      $error_message = $selected_library !== 'site_default' ?
+        new TranslatableMarkup('<p>The selected chart library does not have valid chart type options. Please select another charting library or install a module that have chart type options.</p>') :
+        new TranslatableMarkup('<p>The site default charting library has not been set yet, or it does not support chart type options. Please ensure that you have correctly <a href="/admin/config/content/charts">configured the chart module</a>.</p>');
+      $element['no_chart_type_plugin_error'] = [
+        '#type' => 'container',
+        '#attributes' => ['class' => ['messages', 'messages--error']],
+        'content' => ['#markup' => $error_message],
+      ];
+      return $element;
+    }
+
+    // Adding settings related to the library and the selected chart type.
+    $element = static::addLibraryElementOptions($element, $form_state, $complete_form);
 
     if (!empty($element['#series'])) {
       $element = self::processSeriesForm($element, $options, $form_state);
@@ -162,6 +219,72 @@ class BaseSettings extends FormElement {
       '#title' => new TranslatableMarkup('Chart title'),
       '#type' => 'textfield',
       '#default_value' => $options['display']['title'],
+    ];
+
+    $element['display']['subtitle'] = [
+      '#title' => new TranslatableMarkup('Chart subtitle'),
+      '#type' => 'textfield',
+      '#default_value' => $options['display']['subtitle'] ?? '',
+      '#description' => new TranslatableMarkup('Not all charting libraries support this option. Disabled until there is a title value.'),
+      '#states' => [
+        'disabled' => [
+          ':input[name="' . $element['#name'] . '[display][title]"]' => ['value' => ''],
+        ],
+      ],
+    ];
+
+    $element['display']['figure_caption'] = [
+      '#title' => new TranslatableMarkup('Caption'),
+      '#type' => 'textarea',
+      '#description' => new TranslatableMarkup('A visible caption displayed below the chart. Must be different than the accessible summary. You may use HTML and tokens.'),
+      '#default_value' => $options['display']['figure_caption'] ?? '',
+      '#rows' => 2,
+    ];
+
+    $element['display']['chart_summary'] = [
+      '#title' => new TranslatableMarkup('Accessible summary'),
+      '#type' => 'textarea',
+      '#description' => new TranslatableMarkup('A 125–150 character, visually-hidden description for screen readers. It should summarize the chart’s purpose and the conclusions to be drawn from it. A helpful formula is: [chart type] of [type of data] where [reason for including chart]. For example: "Bar chart of the average household’s funds over time comparing saving versus investing, where investing grows money faster than saving." You may use tokens.'),
+      '#default_value' => $options['display']['chart_summary'] ?? '',
+      '#rows' => 3,
+    ];
+
+    $element['display']['accessible_table'] = [
+      '#type' => 'select',
+      '#title' => new TranslatableMarkup('Data table representation'),
+      '#options' => [
+        'collapsible' => new TranslatableMarkup('Collapsible (Details element)'),
+        'visible' => new TranslatableMarkup('Always Visible'),
+        'invisible' => new TranslatableMarkup('Screen Reader Only (visually-hidden)'),
+        'disabled' => new TranslatableMarkup('Disabled'),
+      ],
+      '#default_value' => $options['display']['accessible_table'] ?? 'collapsible',
+      '#description' => new TranslatableMarkup('How the alternative text-based data table should be rendered for accessibility.'),
+    ];
+
+    $element['display']['accessible_table_button_text'] = [
+      '#type' => 'textfield',
+      '#title' => new TranslatableMarkup('Data table button text'),
+      '#description' => new TranslatableMarkup('Custom text for the toggle button. Defaults to "View data table".'),
+      '#default_value' => $options['display']['accessible_table_button_text'] ?? '',
+      '#attributes' => ['placeholder' => new TranslatableMarkup('View data table')],
+      '#states' => [
+        'visible' => [
+          ':input[name="' . $element['#name'] . '[display][accessible_table]"]' => ['value' => 'collapsible'],
+        ],
+      ],
+    ];
+
+    $element['display']['accessible_table_button_class'] = [
+      '#type' => 'textfield',
+      '#title' => new TranslatableMarkup('Data table button class'),
+      '#description' => new TranslatableMarkup('Custom classes for the "View data table" button. Separate multiple classes with spaces.'),
+      '#default_value' => $options['display']['accessible_table_button_class'] ?? '',
+      '#states' => [
+        'visible' => [
+          ':input[name="' . $element['#name'] . '[display][accessible_table]"]' => ['value' => 'collapsible'],
+        ],
+      ],
     ];
 
     $element['xaxis'] = [
@@ -181,11 +304,13 @@ class BaseSettings extends FormElement {
     ];
 
     if ($used_in === 'view_form') {
-      $element = self::processViewForm($element, $options, $form_state);
+      $element = self::processViewForm($element, $options, $complete_form, $form_state);
     }
     elseif ($used_in === 'config_form') {
-      $element = self::processConfigForm($element, $options);
+      $element = self::processConfigForm($element, $options, $form_state);
     }
+
+    $element = self::processPlotLinesForm($element, $options, $form_state, $selected_library, $used_in);
 
     $element['display']['title_position'] = [
       '#title' => new TranslatableMarkup('Title position'),
@@ -222,6 +347,13 @@ class BaseSettings extends FormElement {
       '#type' => 'checkbox',
       '#default_value' => !empty($options['display']['data_markers']),
       '#description' => new TranslatableMarkup('Show data markers (points) on line charts?'),
+    ];
+
+    $element['display']['connect_nulls'] = [
+      '#title' => new TranslatableMarkup('Connect nulls'),
+      '#type' => 'checkbox',
+      '#default_value' => !empty($options['display']['connect_nulls']),
+      '#description' => new TranslatableMarkup('Connect interrupted points on line charts?'),
     ];
 
     $element['display']['legend_position'] = [
@@ -331,6 +463,7 @@ class BaseSettings extends FormElement {
       '#type' => 'select',
       '#options' => [
         0 => new TranslatableMarkup('0°'),
+        15 => new TranslatableMarkup('15°'),
         30 => new TranslatableMarkup('30°'),
         45 => new TranslatableMarkup('45°'),
         60 => new TranslatableMarkup('60°'),
@@ -405,6 +538,7 @@ class BaseSettings extends FormElement {
       '#type' => 'select',
       '#options' => [
         0 => new TranslatableMarkup('0°'),
+        15 => new TranslatableMarkup('15°'),
         30 => new TranslatableMarkup('30°'),
         45 => new TranslatableMarkup('45°'),
         60 => new TranslatableMarkup('60°'),
@@ -418,6 +552,14 @@ class BaseSettings extends FormElement {
     // Adding basic form yaxis other fields.
     if ($used_in === 'basic_form') {
       $element = self::processBasicForm($element, $options);
+    }
+    if ($used_in === 'view_form' || $used_in === 'basic_form') {
+      $element['display']['color_changer'] = [
+        '#title' => new TranslatableMarkup('Enable color changer widget'),
+        '#type' => 'checkbox',
+        '#description' => new TranslatableMarkup('Display a widget that enables users to switch the chart colors.'),
+        '#default_value' => !empty($options['display']['color_changer']),
+      ];
     }
 
     // Settings for gauges.
@@ -472,11 +614,41 @@ class BaseSettings extends FormElement {
       ],
     ];
 
-    if ($used_in === 'config_form' && !empty($options['library'])) {
-      $element = self::buildLibraryConfigurationForm($element, $form_state, $options['library']);
+    if ($used_in === 'config_form' && $selected_library) {
+      $trigger = $form_state->getTriggeringElement();
+      $trigger_parents = $trigger['#parents'] ?? [];
+      if ($trigger_parents && end($trigger_parents) === 'library') {
+        $input = $form_state->getUserInput();
+        unset($input['settings']['library_config']);
+        $form_state->setUserInput($input);
+      }
+      $element = self::buildLibraryConfigurationForm($element, $form_state, $selected_library);
     }
 
     return $element;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function valueCallback(&$element, $input, FormStateInterface $form_state) {
+    if ($input === FALSE || $input === NULL) {
+      return parent::valueCallback($element, $input, $form_state);
+    }
+
+    $library = $input['library'] ?? '';
+    // Making sure that the selected chart type is part of chart type options
+    // associated with the library.
+    $chart_type_options = self::getChartTypes($library);
+    $chart_type = $input['type'] ?? '';
+    if (!isset($chart_type_options[$chart_type])) {
+      $chart_type = array_key_first($chart_type_options);
+      $input['type'] = $chart_type;
+    }
+    if (!isset($input['library_configs'])) {
+      $input['library_configs'] = $element['#default_value']['library_configs'] ?? [];
+    }
+    return $input;
   }
 
   /**
@@ -493,18 +665,30 @@ class BaseSettings extends FormElement {
    */
   public static function validateLibraryPluginConfiguration(array &$element, FormStateInterface $form_state, array &$complete_form) {
     $used_in = $element['#used_in'];
+    $settings = $form_state->getValue($element['#parents']);
     if ($used_in === 'config_form') {
-      $settings = $form_state->getValue($element['#parents']);
       // Adding validate callback for the chart library settings.
       if (!empty($settings['library'])) {
-        $library = $settings['library'];
-        $library_form = $library . '_settings';
         /** @var \Drupal\Component\Plugin\PluginManagerInterface $plugin_manager */
         $plugin_manager = \Drupal::service('plugin.manager.charts');
         /** @var \Drupal\charts\Plugin\chart\Library\ChartInterface $plugin */
-        $plugin = $plugin_manager->createInstance($library);
-        $plugin->validateConfigurationForm($element[$library_form], $form_state);
+        $plugin = $plugin_manager->createInstance($settings['library']);
+        $plugin->validateConfigurationForm($element['library_config'], $form_state);
       }
+    }
+    // Cleaning the values before they are processed/stored by views.
+    if ($used_in === 'view_form' && !empty($settings['fields']['entity_grouping']['color_selection_method']) && $settings['fields']['entity_grouping']['color_selection_method'] === 'by_entity_field_property_value') {
+      $selected_property_value_colors = [];
+      foreach ($settings['fields']['entity_grouping']['selected_method']['colors'] as $value_color) {
+        if (!empty($value_color['property_value'])) {
+          $selected_property_value_colors[] = [
+            'property_value' => $value_color['property_value'],
+            'color' => $value_color['color'],
+          ];
+        }
+      }
+      $settings['fields']['entity_grouping']['selected_method']['colors'] = $selected_property_value_colors;
+      $form_state->setValue($element['#parents'], $settings);
     }
   }
 
@@ -520,17 +704,15 @@ class BaseSettings extends FormElement {
    */
   public static function submitLibraryPluginConfiguration(array &$element, FormStateInterface $form_state) {
     $used_in = $element['#used_in'];
+    $settings = $form_state->getValue($element['#parents']);
     if ($used_in === 'config_form') {
-      $settings = $form_state->getValue($element['#parents']);
       if (!empty($settings['library'])) {
-        $library = $settings['library'];
-        $library_form = $library . '_settings';
         /** @var \Drupal\Component\Plugin\PluginManagerInterface $plugin_manager */
         $plugin_manager = \Drupal::service('plugin.manager.charts');
         /** @var \Drupal\charts\Plugin\chart\Library\ChartInterface $plugin */
-        $plugin = $plugin_manager->createInstance($library);
-        $plugin->submitConfigurationForm($element[$library_form], $form_state);
-        $form_state->setValueForElement($element[$library_form], $plugin->getConfiguration());
+        $plugin = $plugin_manager->createInstance($settings['library']);
+        $plugin->submitConfigurationForm($element['library_config'], $form_state);
+        $form_state->setValueForElement($element['library_config'], $plugin->getConfiguration());
       }
     }
   }
@@ -540,7 +722,11 @@ class BaseSettings extends FormElement {
    */
   public static function ajaxRefresh(array $form, FormStateInterface $form_state) {
     $triggering_element = $form_state->getTriggeringElement();
-    return NestedArray::getValue($form, array_slice($triggering_element['#array_parents'], 0, -1));
+    $length = -1;
+    if ($triggering_element['#type'] == 'radio') {
+      $length = -2;
+    }
+    return NestedArray::getValue($form, array_slice($triggering_element['#array_parents'], 0, $length));
   }
 
   /**
@@ -563,37 +749,93 @@ class BaseSettings extends FormElement {
   }
 
   /**
-   * The types of chart.
+   * Gets chart types by chart library.
+   *
+   * @param string $library_plugin_id
+   *   The library.
    *
    * @return array
    *   The type options.
    */
-  public static function getChartTypes() {
-    $plugin_manager = \Drupal::service('plugin.manager.charts_type');
-    $plugin_definitions = $plugin_manager->getDefinitions();
+  public static function getChartTypes(string $library_plugin_id = ''): array {
+    if ($library_plugin_id === 'site_default') {
+      $library_plugin_id = static::getConfiguredSiteDefaultLibraryId();
+    }
+    if (!$library_plugin_id) {
+      \Drupal::logger('charts')->error('Update your custom code to pass the library in getChartTypes() or install a module that implement a charting library plugin.');
+      return [];
+    }
+
+    $chart_type_plugin_manager = \Drupal::service('plugin.manager.charts_type');
+    $chart_plugin_manager = \Drupal::service('plugin.manager.charts');
+
+    /** @var \Drupal\charts\Plugin\chart\Library\ChartInterface $chart_plugin */
+    $chart_plugin = $chart_plugin_manager->createInstance($library_plugin_id, []);
+    $chart_type_plugin_definitions = $chart_type_plugin_manager->getDefinitions();
     $types_options = [];
 
-    foreach ($plugin_definitions as $plugin_definition) {
-      $types_options[$plugin_definition['id']] = $plugin_definition['label'];
+    foreach ($chart_type_plugin_definitions as $plugin_definition) {
+      $chart_type_id = $plugin_definition['id'];
+      if ($chart_plugin->isSupportedChartType($chart_type_id)) {
+        $types_options[$chart_type_id] = $plugin_definition['label'];
+      }
     }
     return $types_options;
   }
 
   /**
-   * The default setting.
+   * Gets the chart types usable as a per-series override for a library.
    *
-   * @deprecated in charts:4.0.0-alpha1 and is removed from charts:4.0.0-alpha2.
-   *   Use
-   *   $config = \Drupal::config('charts.settings')['charts_default_settings'];
-   *   instead.
-   *   @see https://www.drupal.org/project/charts/issues/3167252
+   * Only dual-axis (xy) types can be mixed within a single chart, so
+   * single-axis types (pie, donut, gauge) are excluded.
+   *
+   * @param string $library_plugin_id
+   *   The library plugin id.
+   * @param string $base_type_id
+   *   The base type id.
+   * @param \Drupal\charts\TypeManager $chart_type_plugin_manager
+   *   The Chart Type manager.
    *
    * @return array
-   *   Chart default settings.
+   *   An array of type id => label.
    */
-  public static function getDefaultSettings() {
-    $settings = new ChartsDefaultSettings();
-    return $settings->getDefaults();
+  protected static function getCombinableChartTypes(string $library_plugin_id, string $base_type_id, TypeManager $chart_type_plugin_manager): array {
+    $type_options = self::getChartTypes($library_plugin_id);
+    if (!$type_options) {
+      return [];
+    }
+    // Coordinate types (scatter, bubble, heatmap) and multi-value types
+    // (candlestick, boxplot) use a different per-point data shape and cannot be
+    // mixed with plain value-per-category series in one data-collector table.
+    $multi_value_types = ['scatter', 'bubble', 'candlestick', 'boxplot'];
+    // Series can only be combined when they share the base type's axis
+    // orientation, so inverted types (e.g. bar) are not offered alongside
+    // non-inverted ones (e.g. column, line).
+    $base_definition = $base_type_id ? $chart_type_plugin_manager->getDefinition($base_type_id, FALSE) : NULL;
+    $base_inverted = !empty($base_definition['axis_inverted']);
+    foreach (array_keys($type_options) as $type_id) {
+      $definition = $chart_type_plugin_manager->getDefinition($type_id, FALSE);
+      if (!$definition
+        || ($definition['axis'] ?? '') !== ChartInterface::DUAL_AXIS
+        || !empty($definition['coordinate'])
+        || in_array($type_id, $multi_value_types, TRUE)
+        || (!empty($definition['axis_inverted']) !== $base_inverted)
+      ) {
+        unset($type_options[$type_id]);
+      }
+    }
+    return $type_options;
+  }
+
+  /**
+   * Gets the configured site default library chart plugin id.
+   *
+   * @return string
+   *   The plugin id or an empty string if nothing has been configured.
+   */
+  public static function getConfiguredSiteDefaultLibraryId(): string {
+    $chart_config = \Drupal::config('charts.settings');
+    return $chart_config->get('charts_default_settings.library') ?? '';
   }
 
   /**
@@ -616,7 +858,10 @@ class BaseSettings extends FormElement {
     // The #validate callbacks of the complete form run last.
     // That allows executeElementSubmitHandlers() to be completely certain that
     // the form has passed validation before proceeding.
-    $complete_form['#validate'][] = [get_class(), 'executeLibraryElementSubmitHandlers'];
+    $complete_form['#validate'][] = [
+      static::class,
+      'executeLibraryElementSubmitHandlers',
+    ];
     $complete_form['#charts_library_settings_element_submit_attached'] = TRUE;
 
     return $element;
@@ -641,7 +886,7 @@ class BaseSettings extends FormElement {
       return;
     }
     $triggering_element = $form_state->getTriggeringElement();
-    $button_type = isset($triggering_element['#button_type']) ? $triggering_element['#button_type'] : '';
+    $button_type = $triggering_element['#button_type'] ?? '';
     if ($button_type != 'primary' && count($form_state->getButtons()) > 1) {
       // The form was submitted, but not via the primary button, which
       // indicates that it will probably be rebuilt.
@@ -676,6 +921,51 @@ class BaseSettings extends FormElement {
   }
 
   /**
+   * Adds the library element options form.
+   *
+   * @param array $element
+   *   The element.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   * @param array $complete_form
+   *   The complete form.
+   *
+   * @return array
+   *   The element.
+   */
+  private static function addLibraryElementOptions(array $element, FormStateInterface $form_state, array &$complete_form = []) {
+    $used_in = $element['#used_in'] ?: '';
+    if ($used_in === 'config_form') {
+      return $element;
+    }
+
+    // @todo get the configuration from the config form.
+    $plugin_configuration = $element['#value']['library_config'] ?? [];
+    /** @var \Drupal\charts\ChartManager $plugin_manager */
+    $plugin_manager = \Drupal::service('plugin.manager.charts');
+    /** @var \Drupal\charts\Plugin\chart\Library\ChartInterface $plugin */
+    $plugin = $plugin_manager->createInstance($element['#value']['library'], $plugin_configuration);
+    $element['library_type_options'] = [
+      '#type' => 'fieldset',
+      '#title' => new TranslatableMarkup('Library and chart type-specific options'),
+      '#description' => new TranslatableMarkup('These options are specific to the @library library in combination with the @type chart type.', [
+        '@library' => $plugin->getPluginDefinition()['name'],
+        '@type' => $element['type']['#options'][$element['#value']['type']],
+      ]),
+      '#collapsible' => TRUE,
+      '#collapsed' => FALSE,
+      '#tree' => TRUE,
+      '#weight' => 5,
+      '#chart_type' => $element['#value']['type'],
+    ];
+    $type_element = &$element['library_type_options'];
+    $type_options = $element['#value']['library_type_options'] ?? [];
+    $plugin->addBaseSettingsElementOptions($type_element, $type_options, $form_state, $complete_form);
+
+    return $element;
+  }
+
+  /**
    * Process form.
    *
    * @param array $element
@@ -688,6 +978,14 @@ class BaseSettings extends FormElement {
    */
   private static function processBasicForm(array $element, array $options) {
     $element_name = $element['#name'];
+
+    $element['display']['stacking'] = [
+      '#title' => new TranslatableMarkup('Enable stacking'),
+      '#type' => 'checkbox',
+      '#description' => new TranslatableMarkup('Enable stacking for this chart. Will stack based on the selected label field.'),
+      '#default_value' => !empty($options['display']['stacking']),
+    ];
+
     $element['yaxis']['inherit'] = [
       '#title' => new TranslatableMarkup('Add a secondary y-axis'),
       '#type' => 'checkbox',
@@ -775,6 +1073,7 @@ class BaseSettings extends FormElement {
       '#type' => 'select',
       '#options' => [
         0 => new TranslatableMarkup('0°'),
+        15 => new TranslatableMarkup('15°'),
         30 => new TranslatableMarkup('30°'),
         45 => new TranslatableMarkup('45°'),
         60 => new TranslatableMarkup('60°'),
@@ -795,16 +1094,19 @@ class BaseSettings extends FormElement {
    *   The current element.
    * @param array $options
    *   The options.
+   * @param array $complete_form
+   *   The complete form where the element is attached to.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The form state.
    *
    * @return array
    *   The element.
    */
-  private static function processViewForm(array $element, array $options, FormStateInterface $form_state) {
+  private static function processViewForm(array $element, array $options, array &$complete_form, FormStateInterface $form_state) {
     if (!is_array($element['#field_options'])) {
       throw new \InvalidArgumentException('The chart_base_settings element need valid field options when used as view form.');
     }
+
     $element['display']['#weight'] = 2;
     $element['xaxis']['#weight'] = 2;
     $element['yaxis']['#weight'] = 2;
@@ -834,7 +1136,7 @@ class BaseSettings extends FormElement {
       '#type' => 'radios',
       '#title' => new TranslatableMarkup('Label field'),
       '#options' => $field_options + ['' => new TranslatableMarkup('No label field')],
-      '#default_value' => isset($options['fields']['label']) ? $options['fields']['label'] : $first_field,
+      '#default_value' => $options['fields']['label'] ?? $first_field,
     ];
 
     // Enable stacking.
@@ -865,10 +1167,16 @@ class BaseSettings extends FormElement {
     // Taken from WidgetBase::formMultipleElements().
     $max_weight = count($field_options);
 
+    $field_options_count = 0;
+    $default_colors = $options['display']['colors'] ?? [];
     foreach ($field_options as $field_name => $field_label) {
       $field_option_element = &$element['fields']['data_providers'][$field_name];
       $default_value = $options['fields']['data_providers'][$field_name] ?? [];
       $default_weight = $default_value['weight'] ?? $max_weight;
+      $default_color = $default_value['color'] ?? '';
+      if (!$default_color) {
+        $default_color = $default_colors[$field_options_count] ?? '#000000';
+      }
 
       $field_option_element['#attributes']['class'][] = 'draggable';
       // Field option label.
@@ -893,11 +1201,14 @@ class BaseSettings extends FormElement {
       $field_option_element['color'] = [
         '#type' => 'textfield',
         '#title' => new TranslatableMarkup('Color'),
-        '#attributes' => ['TYPE' => 'color'],
+        '#attributes' => [
+          'TYPE' => 'color',
+          'style' => 'min-width:50px;',
+        ],
         '#title_display' => 'invisible',
         '#size' => 10,
         '#maxlength' => 7,
-        '#default_value' => $default_value['color'] ?? '#000000',
+        '#default_value' => $default_color,
       ];
 
       $field_option_element['weight'] = [
@@ -912,9 +1223,414 @@ class BaseSettings extends FormElement {
       ];
 
       $field_option_element['#weight'] = $default_weight;
+      $field_options_count++;
+    }
+
+    $element['fields']['entity_grouping'] = [
+      '#title' => new TranslatableMarkup('Entity grouping settings'),
+      '#type' => 'fieldset',
+      '#collapsed' => TRUE,
+      '#collapsible' => TRUE,
+      '#weight' => 2,
+      '#description' => new TranslatableMarkup('When grouping by an entity reference field, you can set the colors by entities or by a <a href="@href">color field</a>  attached to the entity type bundle in question.', [
+        '@href' => 'https://drupal.org/project/color_field',
+      ]),
+      '#description_display' => 'before',
+    ];
+    $module_handler = \Drupal::moduleHandler();
+    if (empty($element['#view_charts_style_plugin'])) {
+      return $element;
+    }
+
+    // Entity grouping settings.
+    // Try to get it from $form_state.
+    $style_options_values = $form_state->getValue(['style_options'], []);
+    $grouping_field = $style_options_values['grouping'][0] ?? [];
+    $grouping_field_name = $grouping_field['field'] ?? '';
+    $grouping_field_element = $complete_form['options']['style_options']['grouping'][0]['field'] ?? [];
+    $triggering_element = $form_state->getTriggeringElement();
+    if (!$grouping_field_name && !$triggering_element && $grouping_field_element) {
+      // Get the grouping field name from default value property.
+      $grouping_field_name = $grouping_field_element['#default_value'] ?? '';
+    }
+    if (!$grouping_field_name) {
+      return $element;
+    }
+
+    // Check which selection method the user want to go with.
+    /** @var \Drupal\charts\Plugin\views\style\ChartsPluginStyleChart $style_plugin */
+    $style_plugin = $element['#view_charts_style_plugin'];
+    $view = $style_plugin->view;
+    $selection_method_wrapper_id = $view->id() . '--' . $view->current_display . '--' . $style_plugin->getPluginId() . '--fields--entity-grouping--color-selection-method';
+    $selected_method = $options['fields']['entity_grouping']['color_selection_method'] ?? 'by_entities_on_entity_reference';
+    $element['fields']['entity_grouping']['color_selection_method'] = [
+      '#type' => 'radios',
+      '#title' => new TranslatableMarkup('Color selection method'),
+      '#required' => TRUE,
+      '#options' => [
+        'by_entities_on_entity_reference' => new TranslatableMarkup('Set color by entities on entity reference'),
+        'by_entity_field_property_value' => new TranslatableMarkup('Set color based on a field property value'),
+      ],
+      '#default_value' => $selected_method,
+      '#ajax' => [
+        'wrapper' => $selection_method_wrapper_id,
+        'callback' => [
+          get_called_class(),
+          'groupingChartSettingsSelectedMethodAjaxCallback',
+        ],
+      ],
+      '#limit_validation_errors' => [],
+    ];
+    if ($module_handler->moduleExists('color_field')) {
+      $element['fields']['entity_grouping']['color_selection_method']['#options']['by_field_on_referenced_entity'] = new TranslatableMarkup('Set color based on a color field on entity reference');
+    }
+
+    $fields = $style_plugin->displayHandler->getOption('fields');
+    $grouping_field_info = $fields[$grouping_field_name];
+    $element['fields']['entity_grouping']['selected_method'] = [
+      '#type' => 'container',
+      '#prefix' => '<div id="' . $selection_method_wrapper_id . '">',
+      '#suffix' => '</div>',
+      'colors' => [
+        // Warning message when the wrong selection is made.
+        // Overridden by the selection method subform.
+        '#theme' => 'status_messages',
+        '#message_list' => [
+          'warning' => [
+            new TranslatableMarkup('The color selection method you chose does not work with the grouping field: <strong>@grouping</strong>.', [
+              '@grouping' => !empty($grouping_field_info['label']) ? $grouping_field_info['label'] : $grouping_field_name,
+            ]),
+          ],
+        ],
+        '#status_headings' => [
+          'warning' => new TranslatableMarkup('Warning message'),
+        ],
+      ],
+      'color_field_name' => [
+        // Empty placeholder.
+        '#markup' => '',
+      ],
+      'color_field_property' => [
+        // Empty placeholder.
+        '#markup' => '',
+      ],
+    ];
+
+    // Get the entity type id of the reference field.
+    if (!($entity_type_id = static::getReferenceEntityTypeId($grouping_field_info, $selected_method)) || empty($grouping_field_info['field'])) {
+      return $element;
+    }
+
+    $metadata = [
+      'grouping_field_name' => $grouping_field_info['field'],
+      'selected_method' => $selected_method,
+      'entity_type_id' => $entity_type_id,
+      'current_grouping_field_name' => $style_plugin->options['grouping'][0]['field'] ?? '',
+    ];
+    $entity_type_manager = \Drupal::entityTypeManager();
+    switch ($selected_method) {
+      case 'by_entities_on_entity_reference':
+        $metadata['colors'] = $options['fields']['entity_grouping']['selected_method']['colors'] ?? [];
+        $element['fields']['entity_grouping']['selected_method']['colors'] = static::buildColorsSelectionSubFormByEntities($metadata, $entity_type_manager);
+        break;
+
+      case 'by_entity_field_property_value':
+        $metadata['entity_grouping'] = $options['fields']['entity_grouping'];
+        $element['fields']['entity_grouping']['selected_method'] = static::buildColorsSelectionSubFormByEntityFieldPropertyValue($metadata, $element, $form_state) + $element['fields']['entity_grouping']['selected_method'];
+        break;
+
+      case 'by_field_on_referenced_entity':
+        $metadata['color_field_name'] = $options['fields']['entity_grouping']['selected_method']['color_field_name'] ?? '';
+        $element['fields']['entity_grouping']['selected_method']['color_field_name'] = static::buildColorsSelectionSubFormByFieldOnReferencedEntity($metadata, $entity_type_manager);
+        break;
     }
 
     return $element;
+  }
+
+  /**
+   * Builds the plot lines settings section.
+   *
+   * The section is only added for chart libraries that support plot lines
+   * (see ChartBase::supportsPlotLines()) and follows the same table format as
+   * the views data provider table: one row per potential source with an
+   * "enable" checkbox, per-row options and a weight for ordering.
+   *
+   * In the view form, sources are the view fields; the plot line value is
+   * calculated from the field values across the view results. In series-based
+   * forms (blocks, fields, config form), sources are the series columns of the
+   * data collector table; an enabled series is rendered as a plot line instead
+   * of a regular series.
+   *
+   * @param array $element
+   *   The current element.
+   * @param array $options
+   *   The current options (element value).
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   * @param string $selected_library
+   *   The selected chart library plugin ID (possibly 'site_default').
+   * @param string $used_in
+   *   Where the settings element is used.
+   *
+   * @return array
+   *   The element.
+   */
+  private static function processPlotLinesForm(array $element, array $options, FormStateInterface $form_state, string $selected_library, string $used_in): array {
+    if (!self::librarySupportsPlotLines($selected_library)) {
+      return $element;
+    }
+
+    // Collect the plot line sources for the current context.
+    if ($used_in === 'view_form') {
+      $sources = $element['#field_options'];
+      $sources_column_header = new TranslatableMarkup('Field Name');
+      $description = new TranslatableMarkup('Draw straight lines across the chart at fixed values, such as a target, threshold or average. Select fields whose value should be rendered as a plot line. The line is drawn at the value the field already provides — Charts does not aggregate it. Use the field\'s own aggregation settings, a module such as <a href="@href">Views Descriptive Statistics</a>, or a source column that already holds the computed figure. Horizontal lines are drawn on the value (y) axis; vertical lines on the category (x) axis, where the value is used as the zero-based category index. The line color is not supported by every charting library.', ['@href' => 'https://www.drupal.org/project/views_descriptive_statistics']);
+    }
+    elseif (!empty($element['#series'])) {
+      $sources = self::getPlotLineSeriesSources($element, $options, $form_state);
+      $sources_column_header = new TranslatableMarkup('Series');
+      $description = new TranslatableMarkup('Draw straight lines across the chart at fixed values, such as a target, threshold or average. Select data series that should be rendered as a plot line instead of a regular series. The line is drawn at the first value of the series — Charts does not aggregate it, so enter or import a series that already holds the computed figure. Horizontal lines are drawn on the value (y) axis; vertical lines on the category (x) axis, where the value is used as the zero-based category index. Series added to the data table appear here after updating the preview or saving. The line color is not supported by every charting library.');
+    }
+    else {
+      return $element;
+    }
+
+    $plot_lines_options = $options['plot_lines']['sources'] ?? [];
+    $table_drag_group = 'charts-plot-lines-sources-order-weight';
+    // The wrapper id has to be derived from the element parents rather than
+    // generated, so that it survives form rebuilds and stays a valid AJAX
+    // replacement target.
+    $wrapper_id = Html::getId(implode('-', $element['#parents']) . '-plot-lines');
+
+    $element['plot_lines'] = [
+      '#title' => new TranslatableMarkup('Plot lines'),
+      '#type' => 'fieldset',
+      '#collapsible' => TRUE,
+      '#collapsed' => TRUE,
+      '#weight' => 2,
+      '#attributes' => [
+        'class' => ['chart-plot-lines'],
+        'id' => $wrapper_id,
+      ],
+      '#description' => $description,
+      '#description_display' => 'before',
+    ];
+
+    if (!empty($element['series']['#type'])) {
+      // The rows below are derived from the data collector table, so they go
+      // stale whenever a row or column is added or removed. Ask the table to
+      // refresh this fieldset as part of its own AJAX response.
+      $element['series']['#ajax_companions'][] = [
+        'wrapper_id' => $wrapper_id,
+        'array_parents' => array_merge($element['#array_parents'], ['plot_lines']),
+      ];
+    }
+
+    // The fieldset is rendered even when there is nothing to list yet, so that
+    // it remains a valid AJAX replacement target once series do exist.
+    if (!$sources) {
+      $element['plot_lines']['empty'] = [
+        '#markup' => '<p>' . new TranslatableMarkup('No series are available to use as plot lines yet.') . '</p>',
+      ];
+      return $element;
+    }
+
+    $element['plot_lines']['sources'] = [
+      '#type' => 'table',
+      '#header' => [
+        $sources_column_header,
+        new TranslatableMarkup('Use as plot line'),
+        new TranslatableMarkup('Orientation'),
+        new TranslatableMarkup('Color'),
+        new TranslatableMarkup('Label'),
+        new TranslatableMarkup('Weight'),
+      ],
+      '#tabledrag' => [
+        [
+          'action' => 'order',
+          'relationship' => 'sibling',
+          'group' => $table_drag_group,
+        ],
+      ],
+    ];
+
+    $max_weight = count($sources);
+    foreach ($sources as $source_key => $source_label) {
+      $source_element = &$element['plot_lines']['sources'][$source_key];
+      $default_value = $plot_lines_options[$source_key] ?? [];
+      $default_weight = $default_value['weight'] ?? $max_weight;
+
+      $source_element['#attributes']['class'][] = 'draggable';
+      $source_element['label'] = [
+        '#markup' => new TranslatableMarkup('@label', [
+          '@label' => $source_label,
+        ]),
+      ];
+
+      $source_element['enabled'] = [
+        '#type' => 'checkbox',
+        '#title' => new TranslatableMarkup('Use as plot line'),
+        '#title_display' => 'invisible',
+        '#default_value' => !empty($default_value['enabled']),
+      ];
+
+      $source_element['orientation'] = [
+        '#type' => 'select',
+        '#title' => new TranslatableMarkup('Orientation'),
+        '#title_display' => 'invisible',
+        '#options' => [
+          'horizontal' => new TranslatableMarkup('Horizontal (y-axis [data value])'),
+          'vertical' => new TranslatableMarkup('Vertical (x-axis [numeric category index])'),
+        ],
+        '#default_value' => $default_value['orientation'] ?? 'horizontal',
+      ];
+
+      $source_element['color'] = [
+        '#type' => 'textfield',
+        '#title' => new TranslatableMarkup('Color'),
+        '#attributes' => [
+          'TYPE' => 'color',
+          'style' => 'min-width:50px;',
+        ],
+        '#title_display' => 'invisible',
+        '#size' => 10,
+        '#maxlength' => 7,
+        '#default_value' => $default_value['color'] ?? '#000000',
+      ];
+
+      $source_element['label_text'] = [
+        '#type' => 'textfield',
+        '#title' => new TranslatableMarkup('Label'),
+        '#title_display' => 'invisible',
+        '#size' => 15,
+        '#default_value' => $default_value['label_text'] ?? '',
+      ];
+
+      $source_element['weight'] = [
+        '#type' => 'weight',
+        '#title' => new TranslatableMarkup('Weight'),
+        '#title_display' => 'invisible',
+        '#delta' => $max_weight,
+        '#default_value' => $default_weight,
+        '#attributes' => [
+          'class' => [$table_drag_group],
+        ],
+      ];
+
+      $source_element['#weight'] = $default_weight;
+    }
+
+    return $element;
+  }
+
+  /**
+   * Checks whether a chart library plugin supports plot lines.
+   *
+   * @param string $library
+   *   The library plugin ID, possibly 'site_default'.
+   *
+   * @return bool
+   *   TRUE when the (resolved) library supports plot lines.
+   */
+  private static function librarySupportsPlotLines(string $library): bool {
+    if (!$library) {
+      return FALSE;
+    }
+    if ($library === 'site_default') {
+      $library = static::getConfiguredSiteDefaultLibraryId();
+    }
+    if (!$library) {
+      return FALSE;
+    }
+    /** @var \Drupal\Component\Plugin\PluginManagerInterface $plugin_manager */
+    $plugin_manager = \Drupal::service('plugin.manager.charts');
+    if (!$plugin_manager->hasDefinition($library)) {
+      return FALSE;
+    }
+    $plugin = $plugin_manager->createInstance($library);
+    return method_exists($plugin, 'supportsPlotLines') && $plugin->supportsPlotLines();
+  }
+
+  /**
+   * Extracts the plot line series sources from the data collector table.
+   *
+   * @param array $element
+   *   The settings element.
+   * @param array $options
+   *   The current options (element value).
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   *
+   * @return array
+   *   Series labels keyed by 'series_INDEX', where INDEX matches the series
+   *   index returned by ChartDataCollectorTable::getSeriesFromCollectedTable().
+   */
+  private static function getPlotLineSeriesSources(array $element, array $options, FormStateInterface $form_state): array {
+    $series_value = $options['series'] ?? [];
+    // Prefer the live element state of the data collector table so that rows
+    // and columns added during the current form workflow are reflected.
+    $series_state = ChartDataCollectorTable::getElementState(array_merge($element['#parents'], ['series']), $form_state);
+    if (!empty($series_state['data_collector_table'])) {
+      $series_value = [
+        'data_collector_table' => $series_state['data_collector_table'],
+        'table_categories_identifier' => $series_state['table_categories_identifier'] ?? ($series_value['table_categories_identifier'] ?? ChartDataCollectorTable::FIRST_COLUMN),
+      ];
+    }
+    if (empty($series_value['data_collector_table']) || !is_array($series_value['data_collector_table'])) {
+      return [];
+    }
+
+    // Only keep the numeric (data) rows and columns of the table.
+    $rows = array_filter($series_value['data_collector_table'], 'is_numeric', ARRAY_FILTER_USE_KEY);
+    if (!$rows) {
+      return [];
+    }
+
+    $get_cell_data = function ($cell) {
+      $data = is_array($cell) ? ($cell['data'] ?? '') : $cell;
+      return is_scalar($data) ? (string) $data : '';
+    };
+
+    $sources = [];
+    $identifier = $series_value['table_categories_identifier'] ?? ChartDataCollectorTable::FIRST_COLUMN;
+    if ($identifier === ChartDataCollectorTable::FIRST_COLUMN) {
+      // Series are the columns; their names live in the first row, skipping
+      // the first (category label) cell.
+      $first_row = current($rows);
+      $first_col_key = NULL;
+      $i = 0;
+      foreach ($first_row as $col_key => $cell) {
+        if (!is_numeric($col_key)) {
+          continue;
+        }
+        if ($first_col_key === NULL) {
+          $first_col_key = $col_key;
+          continue;
+        }
+        $name = $get_cell_data($cell);
+        $sources['series_' . $i] = $name !== '' ? $name : new TranslatableMarkup('Series @number', ['@number' => $i + 1]);
+        $i++;
+      }
+    }
+    else {
+      // Series are the rows; their names live in the first cell of each row,
+      // skipping the first (categories) row.
+      $first_row_key = NULL;
+      $i = 0;
+      foreach ($rows as $row_key => $row) {
+        if ($first_row_key === NULL) {
+          $first_row_key = $row_key;
+          continue;
+        }
+        $columns = array_filter($row, 'is_numeric', ARRAY_FILTER_USE_KEY);
+        $name = $columns ? $get_cell_data(current($columns)) : '';
+        $sources['series_' . $i] = $name !== '' ? $name : new TranslatableMarkup('Series @number', ['@number' => $i + 1]);
+        $i++;
+      }
+    }
+
+    return $sources;
   }
 
   /**
@@ -924,13 +1640,16 @@ class BaseSettings extends FormElement {
    *   The current element.
    * @param array $options
    *   Options.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
    *
    * @return array
    *   The element.
    */
-  private static function processConfigForm(array $element, array $options) {
-    $tab_group = implode('][', array_merge($element['#parents'], ['defaults']));
-    $display_parents = array_merge($element['#parents'], ['display']);
+  private static function processConfigForm(array $element, array $options, FormStateInterface $form_state): array {
+    $parents = $element['#parents'];
+    $tab_group = implode('][', array_merge($parents, ['defaults']));
+    $display_parents = array_merge($parents, ['display']);
     $element['defaults'] = [
       '#type' => 'vertical_tabs',
       '#default_tab' => 'edit-' . implode('-', $display_parents),
@@ -947,24 +1666,74 @@ class BaseSettings extends FormElement {
     $element['yaxis']['#weight'] = 3;
     $element['yaxis']['#group'] = $tab_group;
 
+    $id_prefix = implode('-', $parents);
+    $element_state = static::getElementState($parents, $form_state);
+    $state_color_indexes_key = $id_prefix . '__default_display_color_indexes';
+    $options_display_colors = $options['display']['colors'];
+    if (!$element_state) {
+      $element_state = $options;
+      $options_display_colors_indexes = !empty($options_display_colors) ? array_keys($options_display_colors) : [];
+      $element_state[$state_color_indexes_key] = $options_display_colors_indexes;
+      static::setElementState($parents, $form_state, $element_state);
+    }
+    else {
+      $options_display_colors_indexes = $element_state[$state_color_indexes_key];
+    }
+
+    $wrapper_id = $id_prefix . '--display-colors';
     $element['display']['colors'] = [
-      '#title' => new TranslatableMarkup('Chart colors'),
-      '#theme_wrappers' => ['form_element'],
-      '#prefix' => '<div class="chart-colors">',
+      '#type' => 'table',
+      '#header' => [
+        new TranslatableMarkup('Colors'),
+        new TranslatableMarkup('Operations'),
+      ],
+      '#prefix' => '<div id="' . $wrapper_id . '">',
       '#suffix' => '</div>',
     ];
 
-    for ($color_count = 0; $color_count < 10; $color_count++) {
-      $element['display']['colors'][$color_count] = [
+    // Using the default colors in the settings to populate the colors.
+    foreach ($options_display_colors_indexes as $color_index => $position) {
+      $element['display']['colors'][$color_index]['color'] = [
         '#type' => 'textfield',
-        '#attributes' => ['TYPE' => 'color'],
+        '#title' => new TranslatableMarkup('Color'),
+        '#title_display' => 'invisible',
+        '#attributes' => [
+          'TYPE' => 'color',
+          'style' => 'min-width:50px;',
+        ],
         '#size' => 10,
         '#maxlength' => 7,
         '#theme_wrappers' => [],
-        '#suffix' => ' ',
-        '#default_value' => $options['display']['colors'][$color_count] ?? '',
       ];
+      if ($position !== '_new') {
+        $element['display']['colors'][$color_index]['color']['#default_value'] = $options_display_colors[$color_index];
+      }
+      else {
+        // Generating a random color for the new default color.
+        $element['display']['colors'][$color_index]['color']['#default_value'] = static::randomColor();
+      }
+      $element['display']['colors'][$color_index]['remove'] = static::buildRemoveColorElementItem(
+        $wrapper_id,
+        $state_color_indexes_key,
+        ['offset' => 0, 'length' => -4],
+        $color_index
+      );
     }
+
+    $element['display']['colors']['_add_new'] = static::buildAddNewColorElementItem(
+      $wrapper_id,
+      $state_color_indexes_key,
+      ['offset' => 0, 'length' => -5],
+      2
+    );
+
+    $element['display']['color_changer'] = [
+      '#title' => new TranslatableMarkup('Expose color changer'),
+      '#type' => 'checkbox',
+      '#description' => new TranslatableMarkup('Display a widget that enables users to switch the chart colors.'),
+      '#default_value' => !empty($options['display']['color_changer']),
+      '#weight' => 10,
+    ];
 
     return $element;
   }
@@ -987,21 +1756,23 @@ class BaseSettings extends FormElement {
   private static function processSeriesForm(array $element, array $options, FormStateInterface $form_state) {
     // Chart preview.
     $parents = $element['#parents'];
-    $id_prefix = implode('-', $parents);
+    $css_id_prefix = implode('-', $parents);
+    $id_prefix = str_replace('-', '_', $css_id_prefix);
+    $open_preview_elt_state_key = $id_prefix . '__open_preview';
     $element_state = ChartDataCollectorTable::getElementState($parents, $form_state);
 
     if (!$element_state) {
       $element_state = $options;
       // Closing preview here cause this is probably initial form load.
       $open_preview = FALSE;
-      $element_state[$id_prefix . '__open_preview'] = $open_preview;
+      $element_state[$open_preview_elt_state_key] = $open_preview;
       ChartDataCollectorTable::setElementState($parents, $form_state, $element_state);
     }
     else {
-      $open_preview = $element_state[$id_prefix . '__open_preview'];
+      $open_preview = $element_state[$open_preview_elt_state_key];
     }
 
-    $wrapper_id = $element['#wrapper_id'] . '--preview';
+    $wrapper_id = $css_id_prefix . '--preview--ajax-wrapper';
     $element['preview'] = [
       '#type' => 'details',
       '#title' => new TranslatableMarkup('Preview'),
@@ -1013,9 +1784,9 @@ class BaseSettings extends FormElement {
     $element['preview']['submit'] = [
       '#type' => 'submit',
       '#value' => new TranslatableMarkup('Update Preview'),
-      '#name' => $id_prefix . '--preview-submit',
+      '#name' => $id_prefix . '__preview_submit',
       '#attributes' => [
-        'class' => [Html::cleanCssIdentifier($id_prefix . '--preview-submit')],
+        'class' => [$css_id_prefix . '--preview-submit'],
       ],
       '#submit' => [[get_called_class(), 'chartPreviewSubmit']],
       '#limit_validation_errors' => [$parents],
@@ -1026,22 +1797,48 @@ class BaseSettings extends FormElement {
         'effect' => 'fade',
       ],
       '#operation' => 'preview',
+      '#open_preview_elt_state_key' => $open_preview_elt_state_key,
     ];
 
-    $preview_content = new TranslatableMarkup('<p>Please fill up the required value below then update the preview.</p>');
     if (!empty($element_state['library']) && !empty($element_state['series'])) {
-      /** @var \Drupal\Core\Render\RendererInterface $renderer */
-      $renderer = \Drupal::service('renderer');
-      $chart_build = Chart::buildElement($options, $wrapper_id);
+      $chart_id = $id_prefix . '__preview_chart';
+      $chart_build = Chart::buildElement($options, $chart_id);
+      $chart_build['#id'] = $id_prefix . '--preview-chart';
       // @todo check if this would work with various hooks.
-      $chart_build['#id'] = $wrapper_id;
-      $chart_build['#chart_id'] = $id_prefix;
-
-      $preview_content = $renderer->render($chart_build);
+      $chart_build['#chart_id'] = $chart_id;
+      $chart_build['#in_preview_mode'] = TRUE;
+      $element['preview']['content'] = [
+        '#type' => 'container',
+        '#attributes' => [
+          'class' => ['charts-preview-viewport'],
+          'style' => 'width:100%;max-width:100%;contain:inline-size',
+        ],
+        'chart' => $chart_build,
+      ];
     }
-    $element['preview']['content'] = [
-      '#markup' => $preview_content,
-    ];
+    else {
+      $element['preview']['content'] = [
+        '#markup' => new TranslatableMarkup('<p>Please fill up the required value below then update the preview.</p>'),
+      ];
+    }
+
+    if (!empty($element['#default_value'])) {
+      $options = NestedArray::mergeDeep($options, $element['#default_value']);
+    }
+    // Per-series chart type overrides only make sense for dual-axis charts
+    // (single-axis types like pie/gauge cannot mix series types). When the base
+    // type is dual-axis, offer the combinable types the selected library
+    // supports; otherwise leave the options empty so no control is rendered.
+    $series_type_options = [];
+    $selected_library = $options['library'] ?? '';
+    $selected_type = $options['type'] ?? '';
+    if ($selected_library && $selected_type) {
+      $type_manager = \Drupal::service('plugin.manager.charts_type');
+      $base_type_definition = $type_manager->getDefinition($selected_type, FALSE);
+      if ($base_type_definition && ($base_type_definition['axis'] ?? '') === ChartInterface::DUAL_AXIS) {
+        $series_type_options = self::getCombinableChartTypes($selected_library, $selected_type, $type_manager);
+      }
+    }
 
     $element['series'] = [
       '#type' => 'chart_data_collector_table',
@@ -1049,6 +1846,8 @@ class BaseSettings extends FormElement {
       '#initial_columns' => $element['#table_initial_columns'] ?? 2,
       '#table_drag' => FALSE,
       '#default_value' => $options['series'] ?? [],
+      '#default_colors' => $options['display']['colors'] ?? [],
+      '#series_type_options' => $series_type_options,
     ];
 
     return $element;
@@ -1069,14 +1868,79 @@ class BaseSettings extends FormElement {
   public static function chartPreviewSubmit(array $form, FormStateInterface $form_state) {
     $triggering_element = $form_state->getTriggeringElement();
     $element_parents = array_slice($triggering_element['#parents'], 0, -2);
-    $id_prefix = implode('-', $element_parents);
 
     // Getting the current element state.
     $element_state = ChartDataCollectorTable::getElementState($element_parents, $form_state);
-    $element_state[$id_prefix . '__open_preview'] = TRUE;
+    $element_state[$triggering_element['#open_preview_elt_state_key']] = TRUE;
     // Updating form state storage.
     ChartDataCollectorTable::setElementState($element_parents, $form_state, $element_state);
     $form_state->setRebuild();
+  }
+
+  /**
+   * Grouping chart settings ajax callback.
+   *
+   * @param array $form
+   *   The form.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   *
+   * @return array
+   *   The render array of the chart settings.
+   */
+  public static function groupingChartSettingsSelectedMethodAjaxCallback(array $form, FormStateInterface $form_state) {
+    $triggering_element = $form_state->getTriggeringElement();
+    $entity_grouping_element = NestedArray::getValue($form, array_slice($triggering_element['#array_parents'], 0, -2));
+    return $entity_grouping_element['selected_method'];
+  }
+
+  /**
+   * Submit callback for adding a new default display color item value.
+   */
+  public static function addDefaultColorElementItemSubmit(array $form, FormStateInterface $form_state): void {
+    $triggering_element = $form_state->getTriggeringElement();
+    $element_parents = array_slice(
+      $triggering_element['#array_parents'],
+      $triggering_element['#array_slicing_args']['offset'],
+      $triggering_element['#array_slicing_args']['length']
+    );
+    $element_state = static::getElementState($element_parents, $form_state);
+
+    // Adding a new default color color item index.
+    $element_state[$triggering_element['#element_state_indexes_key']][] = '_new';
+    // Updating form state storage.
+    static::setElementState($element_parents, $form_state, $element_state);
+    $form_state->setRebuild();
+  }
+
+  /**
+   * Submit callback for removing a value.
+   */
+  public static function removeDefaultColorElementItemSubmit(array $form, FormStateInterface $form_state): void {
+    $triggering_element = $form_state->getTriggeringElement();
+    $element_parents = array_slice(
+      $triggering_element['#array_parents'],
+      $triggering_element['#array_slicing_args']['offset'],
+      $triggering_element['#array_slicing_args']['length']
+    );
+    $element_state = static::getElementState($element_parents, $form_state);
+    $color_index = $triggering_element['#element_color_index'];
+
+    // Removing the color item.
+    unset($element_state[$triggering_element['#element_state_indexes_key']][$color_index]);
+    // Updating form state storage.
+    static::setElementState($element_parents, $form_state, $element_state);
+    $form_state->setRebuild();
+  }
+
+  /**
+   * Ajax callback for then default display colors operations.
+   */
+  public static function defaultColorElementItemsAjax(array $form, FormStateInterface $form_state): array {
+    $triggering_element = $form_state->getTriggeringElement();
+    $slice_length = $triggering_element['#operation'] === 'add' ? -4 : -3;
+    $element = NestedArray::getValue($form, array_slice($triggering_element['#array_parents'], 0, $slice_length));
+    return $element['colors'];
   }
 
   /**
@@ -1094,15 +1958,15 @@ class BaseSettings extends FormElement {
    *
    * @throws \Drupal\Component\Plugin\Exception\PluginException
    */
-  private static function buildLibraryConfigurationForm(array $element, FormStateInterface $form_state, $library) {
-    $library_form = $library . '_settings';
-    $plugin_configuration = $element['#value'][$library_form] ?? [];
+  private static function buildLibraryConfigurationForm(array $element, FormStateInterface $form_state, string $library) {
+    $library_configs = $element['#value']['library_configs'] ?? [];
+    $plugin_configuration = $library_configs[$library] ?? ($element['#value']['library_config'] ?? []);
     // Using plugins to get the available installed libraries.
     /** @var \Drupal\charts\ChartManager $plugin_manager */
     $plugin_manager = \Drupal::service('plugin.manager.charts');
-    /** @var \Drupal\charts\Plugin\chart\Library\ChartInterface $instance */
+    /** @var \Drupal\charts\Plugin\chart\Library\ChartInterface $plugin */
     $plugin = $plugin_manager->createInstance($library, $plugin_configuration);
-    $element[$library_form] = [
+    $element['library_config'] = [
       '#type' => 'details',
       '#title' => new TranslatableMarkup('@library settings', [
         '@library' => $plugin->getPluginDefinition()['name'],
@@ -1110,8 +1974,461 @@ class BaseSettings extends FormElement {
       '#group' => $element['display']['#group'],
       '#weight' => 4,
     ];
-    $element[$library_form] = $plugin->buildConfigurationForm($element[$library_form], $form_state);
+    $element['library_config'] = $plugin->buildConfigurationForm($element['library_config'], $form_state);
     return $element;
+  }
+
+  /**
+   * Helper method to retrieve the referenced entity type id.
+   *
+   * @param array $field_info
+   *   The field info.
+   * @param string $selection_method
+   *   The selection method.
+   *
+   * @return string
+   *   The entity type id.
+   */
+  private static function getReferenceEntityTypeId(array $field_info, string $selection_method): string {
+    if (!$selection_method || empty($field_info['type']) || empty($field_info['field']) || ($selection_method !== 'by_entity_field_property_value' && $field_info['type'] !== 'entity_reference_label')) {
+      return '';
+    }
+
+    $field_machine_name = $field_info['field'];
+    $table = Views::viewsData()->get($field_info['table']);
+    if ($selection_method === 'by_entity_field_property_value') {
+      return $table[$field_machine_name]['field']['entity_type'];
+    }
+
+    return $table[$field_machine_name]['relationship']['entity type'] ?? '';
+  }
+
+  /**
+   * Helper method to build a color selection element by entities.
+   *
+   * @param array $metadata
+   *   The metadata information to use to retrieve the color options.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   *   The entity type manager.
+   *
+   * @return array
+   *   The color selection table or a markup message when the provided metadata
+   *   are incomplete.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
+   * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
+   */
+  private static function buildColorsSelectionSubFormByEntities(array $metadata, EntityTypeManagerInterface $entity_type_manager): array {
+    $empty_entity_colors = new TranslatableMarkup("No grouping by an entity reference field was detected or the selected field did not have any entity or color field attached.");
+    $colors = [
+      '#markup' => '<p>' . $empty_entity_colors . '</p>',
+    ];
+    if (empty($metadata['grouping_field_name']) || empty($metadata['entity_type_id'])) {
+      return $colors;
+    }
+
+    // Identifying the vocabulary this field could belong to.
+    $field_config_storage = $entity_type_manager->getStorage('field_config');
+    /** @var \Drupal\field\FieldConfigInterface[] $grouping_field_configs */
+    $grouping_field_configs = $field_config_storage->loadByProperties(['field_name' => $metadata['grouping_field_name']]);
+    $entity_type_id = $metadata['entity_type_id'];
+    $bundle_ids = [];
+    foreach ($grouping_field_configs as $grouping_field_config) {
+      $field_settings = $grouping_field_config->getSettings();
+      if (empty($field_settings['target_type']) || $field_settings['target_type'] !== $entity_type_id) {
+        continue;
+      }
+      $target_bundles = $field_settings['handler_settings']['target_bundles'] ?? [];
+      foreach ($target_bundles as $bundle_id) {
+        $bundle_ids[$bundle_id] = $bundle_id;
+      }
+    }
+
+    // Load the entities by bundle.
+    $entity_storage = $entity_type_manager->getStorage($entity_type_id);
+    $entity_type = $entity_type_manager->getDefinition($entity_type_id);
+
+    $colors = [
+      '#type' => 'table',
+      '#empty'  => $empty_entity_colors,
+      '#header' => [
+        new TranslatableMarkup('Entity label'),
+        new TranslatableMarkup('Bundle'),
+        new TranslatableMarkup('Color'),
+      ],
+    ];
+    $bundle_key = $entity_type->getKey('bundle');
+    $query = $entity_storage->getQuery()->accessCheck(FALSE)
+      ->condition($bundle_key, $bundle_ids, 'IN');
+
+    if ($entity_type instanceof EntityTypeInterface) {
+      $published_key = $entity_type->getKey('published');
+      $query->condition($published_key, TRUE);
+    }
+
+    // For now limiting to 150 entities.
+    $entity_ids = $query->range(0, 150)
+      ->execute();
+    $has_uuid_key = $entity_type->hasKey('uuid');
+    foreach ($entity_ids as $id) {
+      $entity = $entity_storage->load($id);
+      $color_id_key = $has_uuid_key ? $entity->get('uuid')->value : $entity_type_id . '_' . $entity->id();
+      $field_option_element = &$colors[$color_id_key];
+      $default_value = $metadata['colors'][$color_id_key]['color'] ?? '#000000';
+
+      $label = $entity->label();
+      $field_option_element['label'] = [
+        '#markup' => new TranslatableMarkup('@label', [
+          '@label' => $label,
+        ]),
+      ];
+      $field_option_element['bundle'] = [
+        '#markup' => new TranslatableMarkup('@bundle', [
+          '@bundle' => $entity->bundle(),
+        ]),
+      ];
+      $field_option_element['color'] = [
+        '#type' => 'textfield',
+        '#title' => new TranslatableMarkup('@label', ['@label' => $label]),
+        '#title_display' => 'invisible',
+        '#attributes' => [
+          'TYPE' => 'color',
+          'style' => 'min-width:50px;',
+        ],
+        '#size' => 10,
+        '#maxlength' => 7,
+        '#default_value' => $default_value,
+      ];
+    }
+
+    return $colors;
+  }
+
+  /**
+   * Method to build a color selection element by field on referenced entity.
+   *
+   * @param array $metadata
+   *   The metadata information to use to retrieve the color options.
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   *   The entity type manager.
+   *
+   * @return array
+   *   The select element or the status message when no color options were
+   *   found.
+   *
+   * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
+   * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
+   */
+  private static function buildColorsSelectionSubFormByFieldOnReferencedEntity(array $metadata, EntityTypeManagerInterface $entity_type_manager): array {
+    // Identifying the vocabulary this field could belong to.
+    $field_config_storage = $entity_type_manager->getStorage('field_config');
+    /** @var \Drupal\field\FieldConfigInterface[] $grouping_field_configs */
+    $grouping_field_configs = $field_config_storage->loadByProperties(['field_name' => $metadata['grouping_field_name']]);
+    $entity_type_id = $metadata['entity_type_id'];
+    $processed_bundle_ids = [];
+    /** @var \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager */
+    $entity_field_manager = \Drupal::service('entity_field.manager');
+    $color_field_options = [];
+    foreach ($grouping_field_configs as $grouping_field_config) {
+      $field_settings = $grouping_field_config->getSettings();
+      if (empty($field_settings['target_type']) || $field_settings['target_type'] !== $entity_type_id) {
+        continue;
+      }
+
+      $target_bundles = $field_settings['handler_settings']['target_bundles'] ?? [];
+      foreach ($target_bundles as $bundle_id) {
+        if (in_array($bundle_id, $processed_bundle_ids)) {
+          continue;
+        }
+
+        // Extract fields from bundle fields.
+        foreach ($entity_field_manager->getFieldDefinitions($entity_type_id, $bundle_id) as $field_name => $field_definition) {
+          if ($field_definition->getType() !== 'color_field_type' || !empty($color_field_options[$field_name])) {
+            continue;
+          }
+          $color_field_options[$field_name] = $field_definition->getLabel();
+        }
+        $processed_bundle_ids[] = $bundle_id;
+      }
+    }
+
+    if (!$color_field_options) {
+      $empty_entity_field_name = new TranslatableMarkup("You can not set the color using the selected method because the referenced entity does not have a 'color' type field.");
+      return [
+        '#theme' => 'status_messages',
+        '#message_list' => ['warning' => [$empty_entity_field_name]],
+        '#status_headings' => [
+          'warning' => new TranslatableMarkup('Warning message'),
+        ],
+      ];
+    }
+
+    return [
+      '#type' => 'select',
+      '#title' => new TranslatableMarkup('Color field'),
+      '#description' => new TranslatableMarkup('The color field on which we should get the color data from.'),
+      '#options' => $color_field_options,
+      '#default_value' => $metadata['color_field_name'] ?? '',
+      '#required' => TRUE,
+    ];
+  }
+
+  /**
+   * Builds the colors' selection subform based on entity field property values.
+   *
+   * @param array $metadata
+   *   Metadata containing information such as field name, entity type ID, and
+   *   color mapping details.
+   * @param array $element
+   *   The element to be modified or built upon.
+   * @param \Drupal\Core\Form\FormStateInterface $form_state
+   *   The form state.
+   *
+   * @return array
+   *   The colors' selection subform structure with inputs for property values
+   *   and corresponding colors.
+   */
+  private static function buildColorsSelectionSubFormByEntityFieldPropertyValue(array $metadata, array $element, FormStateInterface $form_state): array {
+    $selected_grouping_field_name = $metadata['grouping_field_name'];
+    $entity_type_id = $metadata['entity_type_id'];
+
+    /** @var \Drupal\Core\Entity\EntityFieldManagerInterface $entity_field_manager */
+    $entity_field_manager = \Drupal::service('entity_field.manager');
+
+    // Get field type definition.
+    $field_storage_definitions = $entity_field_manager->getFieldStorageDefinitions($entity_type_id);
+    if (empty($field_storage_definitions[$selected_grouping_field_name])) {
+      return [
+        'colors' => [
+          '#markup' => new TranslatableMarkup('The field @field_name does not exist on entity type @type', [
+            '@field_name' => $selected_grouping_field_name,
+            '@type' => $entity_type_id,
+          ]),
+        ],
+      ];
+    }
+
+    $field_storage_definition = $field_storage_definitions[$selected_grouping_field_name];
+
+    // Extract field properties.
+    $property_definitions = $field_storage_definition->getPropertyDefinitions();
+    if (empty($property_definitions)) {
+      return [
+        'colors' => [
+          '#markup' => new TranslatableMarkup('No properties found for field @field', [
+            '@field' => $selected_grouping_field_name,
+          ]),
+        ],
+      ];
+    }
+
+    $parents = $element['#parents'];
+    $parents[] = 'fields';
+    $parents[] = 'entity_grouping';
+    $parents[] = 'selected_method';
+    $id_prefix = implode('-', $parents);
+    $state_property_value_color_indexes_key = $id_prefix . '__default_property_value_color_indexes';
+    $element_state = static::getElementState($parents, $form_state);
+    if ($selected_grouping_field_name !== $metadata['current_grouping_field_name'] && !empty($element_state[$state_property_value_color_indexes_key])) {
+      $element_state = [];
+      $metadata = static::initializeMetadataColorsBySelectedFieldGrouping($field_storage_definition, $metadata);
+      static::setElementState($parents, $form_state, $element_state);
+    }
+    elseif (empty($metadata['entity_grouping']['selected_method']['color_field_property']) && empty($metadata['entity_grouping']['selected_method']['colors'])) {
+      $metadata = static::initializeMetadataColorsBySelectedFieldGrouping($field_storage_definition, $metadata);
+    }
+
+    $color_field_property_options = array_map(fn($property_definition) => $property_definition->getLabel(), $property_definitions);
+    $color_field_property_default_value = !empty($metadata['entity_grouping']['selected_method']['color_field_property']) && isset($color_field_property_options[$metadata['entity_grouping']['selected_method']['color_field_property']]) ?
+      $metadata['entity_grouping']['selected_method']['color_field_property'] :
+      '';
+    $sub_form = [
+      'color_field_property' => [
+        '#type' => 'select',
+        '#title' => new TranslatableMarkup('Field property'),
+        '#description' => new TranslatableMarkup('The field definition property to get the value from for color assignment.'),
+        '#options' => ['' => new TranslatableMarkup('- Select -')] + $color_field_property_options,
+        '#default_value' => $color_field_property_default_value,
+        '#required' => TRUE,
+      ],
+    ];
+
+    $options_property_values_colors = $metadata['entity_grouping']['selected_method']['colors'] ?? [];
+    if (!is_array($options_property_values_colors)) {
+      $options_property_values_colors = [];
+    }
+    if (!$element_state) {
+      $element_state = $options_property_values_colors;
+      $options_property_values_colors_indexes = $options_property_values_colors ? array_keys($options_property_values_colors) : [];
+      $element_state[$state_property_value_color_indexes_key] = $options_property_values_colors_indexes;
+      static::setElementState($parents, $form_state, $element_state);
+    }
+    else {
+      $options_property_values_colors_indexes = $element_state[$state_property_value_color_indexes_key];
+    }
+
+    // Build form elements.
+    $wrapper_id = $id_prefix . '--property-values-colors';
+    $sub_form['colors'] = [
+      '#type' => 'table',
+      '#header' => [
+        new TranslatableMarkup('Field value'),
+        new TranslatableMarkup('Color'),
+        new TranslatableMarkup('Operations'),
+      ],
+      '#prefix' => '<div id="' . $wrapper_id . '">',
+      '#suffix' => '</div>',
+    ];
+
+    foreach ($options_property_values_colors_indexes as $property_value_color_index => $position) {
+      $field_option_element = &$sub_form['colors'][$property_value_color_index];
+      $field_option_element['property_value'] = [
+        '#type' => 'textfield',
+        '#title' => new TranslatableMarkup('Field value'),
+        '#title_display' => 'invisible',
+        '#theme_wrappers' => [],
+      ];
+      $field_option_element['color'] = [
+        '#type' => 'textfield',
+        '#title' => new TranslatableMarkup('Color'),
+        '#title_display' => 'invisible',
+        '#attributes' => [
+          'TYPE' => 'color',
+          'style' => 'min-width:50px;',
+        ],
+        '#size' => 10,
+        '#maxlength' => 7,
+        '#theme_wrappers' => [],
+      ];
+      if ($position !== '_new') {
+        $field_option_element['property_value']['#value'] = $options_property_values_colors[$property_value_color_index]['property_value'];
+        $field_option_element['color']['#value'] = $options_property_values_colors[$property_value_color_index]['color'];
+      }
+      else {
+        $field_option_element['property_value']['#default_value'] = '';
+        $field_option_element['color']['#default_value'] = static::randomColor();
+      }
+
+      $field_option_element['remove'] = static::buildRemoveColorElementItem(
+        $wrapper_id,
+        $state_property_value_color_indexes_key,
+        ['offset' => 1, 'length' => -3],
+        $property_value_color_index
+      );
+    }
+
+    $sub_form['colors']['_add_new'] = static::buildAddNewColorElementItem(
+      $wrapper_id,
+      $state_property_value_color_indexes_key,
+      ['offset' => 1, 'length' => -4],
+      3
+    );
+
+    return $sub_form;
+  }
+
+  /**
+   * Initializes metadata colors and color_field_property by the field name.
+   *
+   * @param \Drupal\Core\Field\FieldStorageDefinitionInterface $field_storage_config
+   *   The field storage configuration.
+   * @param array $metadata
+   *   The metadata to update with color information.
+   *
+   * @return array
+   *   The updated metadata with color information for the field name.
+   */
+  private static function initializeMetadataColorsBySelectedFieldGrouping(FieldStorageDefinitionInterface $field_storage_config, array $metadata): array {
+    if (str_starts_with($field_storage_config->getType(), 'list_')) {
+      $metadata['entity_grouping']['selected_method']['color_field_property'] = 'value';
+      $metadata['entity_grouping']['selected_method']['colors'] = [];
+      $allowed_values = $field_storage_config->getSetting('allowed_values') ?? [];
+      foreach ($allowed_values as $allowed_value_key => $allowed_value_label) {
+        $metadata['entity_grouping']['selected_method']['colors'][] = [
+          'property_value' => $allowed_value_key,
+          'color' => static::randomColor(),
+        ];
+      }
+    }
+    return $metadata;
+  }
+
+  /**
+   * Builds the row holding the button adding a new color to a colors table.
+   *
+   * @param string $wrapper_id
+   *   The id of the element wrapping the colors table, used as the ajax
+   *   wrapper and as a base to generate the button unique id.
+   * @param string $state_indexes_key
+   *   The element state key holding the color indexes of the colors table.
+   * @param array $array_slicing_args
+   *   The offset and length arguments used by the submit callback to resolve
+   *   the element parents out of the button parents.
+   * @param int $colspan
+   *   The number of columns the row spans, matching the number of columns of
+   *   the colors table.
+   *
+   * @return array
+   *   The render array of the add a new color row.
+   */
+  private static function buildAddNewColorElementItem(string $wrapper_id, string $state_indexes_key, array $array_slicing_args, int $colspan): array {
+    return [
+      '#tree' => FALSE,
+      'add_item' => [
+        '#type' => 'container',
+        '#wrapper_attributes' => ['colspan' => $colspan],
+        '#tree' => FALSE,
+        'submit' => [
+          '#type' => 'submit',
+          '#value' => new TranslatableMarkup('Add a new default color'),
+          '#submit' => [[static::class, 'addDefaultColorElementItemSubmit']],
+          '#id' => Html::getUniqueId($wrapper_id . '__add-new-color'),
+          '#limit_validation_errors' => [],
+          '#ajax' => [
+            'callback' => [static::class, 'defaultColorElementItemsAjax'],
+            'wrapper' => $wrapper_id,
+          ],
+          '#operation' => 'add',
+          '#element_state_indexes_key' => $state_indexes_key,
+          '#array_slicing_args' => $array_slicing_args,
+        ],
+      ],
+    ];
+  }
+
+  /**
+   * Builds a form element for removing a color item.
+   *
+   * @param string $wrapper_id
+   *   The ID of the wrapper element for the AJAX callback.
+   * @param string $state_color_indexes_key
+   *   The key used to retrieve the state color indexes.
+   * @param array $array_slicing_args
+   *   The arguments used for slicing the color array.
+   * @param int $color_index
+   *   The index of the color element to be removed.
+   *
+   * @return array
+   *   A renderable array representing the form element.
+   */
+  private static function buildRemoveColorElementItem(string $wrapper_id, string $state_color_indexes_key, array $array_slicing_args, int $color_index): array {
+    return [
+      '#type' => 'submit',
+      '#name' => 'remove_value_display_colors_color' . $color_index,
+      '#value' => new TranslatableMarkup('Remove'),
+      '#limit_validation_errors' => [],
+      '#submit' => [
+        [get_called_class(), 'removeDefaultColorElementItemSubmit'],
+      ],
+      '#element_color_index' => $color_index,
+      '#ajax' => [
+        'callback' => [get_called_class(), 'defaultColorElementItemsAjax'],
+        'wrapper' => $wrapper_id,
+      ],
+      '#operation' => 'remove',
+      '#element_state_indexes_key' => $state_color_indexes_key,
+      '#array_slicing_args' => $array_slicing_args,
+    ];
   }
 
 }

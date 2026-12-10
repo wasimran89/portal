@@ -7,8 +7,8 @@ use Drupal\Component\Utility\Bytes;
 use Drupal\Component\Utility\Html;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Cache\Cache;
-use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\ContentEntityForm;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Form\FormState;
 use Drupal\Core\Form\FormStateInterface;
@@ -16,6 +16,7 @@ use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\ByteSizeMarkup;
 use Drupal\Core\Template\Attribute;
 use Drupal\Core\Url;
 use Drupal\webform\Cache\WebformBubbleableMetadata;
@@ -23,7 +24,9 @@ use Drupal\webform\Entity\WebformSubmission;
 use Drupal\webform\Form\WebformDialogFormTrait;
 use Drupal\webform\Plugin\WebformElement\Hidden;
 use Drupal\webform\Plugin\WebformElement\OptionsBase;
+use Drupal\webform\Plugin\WebformElement\TextFormat;
 use Drupal\webform\Plugin\WebformElement\WebformCompositeBase;
+use Drupal\webform\Plugin\WebformElement\WebformManagedFileBase;
 use Drupal\webform\Plugin\WebformElementEntityReferenceInterface;
 use Drupal\webform\Plugin\WebformElementOtherInterface;
 use Drupal\webform\Plugin\WebformElementWizardPageInterface;
@@ -195,6 +198,13 @@ class WebformSubmissionForm extends ContentEntityForm {
   protected $bubbleableMetadata;
 
   /**
+   * Operation value, like 'default', add, edit, test, etc.
+   *
+   * @var string
+   */
+  protected $operation;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
@@ -273,7 +283,7 @@ class WebformSubmissionForm extends ContentEntityForm {
    * @see \Drupal\Core\Entity\EntityFormBuilder::getForm
    */
   public function setEntity(EntityInterface $entity) {
-    // Create new metadata to be applie when the form is built.
+    // Create new metadata to be applied when the form is built.
     // @see \Drupal\webform\WebformSubmissionForm::buildForm
     $this->bubbleableMetadata = new WebformBubbleableMetadata();
 
@@ -334,7 +344,7 @@ class WebformSubmissionForm extends ContentEntityForm {
     // Load entity from token or saved draft when not editing or testing
     // submission form.
     if (!in_array($this->operation, ['edit', 'edit_all', 'test'])) {
-      $token = $this->getRequest()->query->get('token');
+      $token = $this->getRequest()->query->all()['token'] ?? '';
       $webform_submission_token = $this->getStorage()->loadFromToken($token, $webform, $source_entity);
       if ($webform_submission_token) {
         $entity = $webform_submission_token;
@@ -450,8 +460,16 @@ class WebformSubmissionForm extends ContentEntityForm {
    *   An associative array containing last submission data
    *   with excluded elements.
    */
-  protected function getLastSubmissionData(WebformInterface $webform, EntityInterface $source_entity = NULL, AccountInterface $account = NULL) {
-    $last_submission = $this->getStorage()->getLastSubmission($webform, $source_entity, $account, ['in_draft' => FALSE, 'access_check' => FALSE]);
+  protected function getLastSubmissionData(WebformInterface $webform, ?EntityInterface $source_entity = NULL, ?AccountInterface $account = NULL) {
+    $last_submission = $this->getStorage()->getLastSubmission(
+      $webform,
+      $source_entity,
+      $account,
+      [
+        'in_draft' => FALSE,
+        'access_check' => FALSE,
+      ]
+    );
     if (!$last_submission) {
       return [];
     }
@@ -463,7 +481,7 @@ class WebformSubmissionForm extends ContentEntityForm {
       unset($data[$excluded_element_key]);
 
       // Unset excluded composite sub-element.
-      if (strpos($excluded_element_key, '__') !== FALSE) {
+      if (str_contains($excluded_element_key, '__')) {
         [$excluded_parent_key, $excluded_composite_key] = explode('__', $excluded_element_key);
         if (isset($data[$excluded_parent_key]) && is_array($data[$excluded_parent_key])) {
           if (WebformArrayHelper::isSequential($data[$excluded_parent_key])) {
@@ -673,7 +691,7 @@ class WebformSubmissionForm extends ContentEntityForm {
     // Server side #states API validation.
     $this->conditionsValidator->buildForm($form, $form_state);
 
-    // Append the bubbleable metadat to the form's render array.
+    // Append the bubbleable metadata to the form's render array.
     // @see \Drupal\webform\WebformSubmissionForm::setEntity
     $this->bubbleableMetadata->appendTo($form);
 
@@ -715,8 +733,8 @@ class WebformSubmissionForm extends ContentEntityForm {
     //
     // @see js/webform.wizard.track.js
     $track = $this->getWebform()->getSetting('wizard_track');
-    if ($track && $this->getRequest()->isMethod('POST')) {
-      $current_page = $this->getCurrentPage($form, $form_state);
+    $current_page = $this->getCurrentPage($form, $form_state);
+    if ($track && $current_page !== '' && $this->getRequest()->isMethod('POST')) {
       if ($track === 'index') {
         $pages = $this->getWebform()->getPages($this->operation);
         $track_pages = array_flip(array_keys($pages));
@@ -760,31 +778,6 @@ class WebformSubmissionForm extends ContentEntityForm {
     // @see \Drupal\webform\WebformSubmissionForm::addStatesPrefix
     $this->statesPrefix = '.' . end($class);
 
-    // Check for a custom webform, track it, and return it.
-    if ($custom_form = $this->getCustomForm($form, $form_state)) {
-      $custom_form['#custom_form'] = TRUE;
-      return $custom_form;
-    }
-
-    $form = parent::form($form, $form_state);
-
-    /* Information */
-
-    // Prepend webform submission data using the default view without the data.
-    if (!$webform_submission->isNew() && !$webform_submission->isDraft()) {
-      $form['navigation'] = [
-        '#type' => 'webform_submission_navigation',
-        '#webform_submission' => $webform_submission,
-        '#weight' => -20,
-      ];
-      $form['information'] = [
-        '#type' => 'webform_submission_information',
-        '#webform_submission' => $webform_submission,
-        '#source_entity' => $this->sourceEntity,
-        '#weight' => -19,
-      ];
-    }
-
     /* Confirmation */
 
     // Add confirmation modal.
@@ -808,6 +801,31 @@ class WebformSubmissionForm extends ContentEntityForm {
         '#weight' => -1000,
         '#attached' => ['library' => ['webform/webform.confirmation.modal']],
         '#element_validate' => ['::removeConfirmationModal'],
+      ];
+    }
+
+    // Check for a custom webform, track it, and return it.
+    if ($custom_form = $this->getCustomForm($form, $form_state)) {
+      $custom_form['#custom_form'] = TRUE;
+      return $custom_form;
+    }
+
+    $form = parent::form($form, $form_state);
+
+    /* Information */
+
+    // Prepend webform submission data using the default view without the data.
+    if (!$webform_submission->isNew() && !$webform_submission->isDraft()) {
+      $form['navigation'] = [
+        '#type' => 'webform_submission_navigation',
+        '#webform_submission' => $webform_submission,
+        '#weight' => -20,
+      ];
+      $form['information'] = [
+        '#type' => 'webform_submission_information',
+        '#webform_submission' => $webform_submission,
+        '#source_entity' => $this->sourceEntity,
+        '#weight' => -19,
       ];
     }
 
@@ -1087,7 +1105,7 @@ class WebformSubmissionForm extends ContentEntityForm {
         if ($offcanvas) {
           WebformDialogHelper::attachLibraries($form);
         }
-        $this->messenger()->addWarning($this->renderer->renderPlain($build));
+        $this->messenger()->addWarning($this->renderer->renderInIsolation($build));
       }
     }
 
@@ -1116,7 +1134,17 @@ class WebformSubmissionForm extends ContentEntityForm {
       && $this->operation === 'add'
       && $this->getWebformSetting('draft') !== WebformInterface::DRAFT_NONE
       && $this->getWebformSetting('draft_multiple', FALSE)
-      && ($previous_draft_total = $this->getStorage()->getTotal($webform, $this->sourceEntity, $this->currentUser(), ['in_draft' => TRUE, 'check_source_entity' => TRUE]))
+      && (
+        $previous_draft_total = $this->getStorage()->getTotal(
+          $webform,
+          $this->sourceEntity,
+          $this->currentUser(),
+          [
+            'in_draft' => TRUE,
+            'check_source_entity' => TRUE,
+          ]
+        )
+      )
     ) {
       if ($previous_draft_total > 1) {
         $this->getMessageManager()->display(WebformMessageManagerInterface::DRAFT_PENDING_MULTIPLE);
@@ -1153,7 +1181,16 @@ class WebformSubmissionForm extends ContentEntityForm {
       && $this->operation === 'add'
       && $webform_submission->isNew()
       && $webform->getSetting('autofill')
-      && $this->getStorage()->getLastSubmission($webform, $source_entity, $account, ['in_draft' => FALSE, 'access_check' => FALSE])) {
+      && $this->getStorage()->getLastSubmission(
+        $webform,
+        $source_entity,
+        $account,
+        [
+          'in_draft' => FALSE,
+          'access_check' => FALSE,
+        ]
+      )
+    ) {
       $this->getMessageManager()->display(WebformMessageManagerInterface::AUTOFILL_MESSAGE);
     }
   }
@@ -1165,26 +1202,17 @@ class WebformSubmissionForm extends ContentEntityForm {
   /**
    * Attach libraries to the form.
    *
+   * Webform specific libraries are attached via _webform_page_attachments().
+   *
    * @param array $form
    *   An associative array containing the structure of the form.
    * @param \Drupal\Core\Form\FormStateInterface $form_state
    *   The current state of the form.
+   *
+   * @see _webform_page_attachments()
    */
   protected function attachLibraries(array &$form, FormStateInterface $form_state) {
-    // Default: Add CSS and JS.
-    // @see https://www.drupal.org/node/2274843#inline
     $form['#attached']['library'][] = 'webform/webform.form';
-
-    // Assets: Add custom shared and webform specific CSS and JS.
-    // @see webform_library_info_build()
-    // @see _webform_page_attachments()
-    $webform = $this->getWebform();
-    $assets = $webform->getAssets();
-    foreach ($assets as $type => $value) {
-      if ($value) {
-        $form['#attached']['library'][] = 'webform/webform.' . $type . '.' . $webform->id();
-      }
-    }
   }
 
   /**
@@ -1285,7 +1313,7 @@ class WebformSubmissionForm extends ContentEntityForm {
   public function afterBuild(array $form, FormStateInterface $form_state) {
     // If webform has a custom #action remove Form API fields.
     // @see \Drupal\Core\Form\FormBuilder::prepareForm
-    if (strpos($form['#action'], 'form_action_') === FALSE) {
+    if (!str_contains($form['#action'], 'form_action_')) {
       // Remove 'op' #name from all action buttons.
       foreach (Element::children($form['actions']) as $child_key) {
         unset($form['actions'][$child_key]['#name']);
@@ -1393,6 +1421,11 @@ class WebformSubmissionForm extends ContentEntityForm {
 
   /**
    * {@inheritdoc}
+   *
+   * Note: The prioritization of wizard buttons
+   * is page, actions, webform settings, and global configuration.
+   *
+   * @see \Drupal\webform\Element\WebformActions::processWebformActions
    */
   protected function actions(array $form, FormStateInterface $form_state) {
     /** @var \Drupal\webform\WebformSubmissionInterface $webform_submission */
@@ -1450,7 +1483,7 @@ class WebformSubmissionForm extends ContentEntityForm {
           $track_last_page = ($this->getWebform()->getSetting('wizard_confirmation')) ? count($track_pages) : count($track_pages) + 1;
           break;
 
-        default;
+        default:
         case 'name':
           $track_previous_page = $previous_page;
           $track_next_page = $next_page;
@@ -1459,7 +1492,15 @@ class WebformSubmissionForm extends ContentEntityForm {
       }
 
       $is_first_page = ($current_page === $this->getFirstPage($pages)) ? TRUE : FALSE;
-      $is_last_page = (in_array($current_page, [WebformInterface::PAGE_PREVIEW, WebformInterface::PAGE_CONFIRMATION, $this->getLastPage($pages)])) ? TRUE : FALSE;
+      $is_last_page_check = in_array(
+        $current_page,
+        [
+          WebformInterface::PAGE_PREVIEW,
+          WebformInterface::PAGE_CONFIRMATION,
+          $this->getLastPage($pages),
+        ]
+      );
+      $is_last_page = $is_last_page_check ? TRUE : FALSE;
       $is_preview_page = ($current_page === WebformInterface::PAGE_PREVIEW);
       $is_next_page_preview = ($next_page === WebformInterface::PAGE_PREVIEW) ? TRUE : FALSE;
       $is_next_page_complete = ($next_page === WebformInterface::PAGE_CONFIRMATION) ? TRUE : FALSE;
@@ -1501,7 +1542,8 @@ class WebformSubmissionForm extends ContentEntityForm {
             $previous_button_custom = TRUE;
           }
           else {
-            $previous_button_label = $this->config('webform.settings')->get('settings.default_wizard_prev_button_label');
+            $previous_button_label = $this->getWebform()->getSetting('wizard_prev_button_label')
+              ?: $this->config('webform.settings')->get('settings.default_wizard_prev_button_label');
             $previous_button_custom = FALSE;
           }
           $element['wizard_prev'] = [
@@ -1543,7 +1585,8 @@ class WebformSubmissionForm extends ContentEntityForm {
             $next_button_custom = TRUE;
           }
           else {
-            $next_button_label = $this->config('webform.settings')->get('settings.default_wizard_next_button_label');
+            $next_button_label = $this->getWebform()->getSetting('wizard_next_button_label')
+              ?: $this->config('webform.settings')->get('settings.default_wizard_next_button_label');
             $next_button_custom = FALSE;
           }
           $element['wizard_next'] = [
@@ -1749,6 +1792,13 @@ class WebformSubmissionForm extends ContentEntityForm {
    *   The current state of the form.
    */
   public function autosave(array &$form, FormStateInterface $form_state) {
+    // Make sure the submission exists before validating it.
+    /** @var \Drupal\webform\WebformSubmissionInterface $webform_submission */
+    $webform_submission = $this->getEntity();
+    if ($webform_submission->id() && !WebformSubmission::load($webform_submission->id())) {
+      return;
+    }
+
     if ($form_state->hasAnyErrors()) {
       if ($this->draftEnabled() && $this->getWebformSetting('draft_auto_save') && !$this->entity->isCompleted()) {
         $form_state->set('in_draft', TRUE);
@@ -1847,6 +1897,14 @@ class WebformSubmissionForm extends ContentEntityForm {
    * {@inheritdoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
+    // Make sure the submission exists before validating it.
+    /** @var \Drupal\webform\WebformSubmissionInterface $webform_submission */
+    $webform_submission = $this->getEntity();
+    if ($webform_submission->id() && !WebformSubmission::load($webform_submission->id())) {
+      $form_state->setErrorByName('', $this->t('An error occurred while trying to validate the submission. Please save your work and reload this page.'));
+      return;
+    }
+
     parent::validateForm($form, $form_state);
 
     // Disable inline form error when performing validation via the API.
@@ -1886,6 +1944,7 @@ class WebformSubmissionForm extends ContentEntityForm {
 
     // Validate file (upload) limit.
     $this->validateUploadedManagedFiles($form, $form_state);
+    return $this->entity;
   }
 
   /**
@@ -1992,7 +2051,7 @@ class WebformSubmissionForm extends ContentEntityForm {
     }
 
     // Save and log webform submission.
-    $webform_submission->save();
+    $status = $webform_submission->save();
 
     // Invalidate cache if any limits are specified.
     if ($this->getWebformSetting('limit_total')
@@ -2009,6 +2068,7 @@ class WebformSubmissionForm extends ContentEntityForm {
     if ($this->checkTotalLimit() || $this->checkUserLimit()) {
       $form_state->setRebuild();
     }
+    return $status;
   }
 
   /**
@@ -2070,7 +2130,7 @@ class WebformSubmissionForm extends ContentEntityForm {
     $file_limit = $this->getWebform()->getSetting('form_file_limit')
       ?: $this->configFactory->get('webform.settings')->get('settings.default_form_file_limit')
       ?: '';
-    $file_limit = Bytes::toInt($file_limit);
+    $file_limit = Bytes::toNumber($file_limit);
     if (!$file_limit) {
       return;
     }
@@ -2087,18 +2147,18 @@ class WebformSubmissionForm extends ContentEntityForm {
     $files = $this->entityTypeManager->getStorage('file')->loadMultiple($fids);
     foreach ($files as $file) {
       $total_file_size += (int) $file->getSize();
-      $file_names[] = $file->getFilename() . ' - ' . format_size($file->getSize(), $this->entity->language()->getId());
+      $file_names[] = $file->getFilename() . ' - ' . ByteSizeMarkup::create($file->getSize(), $this->entity->language()->getId());
     }
 
     if ($total_file_size > $file_limit) {
-      $t_args = ['%quota' => format_size($file_limit)];
+      $t_args = ['%quota' => ByteSizeMarkup::create($file_limit)];
       $message = [];
       $message['content'] = ['#markup' => $this->t("This form's file upload quota of %quota has been exceeded. Please remove some files.", $t_args)];
       $message['files'] = [
         '#theme' => 'item_list',
         '#items' => $file_names,
       ];
-      $form_state->setErrorByName(NULL, $this->renderer->renderPlain($message));
+      $form_state->setErrorByName('', $this->renderer->renderInIsolation($message));
     }
   }
 
@@ -2495,7 +2555,7 @@ class WebformSubmissionForm extends ContentEntityForm {
   protected function getConfirmationUrl() {
     $confirmation_url = trim($this->getWebformSetting('confirmation_url', ''));
 
-    if (strpos($confirmation_url, '/') === 0) {
+    if (str_starts_with($confirmation_url, '/')) {
       // Get redirect URL using an absolute URL for the absolute  path.
       $redirect_url = Url::fromUri($this->getRequest()->getSchemeAndHttpHost() . $confirmation_url);
     }
@@ -2504,7 +2564,7 @@ class WebformSubmissionForm extends ContentEntityForm {
       // and Drupal custom URIs (i.e internal:).
       $redirect_url = Url::fromUri($confirmation_url);
     }
-    elseif (strpos($confirmation_url, '<') === 0) {
+    elseif (str_starts_with($confirmation_url, '<')) {
       // Get redirect URL from special paths: '<front>' and '<none>'.
       $redirect_url = $this->pathValidator->getUrlIfValid($confirmation_url);
     }
@@ -2619,7 +2679,7 @@ class WebformSubmissionForm extends ContentEntityForm {
   protected function addStatesPrefix(array $array) {
     $prefixed_array = [];
     foreach ($array as $key => $value) {
-      if (strpos($key, ':input') === 0) {
+      if (str_starts_with($key, ':input')) {
         $key = $this->statesPrefix . ' ' . $key;
         $prefixed_array[$key] = $value;
       }
@@ -2645,19 +2705,35 @@ class WebformSubmissionForm extends ContentEntityForm {
       $prepopulate_data = $this->getRequest()->query->all();
     }
     else {
-      $prepopulate_data = [];
-      $elements = $this->getWebform()->getElementsPrepopulate();
-      foreach ($elements as $element_key) {
-        if ($this->getRequest()->query->has($element_key)) {
-          $prepopulate_data[$element_key] = $this->getRequest()->query->get($element_key);
-        }
-      }
+      $prepopulate_data = array_intersect_key(
+        $this->getRequest()->query->all(),
+        $this->getWebform()->getElementsPrepopulate()
+      );
     }
 
     // Validate prepopulate data.
     foreach ($prepopulate_data as $element_key => &$value) {
       if ($this->checkPrepopulateDataValid($element_key, $value) === FALSE) {
         unset($prepopulate_data[$element_key]);
+        continue;
+      }
+
+      // Remove a text format that the current user cannot use on this element.
+      $element = $this->getWebform()->getElement($element_key);
+      $element_plugin = $this->elementManager->getElementInstance($element);
+      if ($element_plugin instanceof TextFormat
+        && is_array($value)
+        && array_key_exists('format', $value)) {
+        $format = $value['format'];
+        $filter_format = is_string($format)
+          ? $this->entityTypeManager->getStorage('filter_format')->load($format)
+          : NULL;
+        if (!$filter_format
+          || !$filter_format->access('use', $this->currentUser())
+          || (isset($element['#allowed_formats'])
+            && !in_array($format, $element['#allowed_formats'], TRUE))) {
+          unset($value['format']);
+        }
       }
     }
 
@@ -2687,6 +2763,34 @@ class WebformSubmissionForm extends ContentEntityForm {
     $element_plugin = $this->elementManager->getElementInstance($element);
     if (!$element_plugin->isInput($element)) {
       return FALSE;
+    }
+
+    // Managed files may only come from an upload or an existing submission.
+    // Never let query parameters add file IDs to the submission's trusted data.
+    if ($element_plugin instanceof WebformManagedFileBase) {
+      return FALSE;
+    }
+
+    // Remove file IDs from composite query values while preserving other
+    // queried fields.
+    if ($element_plugin instanceof WebformCompositeBase) {
+      if (!is_array($value)) {
+        return FALSE;
+      }
+      // Remove managed file values from composite prepopulate data.
+      $composite_elements = $element['#webform_composite_elements'] ?? [];
+      foreach ($composite_elements as $key => $composite_element) {
+        $plugin = $this->elementManager->getElementInstance($composite_element);
+        if ($plugin instanceof WebformManagedFileBase) {
+          unset($value[$key]);
+          foreach ($value as &$row) {
+            if (is_array($row)) {
+              unset($row[$key]);
+            }
+          }
+          unset($row);
+        }
+      }
     }
 
     // Validate entity references.
@@ -2771,7 +2875,9 @@ class WebformSubmissionForm extends ContentEntityForm {
       }
 
       // If input does not support prepopulate, populate sub-elements and continue.
-      if ($this->getRequest()->query->has($key) && !$element_plugin->hasProperty('prepopulate')) {
+      if ($this->getRequest()->query->has($key)
+        && !$element_plugin->hasProperty('prepopulate')
+        && !($element_plugin instanceof WebformManagedFileBase)) {
         $this->populateElements($element, $values);
         continue;
       }
@@ -2781,12 +2887,24 @@ class WebformSubmissionForm extends ContentEntityForm {
       // be populated.
       $is_hidden = ($element_plugin instanceof Hidden);
 
+      // Existing and prepopulated submission values are data, not templates.
+      $is_submitted_data = !$this->getEntity()->isNew()
+        || $this->getRequest()->query->has($key)
+        || $this->getWebformSetting('autofill')
+        || $this->operation === 'api';
+
       // Populate default value or value.
       if ($element_plugin->hasProperty('default_value') || $is_hidden) {
         $element['#default_value'] = $values[$key];
+        if ($is_submitted_data) {
+          $element['#webform_populated'] = TRUE;
+        }
       }
       elseif ($element_plugin->hasProperty('value')) {
         $element['#value'] = $values[$key];
+        if ($is_submitted_data) {
+          $element['#webform_populated'] = TRUE;
+        }
       }
 
       // API values need to trigger validation.
@@ -3132,7 +3250,8 @@ class WebformSubmissionForm extends ContentEntityForm {
    *   TRUE the submission form is being embedded in a share page.
    */
   protected function isSharePage() {
-    return (strpos($this->getRouteMatch()->getRouteName(), 'entity.webform.share_page') === 0);
+    $route_name = $this->getRouteMatch()->getRouteName();
+    return ($route_name && str_starts_with($route_name, 'entity.webform.share_page'));
   }
 
   /* ************************************************************************ */

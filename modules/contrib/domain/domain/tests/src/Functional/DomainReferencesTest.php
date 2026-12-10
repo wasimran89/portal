@@ -4,6 +4,8 @@ namespace Drupal\Tests\domain\Functional;
 
 use Drupal\domain\DomainInterface;
 use Drupal\domain_access\DomainAccessManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for hook_domain_references_alter().
@@ -13,6 +15,8 @@ use Drupal\domain_access\DomainAccessManagerInterface;
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainReferencesTest extends DomainTestBase {
 
   /**
@@ -60,19 +64,19 @@ class DomainReferencesTest extends DomainTestBase {
     $this->fillField('pass[pass2]', 'test');
 
     // We expect to find 5 domain options. We set three as selected.
-    $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    $domains = $this->getDomains();
 
     $ids = ['example_com', 'one_example_com', 'two_example_com'];
     $edit_ids = ['example_com', 'one_example_com'];
     foreach ($domains as $domain) {
       $locator = DomainInterface::DOMAIN_ADMIN_FIELD . '[' . $domain->id() . ']';
       $this->findField($locator);
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->checkField($locator);
       }
       $locator = DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD . '[' . $domain->id() . ']';
       $this->findField($locator);
-      if (in_array($domain->id(), $edit_ids)) {
+      if (in_array($domain->id(), $edit_ids, TRUE)) {
         $this->checkField($locator);
       }
     }
@@ -91,10 +95,10 @@ class DomainReferencesTest extends DomainTestBase {
     // Check that three values are set.
     $manager = \Drupal::service('domain.element_manager');
     $values = $manager->getFieldValues($testuser, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 3, 'User saved with three domain admin records.');
+    $this->assertCount(3, $values, 'User saved with three domain admin records.');
     // Check that no access fields are set.
     $values = $manager->getFieldValues($testuser, DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain access records.');
+    $this->assertCount(2, $values, 'User saved with two domain access records.');
 
     // Now login as a user with limited rights. This is user 4.
     $account = $this->drupalCreateUser([
@@ -106,10 +110,10 @@ class DomainReferencesTest extends DomainTestBase {
     $this->addDomainsToEntity('user', $account->id(), $ids, DomainInterface::DOMAIN_ADMIN_FIELD);
     $limited_admin = $storage->load($account->id());
     $values = $manager->getFieldValues($limited_admin, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain admin records.');
+    $this->assertCount(2, $values, 'User saved with two domain admin records.');
     // Check that no access fields are set.
     $values = $manager->getFieldValues($limited_admin, DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD);
-    $this->assertTrue(count($values) === 0, 'User saved with no domain access records.');
+    $this->assertCount(0, $values, 'User saved with no domain access records.');
 
     // Now edit user 3 as user 4 with limited rights.
     $this->drupalLogin($account);
@@ -146,10 +150,10 @@ class DomainReferencesTest extends DomainTestBase {
     $testuser = $storage->load($testuser->id());
     // Check that two values are set.
     $values = $manager->getFieldValues($testuser, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain admin records.');
+    $this->assertCount(2, $values, 'User saved with two domain admin records.');
     // Check that no access fields are set.
     $values = $manager->getFieldValues($testuser, DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain access records.');
+    $this->assertCount(2, $values, 'User saved with two domain access records.');
 
     // Now login as a user with different limited rights. This is user 5.
     $new_account = $this->drupalCreateUser([
@@ -164,9 +168,9 @@ class DomainReferencesTest extends DomainTestBase {
 
     $new_admin = $storage->load($new_account->id());
     $values = $manager->getFieldValues($new_admin, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain admin records.');
+    $this->assertCount(2, $values, 'User saved with two domain admin records.');
     $values = $manager->getFieldValues($new_admin, DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain access records.');
+    $this->assertCount(2, $values, 'User saved with two domain access records.');
 
     // Now edit the user as someone with limited rights.
     $storage->resetCache([$new_admin->id()]);
@@ -190,7 +194,7 @@ class DomainReferencesTest extends DomainTestBase {
       // Some Domain Access field rights exist for this user. This adds
       // one to the count.
       $locator = DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD . '[' . $domain->id() . ']';
-      if (in_array($domain->id(), $new_ids)) {
+      if (in_array($domain->id(), $new_ids, TRUE)) {
         $this->findField($locator);
         $this->checkField($locator);
       }
@@ -212,9 +216,9 @@ class DomainReferencesTest extends DomainTestBase {
     $testuser = $storage->load($testuser->id());
     // Check that two values are set.
     $values = $manager->getFieldValues($testuser, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain admin records.');
+    $this->assertCount(2, $values, 'User saved with two domain admin records.');
     $values = $manager->getFieldValues($testuser, DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD);
-    $this->assertTrue(count($values) === 3, 'User saved with three domain access records.');
+    $this->assertCount(3, $values, 'User saved with three domain access records.');
 
   }
 

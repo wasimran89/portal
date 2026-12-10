@@ -92,7 +92,7 @@ class TfaDisableForm extends FormBase {
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state, User $user = NULL) {
+  public function buildForm(array $form, FormStateInterface $form_state, ?User $user = NULL) {
     /** @var \Drupal\user\Entity\User $account */
     $account = $this->userStorage->load($this->currentUser()->id());
 
@@ -190,9 +190,11 @@ class TfaDisableForm extends FormBase {
       '@uid' => $account->id(),
     ]);
 
-    // E-mail account to inform user that it has been disabled.
-    $params = ['account' => $account];
-    $this->mailManager->mail('tfa', 'tfa_disabled_configuration', $account->getEmail(), $account->getPreferredLangcode(), $params);
+    // Email account to inform user that it has been disabled.
+    if ($account->getEmail()) {
+      $params = ['account' => $account];
+      $this->mailManager->mail('tfa', 'tfa_disabled_configuration', $account->getEmail(), $account->getPreferredLangcode(), $params);
+    }
 
     $this->messenger()->addStatus($this->t('TFA has been disabled.'));
     $form_state->setRedirect('tfa.overview', ['user' => $account->id()]);
@@ -207,8 +209,9 @@ class TfaDisableForm extends FormBase {
    *   The current state of the form.
    */
   public function cancelForm(array &$form, FormStateInterface $form_state) {
+    $account = $form_state->get('account');
     $this->messenger()->addWarning($this->t('TFA Disable cancelled.'));
-    $form_state->setRedirect('tfa.overview', ['user' => $this->currentUser()->id()]);
+    $form_state->setRedirect('tfa.overview', ['user' => $account->id()]);
   }
 
 }

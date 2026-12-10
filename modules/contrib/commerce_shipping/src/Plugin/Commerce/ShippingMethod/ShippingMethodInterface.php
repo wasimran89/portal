@@ -2,12 +2,12 @@
 
 namespace Drupal\commerce_shipping\Plugin\Commerce\ShippingMethod;
 
-use Drupal\commerce_shipping\Entity\ShipmentInterface;
-use Drupal\commerce_shipping\ShippingRate;
 use Drupal\Component\Plugin\ConfigurableInterface;
 use Drupal\Component\Plugin\DependentPluginInterface;
 use Drupal\Component\Plugin\PluginInspectionInterface;
 use Drupal\Core\Plugin\PluginFormInterface;
+use Drupal\commerce_shipping\Entity\ShipmentInterface;
+use Drupal\commerce_shipping\ShippingRate;
 
 /**
  * Defines the base interface for shipping methods.

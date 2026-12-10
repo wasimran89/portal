@@ -2,12 +2,12 @@
 
 namespace Drupal\Tests\commerce_shipping\Functional;
 
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Tests\commerce\Functional\CommerceBrowserTestBase;
 use Drupal\commerce_price\Price;
 use Drupal\commerce_shipping\Entity\ShipmentType;
 use Drupal\commerce_shipping\ShipmentItem;
-use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\physical\Weight;
-use Drupal\Tests\commerce\Functional\CommerceBrowserTestBase;
 
 /**
  * Tests the shipment type UI.

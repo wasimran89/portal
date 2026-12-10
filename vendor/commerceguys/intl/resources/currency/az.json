@@ -51,14 +51,8 @@
 	"AED": {
 		"name": "Birləşmiş Ərəb Əmirlikləri Dirhəmi"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Boliviya Bolivianosu"
-	},
-	"BGN": {
-		"name": "Bolqarıstan Levi"
 	},
 	"BAM": {
 		"name": "Bosniya-Herseqovina Markası"
@@ -206,6 +200,10 @@
 	"CVE": {
 		"name": "Kape Verde Eskudosu"
 	},
+	"XCG": {
+		"name": "Karib gilderi",
+		"symbol": "Cg."
+	},
 	"KYD": {
 		"name": "Kayman Adaları Dolları"
 	},
@@ -223,9 +221,6 @@
 	},
 	"CRC": {
 		"name": "Kosta Rika Kolonu"
-	},
-	"CUC": {
-		"name": "Kuba Çevrilən Pesosu"
 	},
 	"CUP": {
 		"name": "Kuba Pesosu"
@@ -330,9 +325,6 @@
 	"NPR": {
 		"name": "Nepal Rupisi"
 	},
-	"ANG": {
-		"name": "Niderland Antilyası Gilderi"
-	},
 	"NGN": {
 		"name": "Nigeriya Nairası"
 	},
@@ -390,11 +382,8 @@
 	"SAR": {
 		"name": "Səudiyyə Riyalı"
 	},
-	"SLL": {
-		"name": "Sierra Leon Leonu"
-	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
+		"name": "Sierra Leon Leonu"
 	},
 	"SGD": {
 		"name": "Sinqapur Dolları"
@@ -462,9 +451,6 @@
 	"UGX": {
 		"name": "Uqanda Şillinqi"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UYU": {
 		"name": "Uruqvay Pesosu"
 	},
@@ -495,7 +481,7 @@
 	"ZMW": {
 		"name": "Zambiya Kvaçası"
 	},
-	"ZWL": {
-		"name": "Zimbabve Dolları (2009)"
+	"ZWG": {
+		"name": "Zimbabve Qızılı"
 	}
 }

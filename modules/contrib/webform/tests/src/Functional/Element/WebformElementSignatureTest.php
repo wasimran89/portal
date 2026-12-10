@@ -22,7 +22,7 @@ class WebformElementSignatureTest extends WebformElementBrowserTestBase {
   /**
    * Test signature element.
    */
-  public function testSignature() {
+  public function testSignature(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalLogin($this->rootUser);
@@ -36,7 +36,7 @@ class WebformElementSignatureTest extends WebformElementBrowserTestBase {
 
     // Check signature display.
     $this->drupalGet('/webform/test_element_signature');
-    $assert_session->responseContains('<input data-drupal-selector="edit-signature" aria-describedby="edit-signature--description" type="hidden" name="signature" value="" class="js-webform-signature form-webform-signature" data-drupal-states="{&quot;disabled&quot;:{&quot;.webform-submission-test-element-signature-add-form :input[name=\u0022disable\u0022]&quot;:{&quot;checked&quot;:true}},&quot;readonly&quot;:{&quot;.webform-submission-test-element-signature-add-form :input[name=\u0022readonly\u0022]&quot;:{&quot;checked&quot;:true}}}" />');
+    $this->assertSession()->elementExists('xpath', '//input[@data-drupal-selector = "edit-signature"][@aria-describedby = "edit-signature--description"][@type = "hidden"][@name = "signature"][@value = ""][@class = "js-webform-signature form-webform-signature"]');
     $assert_session->responseContains('<input type="submit" name="op" value="Reset" class="button js-form-submit form-submit" />');
     $assert_session->responseContains('<canvas></canvas>');
     $assert_session->responseContains('</div>');
@@ -79,19 +79,19 @@ class WebformElementSignatureTest extends WebformElementBrowserTestBase {
     // Check public  file access is allowed for root user.
     $this->drupalGet($public_file_url);
     $assert_session->statusCodeEquals(200);
-    $this->assertUrl($public_file_url);
+    $assert_session->addressEquals($public_file_url);
 
     // Check private file access is allowed for root user.
     $this->drupalGet($private_file_url);
     $assert_session->statusCodeEquals(200);
-    $this->assertUrl($private_file_url);
+    $assert_session->addressEquals($private_file_url);
 
     $this->drupalLogout();
 
     // Check public and private file access is denied.
     $this->drupalGet($private_file_url);
-    $assert_session->responseContains('Please login to access the uploaded file.');
-    $this->assertUrl('/user/login');
+    $assert_session->responseContains('Please log in to access the uploaded file.');
+    $assert_session->addressEquals('/user/login');
 
     /* ********************************************************************** */
     // Validation.
@@ -107,6 +107,12 @@ class WebformElementSignatureTest extends WebformElementBrowserTestBase {
     $image = file_get_contents(__DIR__ . '/../../../files/sample.png');
     $this->assertSignature('data:image/png;base64,' . base64_encode($image), FALSE);
 
+    // Check that the temp signature files are deleted.
+    /** @var \Drupal\Core\File\FileSystemInterface $file_system */
+    $file_system = \Drupal::service('file_system');
+    $files = $file_system->scanDirectory($file_system->getTempDirectory(), '/^webform_signature_.*/');
+    $this->assertEmpty($files);
+
     /* ********************************************************************** */
     // Delete.
     /* ********************************************************************** */
@@ -114,12 +120,12 @@ class WebformElementSignatureTest extends WebformElementBrowserTestBase {
     // Check deleting the submission deletes submission's signature directory.
     $webform_submission->delete();
     $this->assertFileExists("$signature_public_directory");
-    $this->assertFileNotExists("$signature_public_directory/$sid");
+    $this->assertFileDoesNotExist("$signature_public_directory/$sid");
     $this->assertCount(1, \Drupal::service('file_system')->scanDirectory($signature_public_directory, '/^signature-.*\.png$/'));
 
     // Check deleting the webform deletes webform's signature directory.
     $webform->delete();
-    $this->assertFileNotExists("$signature_public_directory");
+    $this->assertFileDoesNotExist("$signature_public_directory");
   }
 
   /**

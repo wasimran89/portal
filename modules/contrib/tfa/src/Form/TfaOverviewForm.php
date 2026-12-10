@@ -6,10 +6,10 @@ use Drupal\Core\Datetime\DateFormatterInterface;
 use Drupal\Core\Form\FormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
-use Drupal\tfa\TfaUserDataTrait;
 use Drupal\tfa\TfaLoginPluginManager;
 use Drupal\tfa\TfaSendPluginManager;
 use Drupal\tfa\TfaSetupPluginManager;
+use Drupal\tfa\TfaUserDataTrait;
 use Drupal\tfa\TfaValidationPluginManager;
 use Drupal\user\UserDataInterface;
 use Drupal\user\UserInterface;
@@ -105,7 +105,7 @@ class TfaOverviewForm extends FormBase {
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state, UserInterface $user = NULL) {
+  public function buildForm(array $form, FormStateInterface $form_state, ?UserInterface $user = NULL) {
     $output['info'] = [
       '#type' => 'markup',
       '#markup' => '<p>' . $this->t('Two-factor authentication (TFA) provides
@@ -120,11 +120,12 @@ class TfaOverviewForm extends FormBase {
 
     if (!empty($user_tfa)) {
       if ($enabled && !empty($user_tfa['data']['plugins'])) {
-        if ($this->currentUser()->hasPermission('disable own tfa') || $this->currentUser()->hasPermission('administer tfa for other users')) {
+        $disable_url = Url::fromRoute('tfa.disable', ['user' => $user->id()]);
+        if ($disable_url->access()) {
           $status_text = $this->t('Status: <strong>TFA enabled</strong>, set
           @time. <a href=":url">Disable TFA</a>', [
             '@time' => $this->dateFormatter->format($user_tfa['saved']),
-            ':url' => Url::fromRoute('tfa.disable', ['user' => $user->id()])->toString(),
+            ':url' => $disable_url->toString(),
           ]);
         }
         else {

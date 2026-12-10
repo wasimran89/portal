@@ -16,7 +16,7 @@ class WebformNodeVariantTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_node'];
+  protected static $modules = ['webform', 'webform_node'];
 
   /**
    * Webforms to load.
@@ -28,7 +28,7 @@ class WebformNodeVariantTest extends WebformNodeBrowserTestBase {
   /**
    * Tests webform node variant.
    */
-  public function testNodeVariant() {
+  public function testNodeVariant(): void {
     $assert_session = $this->assertSession();
 
     // Create a webform node with a variant.

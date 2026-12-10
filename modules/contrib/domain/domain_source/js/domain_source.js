@@ -5,55 +5,63 @@
  * If Domain Access is present, we show/hide selected publishing domains. This approach
  * currently only works with a select field.
  */
-(function ($) {
-
-  "use strict";
-
+(function (Drupal, document) {
   /**
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.domainSourceAllowed = {
-    attach: function () {
+    attach() {
+      const select = document.getElementById('edit-field-domain-source');
+      if (!select) {
+        return;
+      }
 
       // Get the initial setting so that it can be reset.
-      var initialOption = $("#edit-field-domain-source").val();
+      const initialOption = select.value;
 
-      // Onload, fire initial show/hide.
-      getDomains();
+      // Based on selected domains, show/hide the selection options.
+      function setOptions(domains) {
+        const options = select.querySelectorAll('option');
+        options.forEach((option) => {
+          if (option.value !== '_none' && !domains.includes(option.value)) {
+            // If the current selection is removed, reset the selection to _none.
+            if (select.value === option.value) {
+              select.value = '_none';
+            }
+            option.hidden = true;
+          } else {
+            option.hidden = false;
+            // If we reselected the initial value, reset the select option.
+            if (option.value === initialOption) {
+              select.value = option.value;
+            }
+          }
+        });
+      }
 
       // Get the domains selected by the domain access field.
       function getDomains() {
-        var domains = new Array();
-        $("#edit-field-domain-access :checked").each(function(index, obj) {
-          domains.push(obj.value);
+        const domains = [];
+        const checked = document.querySelectorAll(
+          '#edit-field-domain-access input:checked',
+        );
+        checked.forEach((input) => {
+          domains.push(input.value);
         });
         setOptions(domains);
       }
 
-      // Based on selected domains, show/hide the selection options.
-      function setOptions(domains) {
-        $("#edit-field-domain-source option").each(function(index, obj) {
-          if (jQuery.inArray(obj.value, domains) === -1 && obj.value !== '_none') {
-            // If the current selection is removed, reset the selection to _none.
-            if ($("#edit-field-domain-source").val() === obj.value) {
-              $("#edit-field-domain-source").val('_none');
-            }
-            $("#edit-field-domain-source option[value=" + obj.value + "]").hide();
-          }
-          else {
-            $("#edit-field-domain-source option[value=" + obj.value + "]").show();
-            // If we reselected the initial value, reset the select option.
-            if (obj.value === initialOption) {
-              $("#edit-field-domain-source").val(obj.value);
-            }
-          }
-        });
-      }
+      // Onload, fire initial show/hide.
+      getDomains();
 
       // When the selections change, recalculate the select options.
-      $( "#edit-field-domain-access" ).on( "change", getDomains );
-    }
+      const accessContainer = document.getElementById(
+        'edit-field-domain-access',
+      );
+      if (accessContainer) {
+        accessContainer.addEventListener('change', getDomains);
+      }
+    },
   };
-
-})(jQuery);
+})(Drupal, document);

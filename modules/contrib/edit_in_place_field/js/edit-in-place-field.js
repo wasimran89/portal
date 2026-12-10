@@ -15,7 +15,7 @@
    */
   Drupal.behaviors.EditInPlaceFieldReferenceForm = {
     attach: function (context) {
-      $('.edit-in-place-clickable .edit-in-place-editable').once('editInPlaceEditBehavior').click(function(e){
+      $(once("editInPlaceEditBehavior", ".edit-in-place-clickable .edit-in-place-editable")).click(function(e){
         var $fieldset = $(this).parents('fieldset');
         $fieldset.removeClass('edit-in-place-clickable-init');
         if (jQuery().chosen !== undefined) {
@@ -23,7 +23,7 @@
         }
       });
 
-      $('.edit-in-place-cancel').once('editInPlaceCancelBehavior').click(function(e){
+      $(once("editInPlaceCancelBehavior", ".edit-in-place-cancel")).click(function(e){
         e.stopPropagation();
         e.preventDefault();
         $(this).parents('.edit-in-place-clickable').addClass('edit-in-place-clickable-init');
@@ -47,7 +47,7 @@
         }
       });
 
-      $(response.containerJquerySelector+'.edit-in-place-cancel').click(function(e){
+      $(response.containerJquerySelector+' .edit-in-place-cancel').click(function(e){
         e.stopPropagation();
         e.preventDefault();
         $(this).parents('.edit-in-place-clickable').addClass('edit-in-place-clickable-init');

@@ -47,7 +47,7 @@ class OrderIntegrationTest extends OrderKernelTestBase {
     parent::setUp();
 
     $this->installConfig(['commerce_tax']);
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
 
     $this->store->set('prices_include_tax', TRUE);
     $this->store->set('tax_registrations', ['US']);
@@ -225,6 +225,85 @@ class OrderIntegrationTest extends OrderKernelTestBase {
     $this->assertEquals(new Price('10.00', 'USD'), $order_item->getUnitPrice());
     // Confirm that the overridden_unit_price flag is preserved.
     $this->assertTrue($order_item->isUnitPriceOverridden());
+  }
+
+  /**
+   * Tests tax-exempt customers when prices include tax but display without.
+   */
+  public function testTaxExemptPricesDisplayExclusive() {
+    $this->setDisplayInclusive(FALSE);
+    $profile = Profile::create([
+      'type' => 'customer',
+      'address' => [
+        'country_code' => 'RS',
+      ],
+    ]);
+    $profile->save();
+    $order_item = OrderItem::create([
+      'type' => 'test',
+      'quantity' => '1',
+      'unit_price' => new Price('12.00', 'USD'),
+    ]);
+    $order_item->save();
+    $this->order->addItem($order_item);
+    $this->order->setBillingProfile($profile);
+    $this->order->save();
+
+    $this->assertCount(0, $this->order->collectAdjustments());
+    $order_items = $this->order->getItems();
+    $order_item = reset($order_items);
+    $this->assertEquals(new Price('10.00', 'USD'), $order_item->getUnitPrice());
+    $this->assertEquals(new Price('10.00', 'USD'), $this->order->getTotalPrice());
+  }
+
+  /**
+   * Tests taxable customers when prices include tax but display without.
+   *
+   * Confirms that the included tax is only removed once.
+   */
+  public function testTaxablePricesDisplayExclusive() {
+    $this->setDisplayInclusive(FALSE);
+    $profile = Profile::create([
+      'type' => 'customer',
+      'address' => [
+        'country_code' => 'US',
+        'administrative_area' => 'SC',
+      ],
+    ]);
+    $profile->save();
+    $order_item = OrderItem::create([
+      'type' => 'test',
+      'quantity' => '1',
+      'unit_price' => new Price('12.00', 'USD'),
+    ]);
+    $order_item->save();
+    $this->order->addItem($order_item);
+    $this->order->setBillingProfile($profile);
+    $this->order->save();
+
+    $adjustments = $this->order->collectAdjustments();
+    $this->assertCount(1, $adjustments);
+    $adjustment = reset($adjustments);
+    $this->assertEquals(new Price('2.00', 'USD'), $adjustment->getAmount());
+    $this->assertFalse($adjustment->isIncluded());
+    $order_items = $this->order->getItems();
+    $order_item = reset($order_items);
+    $this->assertEquals(new Price('10.00', 'USD'), $order_item->getUnitPrice());
+    $this->assertEquals(new Price('12.00', 'USD'), $this->order->getTotalPrice());
+  }
+
+  /**
+   * Sets whether the tax type displays prices with tax included.
+   *
+   * @param bool $display_inclusive
+   *   Whether taxes are displayed inclusive in product prices.
+   */
+  protected function setDisplayInclusive(bool $display_inclusive): void {
+    $configuration = $this->taxType->getPluginConfiguration();
+    $configuration['display_inclusive'] = $display_inclusive;
+    $this->taxType->setPluginConfiguration($configuration);
+    $this->taxType->save();
+    $this->container->get('commerce_tax.store_tax')->clearCaches();
   }
 
 }

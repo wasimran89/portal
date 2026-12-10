@@ -3,9 +3,9 @@
 namespace Drupal\commerce_shipping\Plugin\Commerce\Condition;
 
 use CommerceGuys\Addressing\Zone\Zone;
-use Drupal\commerce\Plugin\Commerce\Condition\ConditionBase;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\commerce\Plugin\Commerce\Condition\ConditionBase;
 
 /**
  * Provides the shipping address condition for shipments.

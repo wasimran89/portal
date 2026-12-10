@@ -2,15 +2,19 @@
 
 namespace Drupal\Tests\domain_access\Functional;
 
-use Drupal\node\Entity\NodeType;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_access\DomainAccessManagerInterface;
+use Drupal\node\Entity\NodeType;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain access entity reference field type.
  *
  * @group domain_access
  */
+#[Group('domain_access')]
+#[RunTestsInSeparateProcesses]
 class DomainAccessFieldTest extends DomainTestBase {
 
   /**
@@ -166,7 +170,7 @@ class DomainAccessFieldTest extends DomainTestBase {
     $this->assertTrue($type_exists, 'The new content type has been created in the database.');
 
     // The test is not passing to domain_access_node_type_insert() properly.
-    domain_access_confirm_fields('node', $type->id());
+    $this->container->get('domain_access.helper')->confirmFields('node', $type->id());
 
     // Visit the article creation page.
     $this->drupalGet('node/add/' . $type->id());

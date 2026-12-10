@@ -2,9 +2,9 @@
 
 namespace Drupal\commerce_shipping;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\commerce_order\OrderProcessorInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 
 /**
  * Prepares shipments for the order refresh process.
@@ -20,40 +20,20 @@ use Drupal\Core\Entity\EntityTypeManagerInterface;
 class EarlyOrderProcessor implements OrderProcessorInterface {
 
   /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
-   * The shipping order manager.
-   *
-   * @var \Drupal\commerce_shipping\ShippingOrderManagerInterface
-   */
-  protected $shippingOrderManager;
-
-  /**
-   * The shipment manager.
-   *
-   * @var \Drupal\commerce_shipping\ShipmentManagerInterface
-   */
-  protected $shipmentManager;
-
-  /**
    * Constructs a new EarlyOrderProcessor object.
    *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
-   * @param \Drupal\commerce_shipping\ShippingOrderManagerInterface $shipping_order_manager
+   * @param \Drupal\commerce_shipping\ShippingOrderManagerInterface $shippingOrderManager
    *   The shipping order manager.
-   * @param \Drupal\commerce_shipping\ShipmentManagerInterface $shipment_manager
+   * @param \Drupal\commerce_shipping\ShipmentManagerInterface $shipmentManager
    *   The shipment manager.
    */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, ShippingOrderManagerInterface $shipping_order_manager, ShipmentManagerInterface $shipment_manager) {
-    $this->entityTypeManager = $entity_type_manager;
-    $this->shippingOrderManager = $shipping_order_manager;
-    $this->shipmentManager = $shipment_manager;
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected ShippingOrderManagerInterface $shippingOrderManager,
+    protected ShipmentManagerInterface $shipmentManager,
+  ) {
   }
 
   /**
@@ -78,8 +58,15 @@ class EarlyOrderProcessor implements OrderProcessorInterface {
 
     $should_refresh = $this->shouldRefresh($order);
     foreach ($shipments as $key => $shipment) {
-      if ($original_amount = $shipment->getOriginalAmount()) {
-        $shipment->setAmount($original_amount);
+      $original_amount = $shipment->getOriginalAmount();
+      $pre_promotion_amount = $shipment->getData('pre_promotion_amount');
+      if ($pre_promotion_amount) {
+        if ($original_amount) {
+          $shipment->setAmount($pre_promotion_amount);
+        }
+        else {
+          $shipment->unsetData('pre_promotion_amount');
+        }
       }
       $shipment->clearAdjustments();
 

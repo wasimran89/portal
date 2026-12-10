@@ -6,8 +6,8 @@ use Drupal\Core\Config\ConfigValueException;
 use Drupal\Core\Config\Entity\ConfigEntityBase;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Link;
-use Drupal\Core\Url;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\Url;
 use Drupal\domain\DomainInterface;
 use Drupal\domain\DomainNegotiatorInterface;
 use Drupal\domain\DomainStorageInterface;
@@ -29,6 +29,7 @@ use Drupal\domain\DomainStorageInterface;
  *       "delete" = "Drupal\domain\Form\DomainDeleteForm"
  *     }
  *   },
+ *   static_cache = TRUE,
  *   config_prefix = "record",
  *   admin_permission = "administer domains",
  *   entity_keys = {
@@ -44,7 +45,7 @@ use Drupal\domain\DomainStorageInterface;
  *     "edit-form" = "/admin/config/domain/edit/{domain}",
  *     "collection" = "/admin/config/domain",
  *   },
- *   uri_callback = "domain_uri",
+ *   uri_callback = "Drupal\domain\Entity\Domain::uri",
  *   config_export = {
  *     "id",
  *     "domain_id",
@@ -54,6 +55,7 @@ use Drupal\domain\DomainStorageInterface;
  *     "status",
  *     "weight",
  *     "is_default",
+ *     "path_prefix",
  *   }
  * )
  */
@@ -153,21 +155,29 @@ class Domain extends ConfigEntityBase implements DomainInterface {
   protected $canonical;
 
   /**
+   * The path prefix for this domain (e.g. "fr", "benl").
+   *
+   * @var string
+   */
+  protected $path_prefix = '';
+
+  /**
    * {@inheritdoc}
    */
   public static function preCreate(EntityStorageInterface $storage_controller, array &$values) {
     parent::preCreate($storage_controller, $values);
+    /** @var \Drupal\domain\DomainStorageInterface $domain_storage */
     $domain_storage = \Drupal::entityTypeManager()->getStorage('domain');
     $default = $domain_storage->loadDefaultId();
     $count = $storage_controller->getQuery()->accessCheck(FALSE)->count()->execute();
-    $values += [
-      'scheme' => empty($GLOBALS['is_https']) ? 'http' : 'https',
-      'status' => 1,
-      'weight' => $count + 1,
-      'is_default' => (int) empty($default),
-    ];
     // Note that we have not created a domain_id, which is only used for
     // node access control and will be added on save.
+    $values += [
+      'scheme' => $domain_storage->getDefaultScheme(),
+      'status' => 1,
+      'weight' => $count + 1,
+      'is_default' => (int) ($default === FALSE),
+    ];
   }
 
   /**
@@ -186,7 +196,9 @@ class Domain extends ConfigEntityBase implements DomainInterface {
    * {@inheritdoc}
    */
   public function addProperty($name, $value) {
+    // @phpstan-ignore-next-line
     if (!isset($this->{$name})) {
+      // @phpstan-ignore-next-line
       $this->{$name} = $value;
     }
   }
@@ -195,14 +207,14 @@ class Domain extends ConfigEntityBase implements DomainInterface {
    * {@inheritdoc}
    */
   public function isDefault() {
-    return (bool) $this->is_default;
+    return $this->is_default;
   }
 
   /**
    * {@inheritdoc}
    */
   public function isHttps() {
-    return (bool) ($this->getScheme(FALSE) === 'https');
+    return $this->getScheme(FALSE) === 'https';
   }
 
   /**
@@ -211,8 +223,10 @@ class Domain extends ConfigEntityBase implements DomainInterface {
   public function saveDefault() {
     if (!$this->isDefault()) {
       // Swap the current default domain.
+      /** @var \Drupal\domain\DomainStorageInterface $storage */
       $storage = \Drupal::entityTypeManager()->getStorage('domain');
-      if ($default = $storage->loadDefaultDomain()) {
+      $default = $storage->loadDefaultDomain();
+      if ($default instanceof DomainInterface) {
         $default->set('is_default', FALSE);
         $default->setHostname($default->getCanonical());
         $default->save();
@@ -256,7 +270,9 @@ class Domain extends ConfigEntityBase implements DomainInterface {
    * {@inheritdoc}
    */
   public function saveProperty($name, $value) {
+    // @phpstan-ignore-next-line
     if (isset($this->{$name})) {
+      // @phpstan-ignore-next-line
       $this->{$name} = $value;
       $this->setHostname($this->getCanonical());
       $this->save();
@@ -275,27 +291,64 @@ class Domain extends ConfigEntityBase implements DomainInterface {
    * {@inheritdoc}
    */
   public function setPath() {
-    global $base_path;
-    $this->path = $this->getScheme() . $this->getHostname() . ($base_path ?: '/');
+    $request = \Drupal::requestStack()->getCurrentRequest();
+    $base = $request ? $request->getBasePath() . '/' : '/';
+    $this->path = $this->getScheme() . $this->getHostname() . $base;
   }
 
   /**
    * {@inheritdoc}
    */
   public function setUrl() {
-    $request = \Drupal::request();
-    $uri = $request ? $request->getRequestUri() : '/';
-    $this->url = $this->getScheme() . $this->getHostname() . $uri;
+    $request = \Drupal::requestStack()->getCurrentRequest();
+    if ($request === NULL) {
+      return;
+    }
+
+    // Without path prefix, keep the original simple behavior.
+    if (!\Drupal::getContainer()->getParameter('domain.path_prefix')) {
+      $this->url = $this->getScheme() . $this->getHostname() . $request->getRequestUri();
+      return;
+    }
+
+    // Use getPathInfo() which excludes the base path (e.g., /drupal/)
+    // so prefix manipulation works correctly in subdirectory installs.
+    $path_info = $request->getPathInfo();
+    /** @var \Drupal\domain\HttpKernel\DomainPrefixPathProcessor $processor */
+    $processor = \Drupal::service('domain.prefix_path_processor');
+    $path_info = $processor->processInbound($path_info, $request);
+
+    $prefix = $this->getPathPrefix();
+    if ($prefix !== '') {
+      $path_info = '/' . $prefix . $path_info;
+    }
+
+    $query = $request->getQueryString();
+    $this->url = rtrim($this->getBasePath(), '/')
+      . $path_info
+      . ($query !== NULL ? '?' . $query : '');
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getBasePath() {
+    if (!isset($this->path)) {
+      $this->setPath();
+    }
+    return $this->path;
   }
 
   /**
    * {@inheritdoc}
    */
   public function getPath() {
-    if (!isset($this->path)) {
-      $this->setPath();
+    $path = $this->getBasePath();
+    $prefix = $this->getPathPrefix();
+    if ($prefix !== '') {
+      $path .= $prefix . '/';
     }
-    return $this->path;
+    return $path;
   }
 
   /**
@@ -340,7 +393,7 @@ class Domain extends ConfigEntityBase implements DomainInterface {
     // Sets the default domain properly.
     /** @var self $default */
     $default = $storage->loadDefaultDomain();
-    if (!$default) {
+    if (is_null($default)) {
       $this->is_default = TRUE;
     }
     elseif ($this->is_default && $default->getDomainId() !== $this->getDomainId()) {
@@ -349,16 +402,72 @@ class Domain extends ConfigEntityBase implements DomainInterface {
       $default->save();
     }
     // Ensures we have a proper domain_id but does not erase existing ones.
-    if ($this->isNew() && empty($this->getDomainId())) {
+    if ($this->isNew() && is_null($this->getDomainId())) {
       $this->createDomainId();
     }
+    // Validate path prefix format.
+    $this->validatePathPrefix();
     // Prevent duplicate hostname.
+    $this->validateHostnameUniqueness($storage);
+  }
+
+  /**
+   * Validates path prefix format.
+   *
+   * When the "allow non-ASCII" setting is disabled, only ASCII
+   * lowercase alphanumeric characters, hyphens, and underscores
+   * are permitted. When enabled, Unicode lowercase letters and
+   * numbers are also accepted.
+   *
+   * @throws \Drupal\Core\Config\ConfigValueException
+   *   When the prefix contains invalid characters.
+   */
+  protected function validatePathPrefix(): void {
+    $prefix = $this->getPathPrefix();
+    if ($prefix === '') {
+      return;
+    }
+    $non_ascii = (bool) \Drupal::config('domain.settings')
+      ->get('allow_non_ascii');
+    if ($non_ascii) {
+      $pattern = '/^[\p{L}\p{N}][\p{L}\p{N}_\-]*$/u';
+    }
+    else {
+      $pattern = '/^[a-z0-9][a-z0-9_\-]*$/';
+    }
+    if (!preg_match($pattern, $prefix)) {
+      throw new ConfigValueException("The path prefix ($prefix) may only contain lowercase letters, numbers, hyphens, and underscores.");
+    }
+  }
+
+  /**
+   * Validates hostname + path_prefix uniqueness.
+   *
+   * Allows multiple domains to share a hostname when they have
+   * different path prefixes.
+   *
+   * @param \Drupal\domain\DomainStorageInterface $storage
+   *   The domain storage handler.
+   *
+   * @throws \Drupal\Core\Config\ConfigValueException
+   *   When a duplicate hostname + prefix is found.
+   */
+  protected function validateHostnameUniqueness(DomainStorageInterface $storage): void {
     $hostname = $this->getHostname();
+    $prefix = $this->getPathPrefix();
     // Do not use domain loader because it may change hostname.
+    /** @var \Drupal\domain\DomainInterface[] $existing */
     $existing = $storage->loadByProperties(['hostname' => $hostname]);
-    $existing = reset($existing);
-    if ($existing && $this->getDomainId() !== $existing->getDomainId()) {
-      throw new ConfigValueException("The hostname ($hostname) is already registered.");
+    foreach ($existing as $domain) {
+      if ($this->getDomainId() === $domain->getDomainId()) {
+        continue;
+      }
+      if ($prefix === $domain->getPathPrefix()) {
+        if ($prefix === '') {
+          throw new ConfigValueException("The hostname ($hostname) is already registered.");
+        }
+        throw new ConfigValueException("The hostname ($hostname) with path prefix ($prefix) is already registered.");
+      }
     }
   }
 
@@ -420,7 +529,7 @@ class Domain extends ConfigEntityBase implements DomainInterface {
     // Ensure that this value is unique.
     $storage = \Drupal::entityTypeManager()->getStorage('domain');
     $result = $storage->loadByProperties(['domain_id' => $id]);
-    if (empty($result)) {
+    if (count($result) === 0) {
       $this->domain_id = $id;
     }
     else {
@@ -435,7 +544,9 @@ class Domain extends ConfigEntityBase implements DomainInterface {
   public function getScheme($add_suffix = TRUE) {
     $scheme = $this->scheme;
     if ($scheme === 'variable') {
-      $scheme = \Drupal::entityTypeManager()->getStorage('domain')->getDefaultScheme();
+      /** @var \Drupal\domain\DomainStorageInterface $storage */
+      $storage = \Drupal::entityTypeManager()->getStorage('domain');
+      $scheme = $storage->getDefaultScheme();
     }
     elseif ($scheme !== 'https') {
       $scheme = 'http';
@@ -456,7 +567,7 @@ class Domain extends ConfigEntityBase implements DomainInterface {
    * {@inheritdoc}
    */
   public function getResponse() {
-    if (empty($this->response)) {
+    if (is_null($this->response)) {
       $validator = \Drupal::service('domain.validator');
       $validator->checkResponse($this);
     }
@@ -482,7 +593,12 @@ class Domain extends ConfigEntityBase implements DomainInterface {
       $url = Url::fromUri($this->getPath(), $options);
     }
 
-    return Link::fromTextAndUrl($this->getCanonical(), $url)->toString();
+    $label = $this->getCanonical();
+    if ($this->getPathPrefix() !== '') {
+      $label .= '/' . $this->getPathPrefix();
+    }
+
+    return Link::fromTextAndUrl($label, $url)->toString();
   }
 
   /**
@@ -568,10 +684,24 @@ class Domain extends ConfigEntityBase implements DomainInterface {
    * {@inheritdoc}
    */
   public function getCanonical() {
-    if (empty($this->canonical)) {
+    if (is_null($this->canonical)) {
       $this->setCanonical();
     }
+
     return $this->canonical;
+  }
+
+  /**
+   * Entity URI callback.
+   *
+   * @param \Drupal\domain\DomainInterface $domain
+   *   The Domain object.
+   *
+   * @return \Drupal\Core\Url
+   *   The Domain URL.
+   */
+  public static function uri(DomainInterface $domain): Url {
+    return Url::fromUri($domain->getPath(), ['absolute' => TRUE]);
   }
 
   /**
@@ -584,6 +714,56 @@ class Domain extends ConfigEntityBase implements DomainInterface {
    */
   public function toString() {
     return $this->name;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getPathPrefix(): string {
+    return $this->path_prefix ?? '';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setPathPrefix(string $prefix): static {
+    $this->path_prefix = $prefix;
+    return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function matchPathPrefix(string $path): int|false {
+    $prefix = $this->getPathPrefix();
+    if ($prefix === '') {
+      return FALSE;
+    }
+
+    // Direct match (fast path for ASCII prefixes).
+    if (str_starts_with($path, '/' . $prefix)) {
+      $prefix_len = strlen($prefix) + 1;
+      if (!isset($path[$prefix_len]) || $path[$prefix_len] === '/') {
+        return $prefix_len;
+      }
+    }
+
+    // Decode the first segment for non-ASCII prefixes
+    // sent percent-encoded by browsers. The container
+    // parameter short-circuits when non-ASCII is disabled.
+    if (\Drupal::getContainer()->getParameter('domain.allow_non_ascii')
+      && preg_match('/[\x80-\xff]/', $prefix)
+      && str_contains($path, '%')) {
+      $slash_pos = strpos($path, '/', 1);
+      $raw_segment = $slash_pos !== FALSE
+        ? substr($path, 1, $slash_pos - 1)
+        : substr($path, 1);
+      if (rawurldecode($raw_segment) === $prefix) {
+        return $slash_pos !== FALSE ? $slash_pos : strlen($path);
+      }
+    }
+
+    return FALSE;
   }
 
 }

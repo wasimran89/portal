@@ -2,9 +2,12 @@
 
 namespace Drupal\commerce_authnet\PluginForm;
 
-use Drupal\Core\Form\FormStateInterface;
 use Drupal\commerce_payment\PluginForm\PaymentOffsiteForm;
+use Drupal\Core\Form\FormStateInterface;
 
+/**
+ * Provides an offsite payment form class for Visa checkout.
+ */
 class VisaCheckoutForm extends PaymentOffsiteForm {
 
   /**

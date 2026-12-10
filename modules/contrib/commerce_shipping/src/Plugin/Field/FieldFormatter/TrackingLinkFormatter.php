@@ -2,11 +2,11 @@
 
 namespace Drupal\commerce_shipping\Plugin\Field\FieldFormatter;
 
-use Drupal\commerce_shipping\Plugin\Commerce\ShippingMethod\SupportsTrackingInterface;
 use Drupal\Component\Utility\Xss;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\FormatterBase;
+use Drupal\commerce_shipping\Plugin\Commerce\ShippingMethod\SupportsTrackingInterface;
 
 /**
  * Plugin implementation of the 'commerce_tracking_link' formatter.

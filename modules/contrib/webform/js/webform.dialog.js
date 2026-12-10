@@ -3,10 +3,7 @@
  * JavaScript behaviors for webform dialogs.
  */
 
-(function ($, Drupal, drupalSettings) {
-
-  'use strict';
-
+(function ($, Drupal, drupalSettings, once) {
   // @see http://api.jqueryui.com/dialog/
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.dialog = Drupal.webform.dialog || {};
@@ -22,9 +19,9 @@
    */
   Drupal.webformOpenDialog = function (url, type) {
     // Create a div with link but don't attach it to the page.
-    var $div = $('<div><a href="' + url + '" class="webform-dialog ' + type + '"></a></div>');
+    var $div = $('<div>').append($('<a>').attr('href', url).addClass('webform-dialog').addClass(type || ''));
     // Init the webform dialog behavior.
-    Drupal.behaviors.webformDialog.attach($div);
+    Drupal.behaviors.webformDialog.attach($div.get(0));
     // Trigger the link.
     $div.find('a').trigger('click');
   };
@@ -35,8 +32,8 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformDialog = {
-    attach: function (context) {
-      $('a.webform-dialog', context).once('webform-dialog').each(function () {
+    attach(context) {
+      $(once('webform-dialog', 'a.webform-dialog', context)).each(function () {
         var $a = $(this);
 
         // Get default options.
@@ -80,7 +77,7 @@
         var element_settings = {};
         element_settings.progress = {type: 'fullscreen'};
         element_settings.url = href;
-        element_settings.event = 'click';
+        element_settings.event = 'touchstart click';
         element_settings.dialogType = $a.data('dialog-type') || 'modal';
         element_settings.dialog = options;
         element_settings.element = this;
@@ -94,4 +91,4 @@
     }
   };
 
-})(jQuery, Drupal, drupalSettings);
+})(jQuery, Drupal, drupalSettings, once);

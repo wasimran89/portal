@@ -154,7 +154,7 @@ final class NumberFormatterTest extends TestCase
     /**
      * Provides the locale, number style, value and expected formatted value.
      */
-    public function numberValueProvider()
+    public static function numberValueProvider()
     {
         return [
             ['en', 'decimal', '-50.00', '-50'],
@@ -163,14 +163,14 @@ final class NumberFormatterTest extends TestCase
             ['bn', 'decimal', '-50.5', '-৫০.৫'],
             ['bn', 'decimal', '5000000.5', '৫০,০০,০০০.৫'],
             ['de-AT', 'decimal', '-5000.00', '-5 000'],
-            ['fr-CH', 'decimal', '-5000.12', '-5 000,12'],
+            ['fr-CH', 'decimal', '-5000.12', '-5\'000,12'],
         ];
     }
 
     /**
      * Provides values for the formatted value parser.
      */
-    public function formattedValueProvider()
+    public static function formattedValueProvider()
     {
         return [
             ['en', '500,100.05', '500100.05'],

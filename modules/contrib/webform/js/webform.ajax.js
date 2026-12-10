@@ -3,10 +3,7 @@
  * JavaScript behaviors for Ajax.
  */
 
-(function ($, Drupal, drupalSettings) {
-
-  'use strict';
-
+(function ($, Drupal, drupalSettings, once, tabbable) {
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.ajax = Drupal.webform.ajax || {};
   // Allow scrollTopOffset to be custom defined or based on whether there is a
@@ -29,8 +26,8 @@
    *   Attaches the behavior to a.webform-ajax-link.
    */
   Drupal.behaviors.webformAjaxLink = {
-    attach: function (context) {
-      $('.webform-ajax-link', context).once('webform-ajax-link').each(function () {
+    attach(context) {
+      $(once('webform-ajax-link', '.webform-ajax-link', context)).each(function () {
         var element_settings = {};
         element_settings.progress = {type: 'fullscreen'};
 
@@ -70,8 +67,8 @@
    * @see Drupal.behaviors.webformFormTabs
    */
   Drupal.behaviors.webformAjaxHash = {
-    attach: function (context) {
-      $('[data-hash]', context).once('webform-ajax-hash').each(function () {
+    attach(context) {
+      $(once('webform-ajax-hash', '[data-hash]', context)).each(function () {
         var hash = $(this).data('hash');
         if (hash) {
           $(this).on('click', function () {
@@ -91,9 +88,8 @@
    *   Attaches the behavior to confirmation back to link.
    */
   Drupal.behaviors.webformConfirmationBackAjax = {
-    attach: function (context) {
-      $('.js-webform-confirmation-back-link-ajax', context)
-        .once('webform-confirmation-back-ajax')
+    attach(context) {
+      $(once('webform-confirmation-back-ajax', '.js-webform-confirmation-back-link-ajax', context))
         .on('click', function (event) {
           var $form = $(this).parents('form');
 
@@ -168,7 +164,11 @@
       setTimeout(function () {$element.removeClass('color-success');}, 3000);
 
       // Focus first tabbable item for the updated elements and handlers.
-      $element.find(':tabbable:not(.tabledrag-handle)').eq(0).trigger('focus');
+      const tabbableElements = tabbable.tabbable($element.get(0));
+      const filteredElements = tabbableElements.filter(element => !element.classList.contains('tabledrag-handle'));
+      if (filteredElements.length) {
+        filteredElements[0].focus();
+      }
 
       // Scroll element into view.
       Drupal.webformScrolledIntoView($element);
@@ -241,6 +241,12 @@
    *   The XMLHttpRequest status.
    */
   Drupal.AjaxCommands.prototype.webformRefresh = function (ajax, response, status) {
+    // The server restricts request destinations to local paths. Configured
+    // confirmation URLs may point to an external HTTP(S) site.
+    if (!Drupal.webform.xss.isAllowedUrl(response.url, ['http:', 'https:'], false)) {
+      return;
+    }
+
     // Get URL path name.
     // @see https://stackoverflow.com/questions/6944744/javascript-get-portion-of-url-path
     var a = document.createElement('a');
@@ -256,6 +262,9 @@
       updateKey = (response.url.match(/[?|&]update=([^&]+)($|&)/)) ? RegExp.$1 : null;
       addElement = (response.url.match(/[?|&]add_element=([^&]+)($|&)/)) ? RegExp.$1 : null;
       $('.webform-ajax-refresh').trigger('click');
+      // Ensure the off canvas dialog is always closed and removed.
+      // @see Drupal.AjaxCommands.prototype.closeDialog
+      $('#drupal-off-canvas').hide();
     }
     else {
       // Clear unsaved information flag so that the current webform page
@@ -295,11 +304,11 @@
    *   The HTTP status code.
    */
   Drupal.AjaxCommands.prototype.webformCloseDialog = function (ajax, response, status) {
-    if ($('#drupal-off-canvas').length) {
+    if ($('#drupal-off-canvas-wrapper').length) {
       // Close off-canvas system tray which is not triggered by close dialog
       // command.
       // @see Drupal.behaviors.offCanvasEvents
-      $('#drupal-off-canvas').remove();
+      $('#drupal-off-canvas-wrapper').remove();
       $('body').removeClass('js-tray-open');
       // Remove all *.off-canvas events
       $(document).off('.off-canvas');
@@ -334,4 +343,4 @@
     }
   };
 
-})(jQuery, Drupal, drupalSettings);
+})(jQuery, Drupal, drupalSettings, once, tabbable);

@@ -45,6 +45,11 @@ use Drupal\Core\Field\BaseFieldDefinition;
  *   },
  *   bundle_entity_type = "commerce_order_item_type",
  *   field_ui_base_route = "entity.commerce_order_item_type.edit_form",
+ *   restricted_fields = {
+ *     "order_id", "purchased_entity", "title", "overridden_title", "unit_price",
+ *     "overridden_unit_price", "total_price", "adjustments",
+ *     "uses_legacy_adjustments", "data", "locked", "created", "changed"
+ *   },
  * )
  */
 class OrderItem extends CommerceContentEntityBase implements OrderItemInterface {
@@ -96,9 +101,17 @@ class OrderItem extends CommerceContentEntityBase implements OrderItemInterface 
   /**
    * {@inheritdoc}
    */
-  public function setTitle($title) {
+  public function setTitle($title, $override = FALSE) {
     $this->set('title', $title);
+    $this->set('overridden_title', $override);
     return $this;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isTitleOverridden(): bool {
+    return (bool) $this->get('overridden_title')->value;
   }
 
   /**
@@ -411,6 +424,11 @@ class OrderItem extends CommerceContentEntityBase implements OrderItemInterface 
         'default_value' => '',
         'max_length' => 512,
       ]);
+
+    $fields['overridden_title'] = BaseFieldDefinition::create('boolean')
+      ->setLabel(t('Overridden title'))
+      ->setDescription(t('Whether the title is overridden.'))
+      ->setDefaultValue(FALSE);
 
     $fields['quantity'] = BaseFieldDefinition::create('decimal')
       ->setLabel(t('Quantity'))

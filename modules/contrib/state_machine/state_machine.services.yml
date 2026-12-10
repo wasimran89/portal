@@ -22,3 +22,7 @@ services:
   plugin.manager.workflow_group:
     class: Drupal\state_machine\WorkflowGroupManager
     arguments: ['@module_handler', '@cache.discovery']
+
+  Drupal\state_machine\Hook\StateMachineHooks:
+    class: Drupal\state_machine\Hook\StateMachineHooks
+    arguments: ['@?views.field_data_provider']

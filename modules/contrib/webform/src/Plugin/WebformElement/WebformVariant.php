@@ -4,9 +4,9 @@ namespace Drupal\webform\Plugin\WebformElement;
 
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\webform\Plugin\WebformElementBase;
+use Drupal\webform\Plugin\WebformElementDisplayOnInterface;
 use Drupal\webform\Plugin\WebformElementVariantInterface;
 use Drupal\webform\WebformInterface;
-use Drupal\webform\Plugin\WebformElementDisplayOnInterface;
 use Drupal\webform\WebformSubmissionInterface;
 
 /**
@@ -85,7 +85,7 @@ class WebformVariant extends WebformElementBase implements WebformElementDisplay
   /**
    * {@inheritdoc}
    */
-  public function prepare(array &$element, WebformSubmissionInterface $webform_submission = NULL) {
+  public function prepare(array &$element, ?WebformSubmissionInterface $webform_submission = NULL) {
     parent::prepare($element, $webform_submission);
 
     // Hide element if it should not be displayed on 'form'.
@@ -202,11 +202,14 @@ class WebformVariant extends WebformElementBase implements WebformElementDisplay
       '#options' => $this->getDisplayOnOptions(TRUE),
       '#required' => TRUE,
     ];
+    $form['variant']['prepopulate_message'] = $form['form']['prepopulate_message'];
     $form['variant']['prepopulate'] = $form['form']['prepopulate'];
     $form['variant']['prepopulate']['#title'] = $this->t('Prepopulate this variant');
-    $form['variant']['prepopulate']['#description'] .= ' ' . $this->t('If checked, variants will be availalbe using query string parameters.');
+    $form['variant']['prepopulate']['#description'] .= ' ' . $this->t('If checked, variants will be available using query string parameters.');
     unset(
+      $form['form']['prepopulate_message'],
       $form['form']['prepopulate'],
+      $form['variant']['prepopulate_message']['#weight'],
       $form['variant']['prepopulate']['#weight']
     );
     $form['variant']['randomize'] = [

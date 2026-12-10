@@ -4,12 +4,16 @@ namespace Drupal\Tests\profile\Functional;
 
 use Drupal\Core\Url;
 use Drupal\profile\Entity\Profile;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests "default" functionality via the UI.
  *
  * @group profile
  */
+#[RunTestsInSeparateProcesses]
+#[Group('profile')]
 class ProfileDefaultTest extends ProfileTestBase {
 
   /**
@@ -78,13 +82,13 @@ class ProfileDefaultTest extends ProfileTestBase {
     $id = $this->type->id();
     $this->drupalLogin($this->rootUser);
 
-    // Check that profile field is configurable on user diplay mode.
-    $this->drupalGet('admin/config/people/accounts/display');
+    // Check that profile field is configurable on user display mode.
+    $this->drupalGet('admin/config/people/accounts/display/default');
     $field_label = $this->type->label() . ' profiles';
     $this->assertSession()->pageTextContains($field_label);
     $edit = ["fields[{$id}_profiles][label]" => 'inline'];
     $edit = ["fields[{$id}_profiles][type]" => 'entity_reference_entity_view'];
-    $this->submitForm($edit, t('Save'));
+    $this->submitForm($edit, 'Save');
   }
 
 }

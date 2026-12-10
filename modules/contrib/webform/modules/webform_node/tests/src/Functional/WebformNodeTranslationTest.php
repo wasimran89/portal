@@ -14,12 +14,12 @@ class WebformNodeTranslationTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_node', 'webform_node_test_translation'];
+  protected static $modules = ['webform', 'webform_node', 'webform_node_test_translation'];
 
   /**
    * Tests webform node translation.
    */
-  public function testNodeTranslation() {
+  public function testNodeTranslation(): void {
     $assert_session = $this->assertSession();
 
     $node = $this->createWebformNode('webform_node_test_translation', ['title' => 'English node']);

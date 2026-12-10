@@ -3,10 +3,14 @@
 namespace Drupal\webform\Form\AdminConfig;
 
 use Drupal\Component\Utility\Bytes;
+use Drupal\Component\Utility\DeprecationHelper;
 use Drupal\Component\Utility\Environment;
 use Drupal\Component\Utility\Xss;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\filter\Entity\FilterFormat;
+use Drupal\Core\StringTranslation\ByteSizeMarkup;
 use Drupal\file\Plugin\Field\FieldType\FileItem;
+use Drupal\webform\Element\WebformHtmlEditor;
 use Drupal\webform\Element\WebformMessage;
 use Drupal\webform\Utility\WebformArrayHelper;
 use Drupal\webform\Utility\WebformOptionsHelper;
@@ -81,7 +85,7 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#type' => 'select',
       '#title' => $this->t('Element key pattern'),
       '#description' => $this->t('The element key pattern is used to limit the format of element keys.') . '<br/><br/>' .
-        $this->t('Please note: Automatically generated element keys are lowercased letters, numbers, and underscores'),
+      $this->t('Please note: Automatically generated element keys are lowercased letters, numbers, and underscores'),
       '#options' => [
         'a-z0-9_' => $this->t('Lowercase letters, numbers, and underscores. (i.e. element_key)'),
         'a-zA-Z0-9_' => $this->t('Letters, numbers, and underscores. (i.e. element_KEY)'),
@@ -101,8 +105,8 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#type' => 'webform_radios_other',
       '#title' => $this->t('Allowed tags'),
       '#options' => [
-        'admin' => $this->t('Admin tags Excludes: script, iframe, etc…'),
-        'html' => $this->t('HTML tags: Includes only @html_tags.', ['@html_tags' => WebformArrayHelper::toString(Xss::getHtmlTagList())]),
+        'admin' => $this->t('Admin tags -- Admin tags include %html_tags.', ['%html_tags' => WebformArrayHelper::toString(Xss::getAdminTagList())]),
+        'html' => $this->t('HTML tags -- HTML tags include %html_tags.', ['%html_tags' => WebformArrayHelper::toString(Xss::getHtmlTagList())]),
       ],
       '#other__option_label' => $this->t('Custom tags'),
       '#other__placeholder' => $this->t('Enter multiple tags delimited using spaces'),
@@ -112,6 +116,7 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#description' => $this->t('Allowed tags are applied to any element property that may contain HTML markup. Element properties which can contain HTML markup include #title, #description, #field_prefix, and #field_suffix.'),
       '#default_value' => $config->get('element.allowed_tags'),
     ];
+
     $form['element']['wrapper_classes'] = [
       '#type' => 'webform_codemirror',
       '#title' => $this->t('Wrapper CSS classes'),
@@ -170,6 +175,27 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#default_value' => $config->get('element.default_section_title_tag'),
     ];
 
+    // Element: Text format.
+    $formats = [];
+    foreach (FilterFormat::loadMultiple() as $format) {
+      if ($format->status()) {
+        $formats[$format->id()] = $format->label();
+      }
+    }
+    $form['text_format'] = [
+      '#type' => 'details',
+      '#title' => $this->t('Text format settings'),
+      '#tree' => TRUE,
+      '#access' => $this->currentUser()->hasPermission('administer site configuration'),
+    ];
+    $form['text_format']['allowed_formats'] = [
+      '#type' => 'checkboxes',
+      '#title' => $this->t('Allowed text formats for submissions'),
+      '#description' => $this->t('Leave blank to allow enabled formats that escape HTML or restrict HTML to safe tags. An explicit selection may include other formats, such as Markdown. Review each format before allowing it.'),
+      '#options' => $formats,
+      '#default_value' => $config->get('text_format.allowed_formats') ?? [],
+    ];
+
     // Element: HTML Editor.
     $form['html_editor'] = [
       '#type' => 'details',
@@ -192,11 +218,11 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#default_value' => $config->get('html_editor.disabled'),
     ];
     $format_options = [];
-    if ($this->moduleHandler->moduleExists('filter')) {
-      $filters = filter_formats();
-      foreach ($filters as $filter) {
-        $format_options[$filter->id()] = $filter->label();
-      }
+    $format_options[WebformHtmlEditor::DEFAULT_FILTER_FORMAT] = $this->t('- Default -');
+    $filters = filter_formats();
+    unset($filters[WebformHtmlEditor::DEFAULT_FILTER_FORMAT]);
+    foreach ($filters as $filter) {
+      $format_options[$filter->id()] = $filter->label();
     }
     $form['html_editor']['format_container'] = [
       '#type' => 'container',
@@ -210,8 +236,8 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#type' => 'select',
       '#title' => $this->t('Element text format'),
       '#description' => $this->t('Leave blank to use the custom and recommended Webform specific HTML editor.'),
-      '#empty_option' => $this->t('- None -'),
       '#options' => $format_options,
+      '#required' => TRUE,
       '#default_value' => $config->get('html_editor.element_format'),
       '#parents' => ['html_editor', 'element_format'],
     ];
@@ -219,15 +245,10 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#type' => 'select',
       '#title' => $this->t('Mail text format'),
       '#description' => $this->t('Leave blank to use the custom and recommended Webform specific HTML editor.'),
-      '#empty_option' => $this->t('- None -'),
       '#options' => $format_options,
+      '#required' => TRUE,
       '#default_value' => $config->get('html_editor.mail_format'),
       '#parents' => ['html_editor', 'mail_format'],
-      '#states' => [
-        'visible' => [
-          ':input[name="html_editor[disabled]"]' => ['checked' => FALSE],
-        ],
-      ],
     ];
     $form['html_editor']['format_container']['make_unused_managed_files_temporary'] = [
       '#type' => 'checkbox',
@@ -236,26 +257,12 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#return_value' => TRUE,
       '#default_value' => $config->get('html_editor.make_unused_managed_files_temporary'),
       '#parents' => ['html_editor', 'make_unused_managed_files_temporary'],
-      '#states' => [
-        'visible' => [
-          [':input[name="html_editor[element_format]"]' => ['!value' => '']],
-          'or',
-          [':input[name="html_editor[mail_format]"]' => ['!value' => '']],
-        ],
-      ],
     ];
     $form['html_editor']['format_container']['warning_message'] = [
       '#type' => 'webform_message',
       '#message_message' => $this->t('Files uploaded via the CKEditor file dialog to webform elements, settings, and configuration will not be exportable.') . '<br/>' .
-        '<strong>' . $this->t('All files must be uploaded to your production environment and then copied to development and local environment.') . '</strong>',
+      '<strong>' . $this->t('All files must be uploaded to your production environment and then copied to development and local environment.') . '</strong>',
       '#message_type' => 'warning',
-      '#states' => [
-        'visible' => [
-          [':input[name="html_editor[element_format]"]' => ['!value' => '']],
-          'or',
-          [':input[name="html_editor[mail_format]"]' => ['!value' => '']],
-        ],
-      ],
       '#message_close' => TRUE,
       '#message_storage' => WebformMessage::STORAGE_SESSION,
     ];
@@ -276,28 +283,6 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       ];
     }
 
-    // Element: Location.
-    $form['location'] = [
-      '#type' => 'details',
-      '#title' => $this->t('Location settings'),
-      '#open' => TRUE,
-      '#tree' => TRUE,
-      '#access' => $this->librariesManager->isIncluded('jquery.geocomplete') || $this->librariesManager->isIncluded('algolia.places'),
-    ];
-    $form['location']['default_algolia_places_app_id'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Algolia application id'),
-      '#description' => $this->t('Algolia requires users to use a valid application id and API key for more than 1,000 requests per day. By <a href="https://www.algolia.com/users/sign_up/places">signing up</a>, you can create a free Places app and access your API keys.'),
-      '#default_value' => $config->get('element.default_algolia_places_app_id'),
-      '#access' => $this->librariesManager->isIncluded('algolia.places'),
-    ];
-    $form['location']['default_algolia_places_api_key'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Algolia API key'),
-      '#default_value' => $config->get('element.default_algolia_places_api_key'),
-      '#access' => $this->librariesManager->isIncluded('algolia.places'),
-    ];
-
     // Element: Select.
     $form['select'] = [
       '#type' => 'details',
@@ -316,14 +301,14 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#type' => 'textfield',
       '#title' => $this->t('Default empty option required'),
       '#description' => $this->t('The label to show for the first default option for a required select menus.') . '<br /><br />' .
-        $this->t('Defaults to: %value', ['%value' => $this->t('- Select -')]),
+      $this->t('Defaults to: %value', ['%value' => $this->t('- Select -')]),
       '#default_value' => $config->get('element.default_empty_option_required'),
     ];
     $form['select']['default_empty_option_optional'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Default empty option optional'),
       '#description' => $this->t('The label to show for the first default option for an optional select menus.') . '<br /><br />' .
-        $this->t('Defaults to: %value', ['%value' => $this->t('- None -')]),
+      $this->t('Defaults to: %value', ['%value' => $this->t('- None -')]),
       '#default_value' => $config->get('element.default_empty_option_optional'),
     ];
 
@@ -352,7 +337,7 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#type' => 'checkbox',
       '#title' => $this->t('Allow files to be uploaded to public file system'),
       '#description' => $this->t('Allowing public file uploads is dangerous for webforms that are available to anonymous and/or untrusted users.') . ' ' .
-        $this->t('For more information see: <a href="https://www.drupal.org/psa-2016-003">DRUPAL-PSA-2016-003</a>'),
+      $this->t('For more information see: <a href="https://www.drupal.org/psa-2016-003">DRUPAL-PSA-2016-003</a>'),
       '#return_value' => TRUE,
       '#default_value' => $config->get('file.file_public'),
     ];
@@ -378,8 +363,8 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#type' => 'textfield',
       '#title' => $this->t('Default maximum file upload size'),
       '#description' => $this->t('Enter a value like "512" (bytes), "80 KB" (kilobytes) or "50 MB" (megabytes) in order to restrict the allowed file size. If left empty the file sizes will be limited only by PHP\'s maximum post and file upload sizes.')
-        . '<br /><br />'
-        . $this->t('Current limit: %limit', ['%limit' => format_size(Environment::getUploadMaxSize())]),
+      . '<br /><br />'
+      . $this->t('Current limit: %limit', ['%limit' => ByteSizeMarkup::create(Environment::getUploadMaxSize())]),
       '#element_validate' => [[get_class($this), 'validateMaxFilesize']],
       '#size' => 10,
       '#default_value' => $config->get('file.default_max_filesize'),
@@ -391,6 +376,13 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
       '#element_validate' => [[get_class($this), 'validateMaxFilesize']],
       '#size' => 10,
       '#default_value' => $config->get('settings.default_form_file_limit'),
+    ];
+    $form['file']['default_form_file_limit_message'] = [
+      '#type' => 'webform_html_editor',
+      '#title' => $this->t('Default file upload limit per form message'),
+      '#description' => $this->t('Enter message to be displayed when file upload limit is reached. You may use %quota as a placeholder.'),
+      '#default_value' => $config->get('settings.default_form_file_limit_message'),
+      '#required' => TRUE,
     ];
     $file_types = [
       'managed_file' => 'file',
@@ -427,12 +419,12 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
     $form['types']['excluded_elements']['#header']['description']['width'] = '50%';
     // Add warning to all password elements.
     foreach ($form['types']['excluded_elements']['#options'] as $element_type => &$excluded_element_option) {
-      if (strpos($element_type, 'password') !== FALSE) {
+      if (str_contains($element_type, 'password')) {
         $excluded_element_option['description']['data']['message'] = [
           '#type' => 'webform_message',
           '#message_type' => 'warning',
           '#message_message' => $this->t('Webform submissions store passwords as plain text.') . ' ' .
-            $this->t('Any webform that includes this element should enable <a href=":href">encryption</a>.', [':href' => 'https://www.drupal.org/project/webform_encrypt']),
+          $this->t('Any webform that includes this element should enable <a href=":href">encryption</a>.', [':href' => 'https://www.drupal.org/project/webform_encrypt']),
           '#attributes' => ['class' => ['js-form-wrapper']],
           '#states' => [
             'visible' => [
@@ -492,7 +484,7 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
         '#parents' => ['format', $element_id, 'item'],
         '#states' => $element_plugin_states,
       ];
-      $item_default_format = $element_plugin->getItemDefaultFormat();
+      $item_default_format = $element_plugin->getItemDefaultFormat() ?? '';
       $item_default_format_label = $item_formats[$item_default_format] ?? $item_default_format;
       if ($item_default_format_label) {
         $row['item']['#field_suffix'] = [
@@ -559,25 +551,41 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
     $config = $this->config('webform.settings');
 
     $config->set('element', $form_state->getValue('element') +
-      $form_state->getValue('location') +
       $form_state->getValue('select') +
       ['excluded_elements' => $excluded_elements]
     );
 
     $config->set('html_editor', $form_state->getValue('html_editor'));
+    if ($this->currentUser()->hasPermission('administer site configuration')) {
+      $allowed_formats = array_values(array_filter($form_state->getValue(['text_format', 'allowed_formats']) ?? []));
+      if ($allowed_formats || $config->get('text_format.allowed_formats') !== NULL) {
+        $config->set('text_format.allowed_formats', $allowed_formats);
+      }
+    }
+
+    $config->set('format', $format);
 
     $file = $form_state->getValue('file');
     $config->set('settings.default_form_file_limit', $file['default_form_file_limit']);
     unset($file['default_form_file_limit']);
+    $config->set('settings.default_form_file_limit_message', $file['default_form_file_limit_message']);
+    unset($file['default_form_file_limit_message']);
     $config->set('file', $file);
-
-    $config->set('format', $format);
 
     parent::submitForm($form, $form_state);
 
+    // Make sure the HTML Editor is up-to-date.
+    \Drupal::moduleHandler()->loadInclude('webform', 'inc', 'includes/webform.install');
+    _webform_update_html_editor();
+
     // Reset libraries cached.
     // @see webform_library_info_build()
-    \Drupal::service('library.discovery')->clearCachedDefinitions();
+    DeprecationHelper::backwardsCompatibleCall(
+      currentVersion: \Drupal::VERSION,
+      deprecatedVersion: '11.1',
+      currentCallable: fn() => \Drupal::service('library.discovery')->clear(),
+      deprecatedCallable: fn() => \Drupal::service('library.discovery')->clearCachedDefinitions(),
+    );
   }
 
   /**
@@ -600,7 +608,7 @@ class WebformAdminConfigElementsForm extends WebformAdminConfigBaseForm {
     // }
     // phpcs:enable
     // @see \Drupal\file\Plugin\Field\FieldType\FileItem::validateMaxFilesize
-    if (!empty($element['#value']) && !Bytes::toInt($element['#value'])) {
+    if (!empty($element['#value']) && !Bytes::toNumber($element['#value'])) {
       $form_state->setError($element, t('The "@name" option must contain a valid value. You may either leave the text field empty or enter a string like "512" (bytes), "80 KB" (kilobytes) or "50 MB" (megabytes).', ['@name' => $element['#title']]));
     }
   }

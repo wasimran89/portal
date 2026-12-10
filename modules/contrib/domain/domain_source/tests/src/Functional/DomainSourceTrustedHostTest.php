@@ -5,12 +5,16 @@ namespace Drupal\Tests\domain_source\Functional;
 use Drupal\Core\Url;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_source\DomainSourceElementManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the rewriting links subject to Trusted Host settings.
  *
  * @group domain_source
  */
+#[Group('domain_source')]
+#[RunTestsInSeparateProcesses]
 class DomainSourceTrustedHostTest extends DomainTestBase {
 
   /**
@@ -21,7 +25,7 @@ class DomainSourceTrustedHostTest extends DomainTestBase {
     'domain_source',
     'field',
     'node',
-    'user'
+    'user',
   ];
 
   /**
@@ -31,7 +35,7 @@ class DomainSourceTrustedHostTest extends DomainTestBase {
     parent::setUp();
 
     // Create 3 domains.
-    DomainTestBase::domainCreateTestDomains(3);
+    $this->domainCreateTestDomains(3);
   }
 
   /**
@@ -50,6 +54,7 @@ class DomainSourceTrustedHostTest extends DomainTestBase {
 
     // Variables for our tests.
     $path = 'node/1';
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     $source = $domains[$id];
     $expected = $source->getPath() . $path;
@@ -59,12 +64,13 @@ class DomainSourceTrustedHostTest extends DomainTestBase {
 
     // Get the link using Url::fromRoute().
     $url = Url::fromRoute($route_name, $route_parameters, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromRoute');
+    $this->assertEquals($expected, $url, 'fromRoute');
 
     // Set up two additional domains.
     $domain2 = $domains['two_example_com'];
 
     // Check against trusted host patterns.
+    $settings = ['settings' => []];
     $settings['settings']['trusted_host_patterns'] = (object) [
       'value' => ['^' . $this->prepareTrustedHostname($domain2->getHostname()) . '$'],
       'required' => TRUE,
@@ -75,13 +81,14 @@ class DomainSourceTrustedHostTest extends DomainTestBase {
     $this->assertSession()->responseContains('The provided host name is not valid for this server.');
 
     // Now switch the node to a domain that is trusted.
+    // @phpstan-ignore-next-line
     $node->{DomainSourceElementManagerInterface::DOMAIN_SOURCE_FIELD} = $domain2->id();
     $node->save();
     // Get the link using Url::fromRoute().
     $expected = $domain2->getPath() . $path;
     $url = Url::fromRoute($route_name, $route_parameters, $options)->toString();
     // Assert that the URL is what we expect.
-    $this->assertTrue($url === $expected, 'fromRoute');
+    $this->assertEquals($expected, $url, 'fromRoute');
     $this->drupalGet($url);
     $this->assertSession()->statusCodeEquals(200);
   }

@@ -11,9 +11,6 @@
 	"AOA": {
 		"name": "Angolanesche Kwanza"
 	},
-	"ANG": {
-		"name": "Antillen-Gulden"
-	},
 	"ARS": {
 		"name": "Argentinesche Peso"
 	},
@@ -51,9 +48,6 @@
 	"BTN": {
 		"name": "Bhutan-Ngultrum"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Bolivianesche Boliviano"
 	},
@@ -74,11 +68,12 @@
 	"BND": {
 		"name": "Brunei-Dollar"
 	},
-	"BGN": {
-		"name": "Bulgaresch Lew"
-	},
 	"BIF": {
 		"name": "Burundi-Frang"
+	},
+	"XCG": {
+		"name": "Caribbean guilder",
+		"symbol": "Cg."
 	},
 	"XOF": {
 		"name": "CFA-Frang (BCEAO)",
@@ -229,9 +224,6 @@
 	},
 	"CUP": {
 		"name": "Kubanesche Peso"
-	},
-	"CUC": {
-		"name": "Kubanesche Peso (konvertibel)"
 	},
 	"KWD": {
 		"name": "Kuwait-Dinar"
@@ -389,13 +381,7 @@
 		"name": "Seychellen-Rupie"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
 		"name": "Sierra-leonesche Leone"
-	},
-	"ZWL": {
-		"name": "Simbabwe-Dollar (2009)"
 	},
 	"SGD": {
 		"name": "Singapur-Dollar"
@@ -467,9 +453,6 @@
 	},
 	"HUF": {
 		"name": "Ungaresche Forint"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"UYU": {
 		"name": "Uruguayesche Peso"

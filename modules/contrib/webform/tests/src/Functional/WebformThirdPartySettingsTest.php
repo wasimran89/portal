@@ -16,12 +16,12 @@ class WebformThirdPartySettingsTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['node', 'webform'];
+  protected static $modules = ['node', 'webform'];
 
   /**
    * Tests webform third party settings.
    */
-  public function testThirdPartySettings() {
+  public function testThirdPartySettings(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('contact');

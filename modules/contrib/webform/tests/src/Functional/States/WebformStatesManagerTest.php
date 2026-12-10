@@ -16,7 +16,7 @@ class WebformStatesManagerTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_test_states'];
+  protected static $modules = ['webform', 'webform_test_states'];
 
   /**
    * Webforms to load.
@@ -28,7 +28,7 @@ class WebformStatesManagerTest extends WebformBrowserTestBase {
   /**
    * Tests states to text.
    */
-  public function testStatesToText() {
+  public function testStatesToText(): void {
     $assert_session = $this->assertSession();
 
     // Check converting #states to human readable text.

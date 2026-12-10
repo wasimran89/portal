@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform_node\Functional\Access;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform_node\Functional\WebformNodeBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for webform node access rules.
@@ -17,14 +17,14 @@ class WebformNodeAccessRulesTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_node'];
+  protected static $modules = ['webform', 'webform_node'];
 
   /**
    * Tests webform node access rules.
    *
    * @see \Drupal\webform\Tests\WebformEntityAccessControlsTest::testAccessRules
    */
-  public function testAccessRules() {
+  public function testAccessRules(): void {
     $assert_session = $this->assertSession();
 
     /** @var \Drupal\webform\WebformAccessRulesManagerInterface $access_rules_manager */

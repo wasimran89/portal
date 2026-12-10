@@ -15,9 +15,6 @@
 	"ETB": {
 		"name": "birr etiope"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "bolívar venezuelano"
 	},
@@ -157,9 +154,6 @@
 	"USD": {
 		"name": "dollaro statunitense"
 	},
-	"ZWL": {
-		"name": "dollaro zimbabwiano (2009)"
-	},
 	"VND": {
 		"name": "dong vietnamita"
 	},
@@ -173,8 +167,9 @@
 		"name": "euro",
 		"symbol": "€"
 	},
-	"ANG": {
-		"name": "fiorino delle Antille olandesi"
+	"XCG": {
+		"name": "fiorino caraibico",
+		"symbol": "Cf"
 	},
 	"AWG": {
 		"name": "fiorino di Aruba"
@@ -251,7 +246,7 @@
 	"HNL": {
 		"name": "lempira honduregna"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "leone della Sierra Leone"
 	},
 	"MDL": {
@@ -260,11 +255,8 @@
 	"RON": {
 		"name": "leu rumeno"
 	},
-	"BGN": {
-		"name": "lev bulgaro"
-	},
 	"SZL": {
-		"name": "lilangeni dello Swaziland"
+		"name": "lilangeni"
 	},
 	"LBP": {
 		"name": "lira libanese"
@@ -327,9 +319,6 @@
 	"CUP": {
 		"name": "peso cubano"
 	},
-	"CUC": {
-		"name": "peso cubano convertibile"
-	},
 	"DOP": {
 		"name": "peso dominicano"
 	},
@@ -354,10 +343,6 @@
 	},
 	"BRL": {
 		"name": "real brasiliano"
-	},
-	"CNY": {
-		"name": "renminbi cinese",
-		"symbol": "CN¥"
 	},
 	"IRR": {
 		"name": "rial iraniano"
@@ -422,9 +407,6 @@
 	"UGX": {
 		"name": "scellino ugandese"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "sol peruviano"
 	},
@@ -471,9 +453,6 @@
 	"MNT": {
 		"name": "tugrik mongolo"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "vatu di Vanuatu"
 	},
@@ -485,6 +464,13 @@
 	},
 	"JPY": {
 		"name": "yen giapponese"
+	},
+	"CNY": {
+		"name": "yuan cinese",
+		"symbol": "CN¥"
+	},
+	"ZWG": {
+		"name": "Zimbabwe Gold"
 	},
 	"PLN": {
 		"name": "zloty polacco"

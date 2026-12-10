@@ -2,10 +2,10 @@
 
 namespace Drupal\Tests\webform\Functional\Settings;
 
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\user\Entity\Role;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for confidential webform submissions.
@@ -24,7 +24,7 @@ class WebformSettingsConfidentialTest extends WebformBrowserTestBase {
   /**
    * Tests webform confidential setting.
    */
-  public function testConfidential() {
+  public function testConfidential(): void {
     $assert_session = $this->assertSession();
 
     /** @var \Drupal\user\RoleInterface $anonymous_role */

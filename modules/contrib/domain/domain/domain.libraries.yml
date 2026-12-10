@@ -1,7 +1,12 @@
 drupal.domain:
-  version: VERSION
   js:
     js/domain.js: {}
   dependencies:
     - core/jquery
     - core/drupal
+
+machine-name-source:
+  js:
+    js/machine-name-source.js: {}
+  dependencies:
+    - core/once

@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\commerce_shipping\Unit;
 
-use Drupal\commerce_shipping\ShippingService;
 use Drupal\Tests\UnitTestCase;
+use Drupal\commerce_shipping\ShippingService;
 
 /**
  * @coversDefaultClass \Drupal\commerce_shipping\ShippingService

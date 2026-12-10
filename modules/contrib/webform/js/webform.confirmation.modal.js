@@ -3,10 +3,7 @@
  * JavaScript behaviors for confirmation modal.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see http://api.jqueryui.com/dialog/
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.confirmationModal = Drupal.webform.confirmationModal || {};
@@ -18,14 +15,16 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformConfirmationModal = {
-    attach: function (context) {
-      $('.js-webform-confirmation-modal', context).once('webform-confirmation-modal').each(function () {
+    attach(context) {
+      $(once('webform-confirmation-modal', '.js-webform-confirmation-modal', context)).each(function () {
         var $element = $(this);
 
         var $dialog = $element.find('.webform-confirmation-modal--content');
 
         var options = {
-          dialogClass: 'webform-confirmation-modal',
+          classes: {
+            'ui-dialog': 'webform-confirmation-modal',
+          },
           minWidth: 600,
           resizable: false,
           title: $element.find('.webform-confirmation-modal--title').text(),
@@ -55,4 +54,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

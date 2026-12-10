@@ -6,6 +6,7 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\commerce_checkout\Plugin\Commerce\CheckoutPane\CheckoutPaneBase;
 use Drupal\commerce_checkout\Plugin\Commerce\CheckoutPane\CheckoutPaneInterface;
 use Drupal\Core\Link;
+use Drupal\Core\Render\Markup;
 
 /**
  * Provides the completion message pane.
@@ -23,12 +24,13 @@ class AgreeTerms extends CheckoutPaneBase implements CheckoutPaneInterface {
    */
   public function defaultConfiguration() {
     return [
-        'nid' => NULL,
-        'link_text' => 'Terms and Conditions',
-        'prefix_text' => 'I agree with the %terms',
-        'invalid_text' => 'You must agree with the %terms before continuing',
-        'new_window' => 1,
-      ] + parent::defaultConfiguration();
+      'nid' => NULL,
+      'link_text' => 'Terms and Conditions',
+      'prefix_text' => 'I agree with the %terms',
+      'description' => '',
+      'invalid_text' => 'You must agree with the %terms before continuing',
+      'new_window' => 1,
+    ] + parent::defaultConfiguration();
   }
 
   /**
@@ -40,24 +42,29 @@ class AgreeTerms extends CheckoutPaneBase implements CheckoutPaneInterface {
     $invalid_text = $this->configuration['invalid_text'];
     $new_window = $this->configuration['new_window'];
     $nid = $this->configuration['nid'];
+    $description = $this->configuration['description'];
+
     $summary = '';
     if (!empty($prefix)) {
-      $summary = $this->t('Prefix text: @text', ['@text' => $prefix]) . '<br/>';
+      $summary .= $this->t('Prefix text: @text', ['@text' => $prefix]) . '<br>';
+    }
+    if (!empty($description)) {
+      $summary .= $this->t('Description: @text', ['@text' => Markup::create($description)]) . '<br>';
     }
     if (!empty($link_text)) {
-      $summary .= $this->t('Link text: @text', ['@text' => $link_text]) . '<br/>';
+      $summary .= $this->t('Link text: @text', ['@text' => $link_text]) . '<br>';
     }
     if (!empty($invalid_text)) {
-      $summary .= $this->t('Error text: @text', ['@text' => $invalid_text]) . '<br/>';
+      $summary .= $this->t('Error text: @text', ['@text' => $invalid_text]) . '<br>';
     }
-    if (!empty($window_target)) {
-      $window_text = ($new_window === 1) ? $this->t('New window') : $this->t('Same window');
-      $summary .= $this->t('Window opens in: @opens', ['@text' => $window_text]) . '<br/>';
+    if (isset($new_window)) {
+      $window_text = ($new_window == 1) ? $this->t('New window') : $this->t('Same window');
+      $summary .= $this->t('Window opens in: @text', ['@text' => $window_text]) . '<br>';
     }
     if (!empty($nid)) {
       $node = $this->entityTypeManager->getStorage('node')->load($nid);
       if ($node) {
-        $summary .= $this->t('Terms page: @title', ['@title' => $node->getTitle()]);
+        $summary .= $this->t('Terms page: @title', ['@title' => $node->getTitle()]) . '<br>';
       }
     }
 
@@ -73,6 +80,12 @@ class AgreeTerms extends CheckoutPaneBase implements CheckoutPaneInterface {
       '#type' => 'textfield',
       '#title' => $this->t('Prefix text'),
       '#default_value' => $this->configuration['prefix_text'],
+      '#description' => $this->t('Use the %terms token to include the Link text to the Terms page.'),
+    ];
+    $form['description'] = [
+      '#type' => 'textarea',
+      '#title' => $this->t('Description'),
+      '#default_value' => $this->configuration['description'],
     ];
     $form['link_text'] = [
       '#type' => 'textfield',
@@ -97,10 +110,12 @@ class AgreeTerms extends CheckoutPaneBase implements CheckoutPaneInterface {
       $node = NULL;
     }
     $form['nid'] = [
+      '#title' => $this->t('Terms page'),
       '#type' => 'entity_autocomplete',
       '#target_type' => 'node',
       '#default_value' => $node,
       '#required' => TRUE,
+      '#description' => $this->t('Select the node to point to as the Terms page.'),
     ];
 
     return $form;
@@ -115,6 +130,7 @@ class AgreeTerms extends CheckoutPaneBase implements CheckoutPaneInterface {
     if (!$form_state->getErrors()) {
       $values = $form_state->getValue($form['#parents']);
       $this->configuration['prefix_text'] = $values['prefix_text'];
+      $this->configuration['description'] = $values['description'];
       $this->configuration['link_text'] = $values['link_text'];
       $this->configuration['invalid_text'] = $values['invalid_text'];
       $this->configuration['new_window'] = $values['new_window'];
@@ -130,35 +146,20 @@ class AgreeTerms extends CheckoutPaneBase implements CheckoutPaneInterface {
     $link_text = $this->configuration['link_text'];
     $nid = $this->configuration['nid'];
     if ($nid) {
-      $node = $this->entityTypeManager->getStorage('node')->load($nid);
       $attributes = [];
       if ($this->configuration['new_window']) {
         $attributes = ['attributes' => ['target' => '_blank']];
       }
-      $link = Link::createFromRoute(
-        $this->t($link_text),
-        'entity.node.canonical',
-        ['node' => $nid],
-        $attributes
-      )->toString();
-      if ($prefix_text) {
-        $pane_form['terms_and_conditions'] = [
-          '#type' => 'checkbox',
-          '#default_value' => FALSE,
-          '#title' => $this->t($prefix_text, ['%terms' => $link]),
-          '#required' => TRUE,
-          '#weight' => $this->getWeight(),
-        ];
-      }
-      else {
-        $pane_form['terms_and_conditions'] = [
-          '#type' => 'checkbox',
-          '#default_value' => FALSE,
-          '#title' => $link,
-          '#required' => TRUE,
-          '#weight' => $this->getWeight(),
-        ];
-      }
+      $link = Link::createFromRoute($link_text, 'entity.node.canonical', ['node' => $nid], $attributes)->toString();
+      $combined_text = str_replace('%terms', $link, $prefix_text);
+      $pane_form['terms_and_conditions'] = [
+        '#type' => 'checkbox',
+        '#default_value' => FALSE,
+        '#title' => !empty($this->configuration['prefix_text']) ? $combined_text : $link,
+        '#weight' => $this->getWeight(),
+        '#description' => $this->configuration['description'],
+      ];
+
     }
     return $pane_form;
   }

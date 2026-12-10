@@ -2,8 +2,8 @@
 
 namespace Drupal\webform\Entity;
 
-use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Config\Entity\ConfigEntityBase;
+use Drupal\Core\Config\Entity\ConfigEntityInterface;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\webform\Utility\WebformElementHelper;
@@ -140,7 +140,14 @@ class WebformOptions extends ConfigEntityBase implements WebformOptionsInterface
       }
       catch (\Exception $exception) {
         $link = $this->toLink($this->t('Edit'), 'edit-form')->toString();
-        \Drupal::logger('webform')->notice('%title options are not valid. @message', ['%title' => $this->label(), '@message' => $exception->getMessage(), 'link' => $link]);
+        \Drupal::logger('webform')->notice(
+          '%title options are not valid. @message',
+          [
+            '%title' => $this->label(),
+            '@message' => $exception->getMessage(),
+            'link' => $link,
+          ]
+        );
         $options = FALSE;
       }
       $this->optionsDecoded = $options;
@@ -162,8 +169,7 @@ class WebformOptions extends ConfigEntityBase implements WebformOptionsInterface
    */
   public function hasAlterHooks() {
     $hook_name = 'webform_options_' . $this->id() . '_alter';
-    $alter_hooks = \Drupal::moduleHandler()->getImplementations($hook_name);
-    return (count($alter_hooks)) ? TRUE : FALSE;
+    return \Drupal::moduleHandler()->hasImplementations($hook_name);
   }
 
   /**

@@ -2,35 +2,24 @@
 
 namespace Drupal\domain\EventSubscriber;
 
-use Drupal\domain\Access\DomainAccessCheck;
-use Drupal\domain\DomainNegotiatorInterface;
-use Drupal\domain\DomainRedirectResponse;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Routing\CacheableRouteProviderInterface;
+use Drupal\Core\Routing\RouteProviderInterface;
 use Drupal\Core\Routing\TrustedRedirectResponse;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\domain\Access\DomainAccessCheckInterface;
+use Drupal\domain\DomainInterface;
+use Drupal\domain\DomainNegotiatorInterface;
+use Drupal\domain\DomainRedirectResponse;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Event\RequestEvent;
 use Symfony\Component\HttpKernel\KernelEvents;
-use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Sets the domain context for an http request.
  */
 class DomainSubscriber implements EventSubscriberInterface {
-
-  /**
-   * The domain negotiator service.
-   *
-   * @var \Drupal\domain\DomainNegotiatorInterface
-   */
-  protected $domainNegotiator;
-
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
 
   /**
    * The Domain storage handler service.
@@ -39,38 +28,14 @@ class DomainSubscriber implements EventSubscriberInterface {
    */
   protected $domainStorage;
 
-  /**
-   * The core access check service.
-   *
-   * @var \Drupal\Core\Access\AccessCheckInterface
-   */
-  protected $accessCheck;
-
-  /**
-   * The current user account.
-   *
-   * @var \Drupal\Core\Session\AccountInterface
-   */
-  protected $account;
-
-  /**
-   * Constructs a DomainSubscriber object.
-   *
-   * @param \Drupal\domain\DomainNegotiatorInterface $negotiator
-   *   The domain negotiator service.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   * @param \Drupal\domain\Access\DomainAccessCheck $access_check
-   *   The access check interface.
-   * @param \Drupal\Core\Session\AccountInterface $account
-   *   The current user account.
-   */
-  public function __construct(DomainNegotiatorInterface $negotiator, EntityTypeManagerInterface $entity_type_manager, DomainAccessCheck $access_check, AccountInterface $account) {
-    $this->domainNegotiator = $negotiator;
-    $this->entityTypeManager = $entity_type_manager;
+  public function __construct(
+    protected DomainNegotiatorInterface $domainNegotiator,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected DomainAccessCheckInterface $accessCheck,
+    protected AccountInterface $account,
+    protected RouteProviderInterface $routeProvider,
+  ) {
     $this->domainStorage = $this->entityTypeManager->getStorage('domain');
-    $this->accessCheck = $access_check;
-    $this->account = $account;
   }
 
   /**
@@ -89,39 +54,72 @@ class DomainSubscriber implements EventSubscriberInterface {
    */
   public function onKernelRequestDomain(RequestEvent $event) {
     // Negotiate the request and set domain context.
-    if ($domain = $this->domainNegotiator->getActiveDomain(TRUE)) {
-      $hostname = $domain->getHostname();
-      $domain_url = $domain->getUrl();
-      if ($domain_url) {
-        $redirect_status = $domain->getRedirect();
-        $path = trim($event->getRequest()->getPathInfo(), '/');
-        // If domain negotiation asked for a redirect, issue it.
-        if (is_null($redirect_status) && $this->accessCheck instanceof DomainAccessCheck && $this->accessCheck->checkPath($path)) {
-          // Else check for active domain or inactive access.
-          $access = $this->accessCheck->access($this->account);
-          // If the access check fails, reroute to the default domain.
-          // Note that Allowed, Neutral, and Failed are the options here.
-          // We insist on Allowed.
-          if (!$access->isAllowed()) {
-            /** @var \Drupal\domain\DomainInterface $default */
-            $default = $this->domainStorage->loadDefaultDomain();
-            $domain_url = $default->getUrl();
-            $redirect_status = 302;
-            $hostname = $default->getHostname();
-          }
+    $domain = $this->domainNegotiator->getActiveDomain();
+    if ($domain instanceof DomainInterface) {
+      if ($this->routeProvider instanceof CacheableRouteProviderInterface) {
+        $this->routeProvider->addExtraCacheKeyPart('domain', $domain->id());
+      }
+      $redirect_status = $domain->getRedirect();
+      $request = $event->getRequest();
+      // If domain negotiation asked for a redirect, issue it.
+      if (
+        is_null($redirect_status)
+        && $this->accessCheck instanceof DomainAccessCheckInterface
+        && $this->accessCheck->checkPath($request->getPathInfo())
+      ) {
+        // Else check for active domain or inactive access.
+        $access = $this->accessCheck->access($this->account);
+        // If the access check fails, reroute to the default domain.
+        // Note that Allowed, Neutral, and Failed are the options here.
+        // We insist on Allowed.
+        if (!$access->isAllowed()) {
+          $domain = $this->domainStorage->loadDefaultDomain();
+          $redirect_status = Response::HTTP_FOUND;
         }
       }
-      if (!empty($redirect_status)) {
+      if ($redirect_status > 0) {
+        $domain_hostname = $domain->getHostname();
+        $domain_url = $domain->getUrl();
         // Pass a redirect if necessary.
-        if (DomainRedirectResponse::checkTrustedHost($hostname)) {
+        if (DomainRedirectResponse::checkTrustedHost($domain_hostname)) {
           $response = new TrustedRedirectResponse($domain_url, $redirect_status);
         }
         else {
           // If the redirect is not to a registered hostname, reject the
           // request.
-          $response = new Response('The provided host name is not a valid redirect.', 401);
+          $response = new Response(
+            'The provided host name is not a valid redirect.',
+            Response::HTTP_UNAUTHORIZED
+          );
         }
         $event->setResponse($response);
+      }
+      else {
+        // Process destination_domain query parameter (Experimental).
+        $query = $request->query;
+        if (
+          ($destination_domain = $query->get('destination_domain'))
+          && ($destination = $query->get('destination'))
+        ) {
+          $parts = parse_url($destination_domain);
+          // Security check: ensure valid URL format with trusted host pattern.
+          // This validates against Drupal's trusted host patterns but does not
+          // validate that it's a registered domain record - that validation is
+          // handled later by the DomainRedirectResponse service.
+          if (
+            isset($parts['host'])
+            && empty($parts['query'])
+            && empty($parts['fragment'])
+            && DomainRedirectResponse::checkTrustedHost($parts['host'])
+          ) {
+            $query->set('destination', rtrim($destination_domain, '/') . base_path() . ltrim($destination, '/'));
+          }
+          else {
+            // Invalid or untrusted destination_domain, remove destination.
+            $query->remove('destination');
+          }
+          $query->remove('destination_domain');
+        }
       }
     }
   }
@@ -129,9 +127,13 @@ class DomainSubscriber implements EventSubscriberInterface {
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
+  public static function getSubscribedEvents(): array {
+    $events = [];
     // This needs to fire very early in the stack, before accounts are cached.
-    $events[KernelEvents::REQUEST][] = ['onKernelRequestDomain', 50];
+    // Set the priority to 256 to be executed before the language negotiation.
+    // See https://www.drupal.org/project/domain/issues/3547029
+    $events[KernelEvents::REQUEST][] = ['onKernelRequestDomain', 256];
+
     return $events;
   }
 

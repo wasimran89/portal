@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform_options_limit\Functional;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Webform options limit test.
@@ -15,7 +15,7 @@ class WebformOptionsLimitAccessTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  public static $modules = [
+  protected static $modules = [
     'webform',
     'webform_options_limit',
     'webform_options_limit_test',
@@ -24,7 +24,7 @@ class WebformOptionsLimitAccessTest extends WebformBrowserTestBase {
   /**
    * Test options limit access.
    */
-  public function testAccess() {
+  public function testAccess(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('test_handler_options_limit');

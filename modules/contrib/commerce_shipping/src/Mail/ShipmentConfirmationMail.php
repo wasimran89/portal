@@ -2,41 +2,27 @@
 
 namespace Drupal\commerce_shipping\Mail;
 
-use Drupal\commerce\MailHandlerInterface;
-use Drupal\commerce_shipping\Entity\ShipmentInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\commerce\MailHandlerInterface;
+use Drupal\commerce_shipping\Entity\ShipmentInterface;
 
 class ShipmentConfirmationMail implements ShipmentConfirmationMailInterface {
 
   use StringTranslationTrait;
 
   /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
-   * The mail handler.
-   *
-   * @var \Drupal\commerce\MailHandlerInterface
-   */
-  protected $mailHandler;
-
-  /**
    * Constructs a new ShipmentConfirmationMail object.
    *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
-   * @param \Drupal\commerce\MailHandlerInterface $mail_handler
+   * @param \Drupal\commerce\MailHandlerInterface $mailHandler
    *   The mail handler.
    */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, MailHandlerInterface $mail_handler) {
-    $this->entityTypeManager = $entity_type_manager;
-    $this->mailHandler = $mail_handler;
-  }
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected MailHandlerInterface $mailHandler,
+  ) {}
 
   /**
    * {@inheritdoc}

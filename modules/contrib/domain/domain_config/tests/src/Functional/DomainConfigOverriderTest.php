@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain_config\Functional;
 
 use Drupal\domain\DomainInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain config system.
  *
  * @group domain_config
  */
+#[Group('domain_config')]
+#[RunTestsInSeparateProcesses]
 class DomainConfigOverriderTest extends DomainConfigTestBase {
 
   /**
@@ -20,6 +24,7 @@ class DomainConfigOverriderTest extends DomainConfigTestBase {
     // Create five new domains programmatically.
     $this->domainCreateTestDomains(5);
     // Get the domain list.
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     // Except for the default domain, the page title element should match what
     // is in the override files.
@@ -49,30 +54,68 @@ class DomainConfigOverriderTest extends DomainConfigTestBase {
    * Tests that domain-specific variable overrides in settings.php works.
    */
   public function testDomainConfigOverriderFromSettings() {
-    // Set up overrides.
-    $settings = [];
-    $settings['config']['domain.config.one_example_com.en.system.site']['name'] = (object) [
-      'value' => 'First',
-      'required' => TRUE,
-    ];
-    $settings['config']['domain.config.four_example_com.system.site']['name'] = (object) [
-      'value' => 'Four overridden in settings',
-      'required' => TRUE,
-    ];
-    $this->writeSettings($settings);
 
     // Create five new domains programmatically.
     $this->domainCreateTestDomains(5);
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')
       ->loadMultiple(['one_example_com', 'four_example_com']);
+
+    $node1 = $this->drupalCreateNode([
+      'type' => 'article',
+      'title' => 'Node 1',
+      'promoted' => TRUE,
+    ]);
+    $node2 = $this->drupalCreateNode([
+      'type' => 'article',
+      'title' => 'Node 2',
+      'promoted' => TRUE,
+    ]);
+    $node3 = $this->drupalCreateNode([
+      'type' => 'article',
+      'title' => 'Node 3',
+      'promoted' => TRUE,
+    ]);
+
+    // Set up overrides.
+    $settings = [];
+    $settings['config']['system.site']['name'] = (object) [
+      'value' => 'First',
+      'required' => TRUE,
+    ];
+    $this->writeSettings($settings);
 
     $domain_one = $domains['one_example_com'];
     $this->drupalGet($domain_one->getPath() . 'user/login');
     $this->assertSession()->responseContains('<title>Log in | First</title>');
 
+    // First, we check that the front page is inherited from domain config and
+    // properly merged with the settings.php overrides.
+    // The front page node/1 is not defined in the settings.php overrides.
+    $this->drupalGet($domain_one->getPath());
+    $this->assertSession()->responseContains('<title>Node 1 | First</title>');
+
+    // Set up overrides.
+    $settings = [];
+    $settings['config']['system.site']['name'] = (object) [
+      'value' => 'Four overridden in settings',
+      'required' => TRUE,
+    ];
+    $settings['config']['system.site']['page']['front'] = (object) [
+      'value' => '/node/3',
+      'required' => TRUE,
+    ];
+    $this->writeSettings($settings);
+
     $domain_four = $domains['four_example_com'];
     $this->drupalGet($domain_four->getPath() . 'user/login');
     $this->assertSession()->responseContains('<title>Log in | Four overridden in settings</title>');
+
+    // Second, we check that the front page is overridden by the settings.php.
+    // The front page has been changed from node/2 to node/3 in settings.php.
+    $this->drupalGet($domain_four->getPath());
+    $this->assertSession()->responseContains('<title>Node 3 | Four overridden in settings</title>');
+
   }
 
   /**

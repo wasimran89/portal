@@ -27,7 +27,7 @@ order_default_validation:
     draft:
       label: Draft
     validation:
-      label: In Process #label: Validation
+      label: Validation
     completed:
       label: Completed
     canceled:
@@ -38,7 +38,7 @@ order_default_validation:
       from: [draft]
       to: validation
     validate:
-      label: 'Confirm order' #label: 'Validate order'
+      label: 'Validate order'
       from: [validation]
       to: completed
     cancel:

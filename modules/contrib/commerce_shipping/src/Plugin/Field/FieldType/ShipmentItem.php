@@ -2,10 +2,10 @@
 
 namespace Drupal\commerce_shipping\Plugin\Field\FieldType;
 
-use Drupal\commerce_shipping\ShipmentItem as ShipmentItemValue;
 use Drupal\Core\Field\FieldItemBase;
 use Drupal\Core\Field\FieldStorageDefinitionInterface;
 use Drupal\Core\TypedData\DataDefinition;
+use Drupal\commerce_shipping\ShipmentItem as ShipmentItemValue;
 
 /**
  * Plugin implementation of the 'commerce_shipment_item' field type.
@@ -14,7 +14,7 @@ use Drupal\Core\TypedData\DataDefinition;
  *   id = "commerce_shipment_item",
  *   label = @Translation("Shipment Item"),
  *   description = @Translation("Stores shipment items."),
- *   category = @Translation("Commerce"),
+ *   category = "commerce",
  *   list_class = "\Drupal\commerce_shipping\Plugin\Field\FieldType\ShipmentItemList",
  *   no_ui = TRUE,
  *   default_widget = "commerce_shipment_item_default",

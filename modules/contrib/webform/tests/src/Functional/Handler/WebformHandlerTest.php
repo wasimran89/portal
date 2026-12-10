@@ -2,9 +2,9 @@
 
 namespace Drupal\Tests\webform\Functional\Handler;
 
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for webform handler plugin.
@@ -18,7 +18,7 @@ class WebformHandlerTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_test_handler'];
+  protected static $modules = ['webform', 'webform_test_handler'];
 
   /**
    * Webforms to load.
@@ -30,7 +30,7 @@ class WebformHandlerTest extends WebformBrowserTestBase {
   /**
    * Tests webform handler plugin.
    */
-  public function testWebformHandler() {
+  public function testWebformHandler(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalLogin($this->rootUser);
@@ -300,7 +300,7 @@ class WebformHandlerTest extends WebformBrowserTestBase {
   /**
    * Tests webform handler element plugin.
    */
-  public function testWebformHandlerElement() {
+  public function testWebformHandlerElement(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalLogin($this->rootUser);

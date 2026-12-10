@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain\Functional;
 
 use Drupal\domain\DomainInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the domain list builder.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainListBuilderTest extends DomainTestBase {
 
   /**
@@ -74,7 +78,7 @@ class DomainListBuilderTest extends DomainTestBase {
     $user = $user_storage->load($account->id());
     $manager = \Drupal::service('domain.element_manager');
     $values = $manager->getFieldValues($user, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain records.');
+    $this->assertCount(2, $values, 'User saved with two domain records.');
 
     $this->drupalLogin($account);
 
@@ -86,7 +90,7 @@ class DomainListBuilderTest extends DomainTestBase {
     $this->drupalGet($path);
     foreach ($this->getPaginatedDomains() as $domain) {
       $href = 'admin/config/domain/edit/' . $domain->id();
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->assertSession()->linkByHrefExists($href, 0, 'Link found');
         $this->assertSession()->assertEscaped($domain->label());
       }
@@ -102,7 +106,7 @@ class DomainListBuilderTest extends DomainTestBase {
     foreach ($this->getPaginatedDomains() as $domain) {
       $path = 'admin/config/domain/edit/' . $domain->id();
       $this->drupalGet($path);
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->assertSession()->statusCodeEquals(200);
       }
       else {
@@ -115,7 +119,7 @@ class DomainListBuilderTest extends DomainTestBase {
     $this->clickLink('Next');
     foreach ($this->getPaginatedDomains(1) as $domain) {
       $href = 'admin/config/domain/edit/' . $domain->id();
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->assertSession()->linkByHrefExists($href, 0, 'Link found');
         $this->assertSession()->assertEscaped($domain->label());
       }
@@ -140,7 +144,7 @@ class DomainListBuilderTest extends DomainTestBase {
     $user = $user_storage->load($account2->id());
     $manager = \Drupal::service('domain.element_manager');
     $values = $manager->getFieldValues($user, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain records.');
+    $this->assertCount(2, $values, 'User saved with two domain records.');
 
     $this->drupalLogin($account2);
 
@@ -152,7 +156,7 @@ class DomainListBuilderTest extends DomainTestBase {
     $this->drupalGet($path);
     foreach ($this->getPaginatedDomains() as $domain) {
       $href = 'admin/config/domain/edit/' . $domain->id();
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->assertSession()->linkByHrefExists($href, 0, 'Link found');
         $this->assertSession()->assertEscaped($domain->label());
       }
@@ -168,7 +172,7 @@ class DomainListBuilderTest extends DomainTestBase {
     foreach ($this->getPaginatedDomains() as $domain) {
       $path = 'admin/config/domain/edit/' . $domain->id();
       $this->drupalGet($path);
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->assertSession()->statusCodeEquals(200);
       }
       else {

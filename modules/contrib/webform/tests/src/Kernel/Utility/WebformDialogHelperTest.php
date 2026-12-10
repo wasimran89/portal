@@ -17,14 +17,14 @@ class WebformDialogHelperTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
-  public static $modules = ['system', 'user', 'webform'];
+  protected static $modules = ['system', 'user', 'webform'];
 
   /**
    * Test get modal dialog attributes.
    *
    * @see \Drupal\webform\Utility\WebformDialogHelper::getModalDialogAttributes
    */
-  public function testGetModalDialogAttributes() {
+  public function testGetModalDialogAttributes(): void {
     // Enable dialogs.
     $this->config('webform.settings')
       ->set('ui.dialog_disabled', FALSE)

@@ -124,6 +124,15 @@ function commerce_checkout_entity_base_field_info(EntityTypeInterface $entity_ty
 }
 
 /**
+ * Implements hook_entity_type_build().
+ */
+function commerce_checkout_entity_type_build(array &$entity_types) {
+  // Checkout state is set by the checkout flow, not by customers.
+  $restricted_fields = $entity_types['commerce_order']->get('restricted_fields') ?? [];
+  $entity_types['commerce_order']->set('restricted_fields', array_merge($restricted_fields, ['checkout_flow', 'checkout_step']));
+}
+
+/**
  * Implements hook_form_FORM_ID_alter() for 'commerce_order_type_form'.
  */
 function commerce_checkout_form_commerce_order_type_form_alter(array &$form, FormStateInterface $form_state) {

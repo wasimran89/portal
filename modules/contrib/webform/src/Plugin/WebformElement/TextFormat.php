@@ -3,11 +3,12 @@
 namespace Drupal\webform\Plugin\WebformElement;
 
 use Drupal\Component\Serialization\Json;
+use Drupal\Component\Utility\Html;
+use Drupal\Component\Utility\Xss;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Mail\MailFormatHelper;
 use Drupal\Core\Render\Element;
 use Drupal\filter\Entity\FilterFormat;
-use Drupal\user\Entity\User;
 use Drupal\webform\Plugin\WebformElementBase;
 use Drupal\webform\WebformSubmissionInterface;
 
@@ -64,9 +65,13 @@ class TextFormat extends WebformElementBase {
   /**
    * {@inheritdoc}
    */
-  public function prepare(array &$element, WebformSubmissionInterface $webform_submission = NULL) {
+  public function prepare(array &$element, ?WebformSubmissionInterface $webform_submission = NULL) {
     parent::prepare($element, $webform_submission);
     $this->setElementDefaultCallback($element, 'process');
+
+    // Core intersects this list with the current user's text formats.
+    $element['#allowed_formats'] = static::getAllowedFormats($element);
+
     $element['#process'][] = [get_class($this), 'process'];
     $element['#after_build'] = [[get_class($this), 'afterBuild']];
     $element['#attached']['library'][] = 'webform/webform.element.text_format';
@@ -125,19 +130,23 @@ class TextFormat extends WebformElementBase {
     }
 
     // Hide tips.
-    if (!empty($element['#hide_help']) && isset($element['format']['help'])) {
-      $element['format']['help']['#attributes']['style'] = 'display: none';
-    }
-    else {
-      // Display tips in a modal.
-      $element['format']['help']['about']['#attributes']['class'][] = 'use-ajax';
-      $element['format']['help']['about']['#attributes'] += [
-        'data-dialog-type' => 'dialog',
-        'data-dialog-options' => Json::encode([
-          'dialogClass' => 'webform-text-format-help-dialog',
-          'width' => 800,
-        ]),
-      ];
+    // @todo Remove this once Drupal 11.4 is the minimum version, as the help
+    // link 'About text formats' was removed in Drupal 11.4.0.
+    if (isset($element['format']['help'])) {
+      if (!empty($element['#hide_help'])) {
+        $element['format']['help']['#attributes']['style'] = 'display: none';
+      }
+      else {
+        // Display tips in a modal.
+        $element['format']['help']['about']['#attributes']['class'][] = 'use-ajax';
+        $element['format']['help']['about']['#attributes'] += [
+          'data-dialog-type' => 'dialog',
+          'data-dialog-options' => Json::encode([
+            'dialogClass' => 'webform-text-format-help-dialog',
+            'width' => 800,
+          ]),
+        ];
+      }
     }
 
     // Hide filter format if the select menu and help is hidden.
@@ -212,6 +221,22 @@ class TextFormat extends WebformElementBase {
         $element['#default_value'] = $element['#default_value']['value'];
       }
     }
+
+    // Core selects the user's default from the available formats when unset.
+    $allowed_formats = array_intersect_key(
+      filter_formats($this->currentUser),
+      array_flip($element['#allowed_formats']),
+    );
+    if (!is_string($element['#format'] ?? NULL) || !isset($allowed_formats[$element['#format']])) {
+      if ($allowed_formats) {
+        unset($element['#format']);
+      }
+      else {
+        // Core expects #format even when no format is available.
+        $element['#format'] = '';
+        $element['#default_value'] = '';
+      }
+    }
   }
 
   /**
@@ -222,16 +247,16 @@ class TextFormat extends WebformElementBase {
 
     $format = $value['format'] ?? $this->getItemFormat($element);
     $value = $value['value'] ?? $value;
+
     switch ($format) {
       case 'raw':
         return $value;
 
       case 'value':
-        $default_format = filter_default_format(User::load($webform_submission->getOwnerId()));
-        return check_markup($value, $default_format);
-
       default:
-        return check_markup($value, $format);
+        return static::isAllowedFormat($element, $format)
+          ? check_markup($value, $format)
+          : Html::escape((string) $value);
     }
   }
 
@@ -243,19 +268,11 @@ class TextFormat extends WebformElementBase {
 
     $format = $value['format'] ?? $this->getItemFormat($element);
     $value = $value['value'] ?? $value;
-    switch ($format) {
-      case 'raw':
-        return $value;
-
-      case 'value':
-      default:
-        $html = $this->formatHtml($element, $webform_submission);
-        // Convert any HTML to plain-text.
-        $html = MailFormatHelper::htmlToText($html);
-        // Wrap the mail body for sending.
-        $html = MailFormatHelper::wrapMail($html);
-        return $html;
+    if (!static::isAllowedFormat($element, $format)) {
+      return (string) $value;
     }
+    $html = check_markup($value, $format);
+    return MailFormatHelper::wrapMail(MailFormatHelper::htmlToText($html));
   }
 
   /**
@@ -292,13 +309,6 @@ class TextFormat extends WebformElementBase {
   /**
    * {@inheritdoc}
    */
-  public function preview() {
-    return ($this->moduleHandler->moduleExists('filter')) ? parent::preview() : [];
-  }
-
-  /**
-   * {@inheritdoc}
-   */
   public function form(array $form, FormStateInterface $form_state) {
     $form = parent::form($form, $form_state);
 
@@ -314,7 +324,7 @@ class TextFormat extends WebformElementBase {
     $form['text_format']['allowed_formats'] = [
       '#type' => 'checkboxes',
       '#title' => $this->t('Allowed formats'),
-      '#description' => $this->t('Please check the formats that are available for this element. Leave blank to allow all available formats.'),
+      '#description' => $this->t('Leave blank to use the global Webform text-format list. Selected formats further restrict that list.'),
       '#options' => $options,
     ];
     $form['text_format']['hide_help'] = [
@@ -385,14 +395,74 @@ class TextFormat extends WebformElementBase {
   }
 
   /**
-   * Check if composite element exists.
+   * Returns the formats permitted by both global and element settings.
+   *
+   * @param array $element
+   *   The element.
+   *
+   * @return array
+   *   An array of allowed format IDs.
+   */
+  public static function getAllowedFormats(array $element): array {
+    $formats = \Drupal::config('webform.settings')->get('text_format.allowed_formats')
+      ?: static::getDefaultAllowedFormats();
+    if (!empty($element['#allowed_formats'])) {
+      $formats = array_intersect($formats, $element['#allowed_formats']);
+    }
+
+    /** @var \Drupal\filter\FilterFormatInterface[] $filters */
+    $filters = FilterFormat::loadMultiple($formats);
+
+    $allowed = [];
+    foreach ($filters as $format_id => $filter) {
+      if ($filter->status()) {
+        $allowed[] = $format_id;
+      }
+    }
+    return $allowed;
+  }
+
+  /**
+   * Checks whether a stored format may render this element.
+   *
+   * @param array $element
+   *   The element.
+   * @param string $format
+   *   The format to check.
    *
    * @return bool
-   *   TRUE if composite element exists.
+   *   TRUE if the format is allowed, FALSE otherwise.
    */
-  public function hasCompositeElement(array $element, $key) {
-    $elements = $this->getCompositeElements();
-    return (isset($elements[$key])) ? TRUE : FALSE;
+  public static function isAllowedFormat(array $element, $format) {
+    return in_array($format, static::getAllowedFormats($element), TRUE);
+  }
+
+  /**
+   * Returns formats whose HTML restrictions exclude unsafe tags.
+   */
+  protected static function getDefaultAllowedFormats() {
+    $allowed = &drupal_static(__METHOD__);
+    if ($allowed === NULL) {
+      $allowed = [];
+      foreach (FilterFormat::loadMultiple() as $format) {
+        if (!$format->status()) {
+          continue;
+        }
+        $filters = $format->get('filters') ?? [];
+        if (!empty($filters['filter_html']['status']) || !empty($filters['filter_html_escape']['status'])) {
+          $restrictions = $format->getHtmlRestrictions();
+          if (!is_array($restrictions) || !isset($restrictions['allowed'])) {
+            continue;
+          }
+          // The asterisk defines attributes shared by all tags, not a tag.
+          $tags = array_diff(array_keys($restrictions['allowed']), ['*']);
+          if (!array_diff($tags, Xss::getAdminTagList())) {
+            $allowed[] = $format->id();
+          }
+        }
+      }
+    }
+    return $allowed;
   }
 
 }

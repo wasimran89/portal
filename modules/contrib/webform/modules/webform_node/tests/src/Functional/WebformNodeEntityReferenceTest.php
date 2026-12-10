@@ -3,6 +3,7 @@
 namespace Drupal\Tests\webform_node\Functional;
 
 use Drupal\node\Entity\Node;
+use Drupal\webform\Entity\WebformSubmission;
 
 /**
  * Tests for webform node entity references.
@@ -16,7 +17,7 @@ class WebformNodeEntityReferenceTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['user', 'webform', 'webform_node', 'webform_node_test_multiple'];
+  protected static $modules = ['user', 'webform', 'webform_node', 'webform_node_test_multiple'];
 
   /**
    * Webforms to load.
@@ -26,9 +27,44 @@ class WebformNodeEntityReferenceTest extends WebformNodeBrowserTestBase {
   protected static $testWebforms = ['webform_node_test_multiple_a', 'webform_node_test_multiple_b'];
 
   /**
+   * Tests submission access for each webform attached to a node.
+   */
+  public function testMultipleWebformSubmissionAccess(): void {
+    $node = Node::load(1);
+    $owner = $this->drupalCreateUser([
+      'view webform submissions own node',
+      'edit webform submissions own node',
+      'delete webform submissions own node',
+    ]);
+    $node->setOwnerId($owner->id());
+    $node->save();
+
+    $submissions = [];
+    foreach (static::$testWebforms as $webform_id) {
+      $submission = WebformSubmission::create([
+        'webform_id' => $webform_id,
+        'entity_type' => 'node',
+        'entity_id' => $node->id(),
+      ]);
+      $submission->save();
+      $submissions[] = $submission;
+    }
+
+    foreach ([$owner, $this->rootUser] as $account) {
+      $this->drupalLogin($account);
+      foreach ($submissions as $submission) {
+        foreach (['', '/edit', '/delete'] as $suffix) {
+          $this->drupalGet('/node/' . $node->id() . '/webform/submission/' . $submission->id() . $suffix);
+          $this->assertSession()->statusCodeEquals(200);
+        }
+      }
+    }
+  }
+
+  /**
    * Tests webform node entity references.
    */
-  public function testEntityReference() {
+  public function testEntityReference(): void {
     $assert_session = $this->assertSession();
 
     $user_data = \Drupal::service('user.data');

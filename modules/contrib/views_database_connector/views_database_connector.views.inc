@@ -5,8 +5,9 @@
  * Responsible for hooking views to add each database and its tables.
  */
 
-use Drupal\Core\Database\Database;
 use Drupal\Component\Utility\Html;
+use Drupal\Core\Database\Database;
+use Drupal\Core\Site\Settings;
 
 /**
  * Implements hook_views_data().
@@ -15,12 +16,23 @@ function views_database_connector_views_data() {
   $dbs = views_database_connector_get_database_schemas();
   $data = [];
   $existing_tables = find_existing_views_data_tables();
+  $vdc_settings_allow = Settings::get('vdc_allow');
   // Iterate through each database.
   foreach ($dbs as $dname => $db) {
     // Iterate through each table.
     foreach ($db as $table) {
+      // Only allow tables permitted if settings['vdc_allow']['database'] set.
+      if (
+        !empty($vdc_settings_allow) &&
+        is_array($vdc_settings_allow) &&
+        array_key_exists($dname, $vdc_settings_allow)
+      ) {
+        if (!in_array($table[0], $vdc_settings_allow[$dname])) {
+          continue;
+        }
+      }
       // Skip any already processed by their own modules.
-      if (isset($existing_tables[$table[0]])) {
+      if (isset($existing_tables[$table[0]]) || !isset($table[1][0])) {
         continue;
       }
       // Make sure the table name hasn't been used before.
@@ -62,7 +74,7 @@ function views_database_connector_views_data() {
               'title' => $col[1],
               'help' => $col[1],
               'field' => [
-                'id' => 'date',
+                'id' => 'standard',
               ],
               'sort' => [
                 'id' => 'date',
@@ -77,7 +89,7 @@ function views_database_connector_views_data() {
               'title' => $col[1],
               'help' => $col[1],
               'field' => [
-                'id' => 'standard',
+                'id' => 'standard_vdc',
               ],
               'sort' => [
                 'id' => 'standard',
@@ -87,6 +99,24 @@ function views_database_connector_views_data() {
               ],
               'argument' => [
                 'id' => 'string',
+              ],
+            ];
+          }
+          if ($col[0] == 'boolean') {
+            $data[$table[0]][$col[1]] = [
+              'title' => $col[1],
+              'help' => $col[1],
+              'field' => [
+                'id' => 'boolean',
+              ],
+              'sort' => [
+                'id' => 'standard',
+              ],
+              'filter' => [
+                'id' => 'boolean',
+              ],
+              'argument' => [
+                'id' => 'boolean',
               ],
             ];
           }
@@ -121,13 +151,17 @@ function views_database_connector_views_data() {
 /**
  * Find all tables that are already processed by hook_views_data().
  *
- * @return array $existing_tables
+ * @return array
  *   Existing tables.
  */
 function find_existing_views_data_tables() {
   /** @var \Drupal\Core\Extension\ModuleHandlerInterface $module_handler */
   $module_handler = Drupal::service('module_handler');
-  $modules = $module_handler->getImplementations('views_data');
+  $hook = 'views_data';
+  $modules = [];
+  $module_handler->invokeAllWith($hook, function (callable $hook, string $module) use (&$modules) {
+    $modules[] = $module;
+  });
   $existing_tables = [];
   foreach ($modules as $module) {
     if ($module !== 'views_database_connector') {
@@ -149,24 +183,35 @@ function views_database_connector_get_data_types() {
   $types = [
     'numeric' => [
       'int',
+      'tinyint',
+      'bigint',
       'decimal',
       'numeric',
       'float',
       'double',
       'bit',
+      'money',
     ],
     'date' => [
       'date',
+      'datetime',
+      'datetime2',
+      'smalldatetime',
       'time',
       'year',
     ],
     'string' => [
       'char',
+      'varchar',
       'binary',
       'blob',
       'text',
       'enum',
       'set',
+    ],
+    'boolean' => [
+      'boolean',
+      'bool',
     ],
   ];
 
@@ -196,10 +241,13 @@ function views_database_connector_get_database_schemas() {
 /**
  * Adds table list to the database list based on driver.
  *
- * @param $datab
- * @param $key
+ * @param mixed $datab
+ *   The database.
+ * @param mixed $key
+ *   The database key.
  *
  * @return array
+ *   Returns either a particular schema or an empty array.
  */
 function add_table_to_database_list($datab, $key) {
   if (strtolower($datab['default']['driver']) == 'mysql') {
@@ -210,6 +258,9 @@ function add_table_to_database_list($datab, $key) {
   }
   if (strtolower($datab['default']['driver']) == 'pgsql') {
     return views_database_connector_get_database_schema_pgsql($key);
+  }
+  if (in_array(strtolower($datab['default']['driver']), ['odbc', 'sqlsrv'])) {
+    return views_database_connector_get_database_schema_sqlsrv($key);
   }
   return [];
 }
@@ -367,6 +418,61 @@ function views_database_connector_get_database_schema_pgsql($key) {
       }
       // Add table and its columns to the table list.
       $tablelist[] = [$v, $collist];
+    }
+  }
+
+  return $tablelist;
+}
+
+/**
+ * Gathers appropriate information from SQLSRV driver type databases.
+ */
+function views_database_connector_get_database_schema_sqlsrv($key) {
+  // Load the appropriate data type groups.
+  $types = views_database_connector_get_data_types();
+  // Switch to database in question.
+  Database::setActiveConnection($key);
+  // The database in question.
+  $new_db = Database::getConnection('default', $key);
+  // Get a list of the tables and in this database.
+  $qTables = 'SELECT name FROM sys.tables';
+  $tables = $new_db->query($qTables);
+  // Switch back to the main database.
+  Database::setActiveConnection('default');
+  $tablelist = [];
+  // Fetch a row, each with a table name.
+  while ($row = $tables->fetchAssoc()) {
+    foreach ($row as $v) {
+      // Check that the table name is safe to substitute in the query.
+      if ($v == \Drupal::database()->escapeTable($v)) {
+        // Switch to database in question.
+        Database::setActiveConnection($key);
+        // Fetch column names and their data type from said table.
+        $q = 'SELECT column_name, data_type FROM ';
+        $q .= 'information_schema.columns WHERE table_name = \':table\'';
+        $newQuery = str_ireplace(':table', $v, $q);
+        $cols = $new_db->query($newQuery);
+        // Switch back to the main database.
+        Database::setActiveConnection('default');
+        $collist = [];
+        // Fetch a row, each with a column name.
+        while ($r = $cols->fetchAssoc()) {
+          $t = 'broken';
+          // Add column to column list.
+          if (isset($r['column_name'])) {
+            foreach ($types as $type => $matches) {
+              foreach ($matches as $match) {
+                if (stristr($r['data_type'], $match)) {
+                  $t = $type;
+                }
+              }
+            }
+            $collist[] = [$t, $r['column_name']];
+          }
+        }
+        // Add table and its columns to the table list.
+        $tablelist[] = [$v, $collist];
+      }
     }
   }
 

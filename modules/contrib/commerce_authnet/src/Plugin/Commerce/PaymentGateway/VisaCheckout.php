@@ -2,36 +2,29 @@
 
 namespace Drupal\commerce_authnet\Plugin\Commerce\PaymentGateway;
 
-use CommerceGuys\AuthNet\Response\ResponseInterface;
+use CommerceGuys\AuthNet\Configuration;
+use CommerceGuys\AuthNet\CreateTransactionRequest;
+use CommerceGuys\AuthNet\DataTypes\MerchantAuthentication;
+use CommerceGuys\AuthNet\DataTypes\OpaqueData;
+use CommerceGuys\AuthNet\DataTypes\TransactionRequest;
+use CommerceGuys\AuthNet\DecryptPaymentDataRequest;
+use CommerceGuys\AuthNet\Request\XmlRequest;
+use Drupal\commerce_authnet\ErrorHelper;
 use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\commerce_payment\Exception\HardDeclineException;
 use Drupal\commerce_payment\Exception\PaymentGatewayException;
-use Drupal\commerce_payment\PaymentMethodTypeManager;
-use Drupal\commerce_payment\PaymentTypeManager;
-use Drupal\commerce_price\Price;
-use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Messenger\MessengerInterface;
-use GuzzleHttp\ClientInterface;
-use CommerceGuys\AuthNet\CreateTransactionRequest;
-use CommerceGuys\AuthNet\DataTypes\OpaqueData;
-use CommerceGuys\AuthNet\DataTypes\TransactionRequest;
-use Psr\Log\LoggerInterface;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\commerce_payment\Plugin\Commerce\PaymentGateway\OffsitePaymentGatewayBase;
-use CommerceGuys\AuthNet\Request\XmlRequest;
-use CommerceGuys\AuthNet\Configuration;
-use CommerceGuys\AuthNet\DataTypes\MerchantAuthentication;
+use Drupal\commerce_price\Price;
+use Drupal\Core\Form\FormStateInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\Request;
-use CommerceGuys\AuthNet\DecryptPaymentDataRequest;
 
 /**
  * Provides the Authorize.net payment gateway.
  *
  * @CommercePaymentGateway(
  *   id = "authorizenet_visa_checkout",
- *   label = "Authorize.net (Visa Checkout)",
+ *   label = "Authorize.net (Visa Checkout) [LEGACY-DEPRECATED]",
  *   display_label = "Authorize.net (Visa Checkout)",
  *   forms = {
  *     "offsite-payment" = "Drupal\commerce_authnet\PluginForm\VisaCheckoutForm",
@@ -60,52 +53,35 @@ class VisaCheckout extends OffsitePaymentGatewayBase {
   protected $httpClient;
 
   /**
-   * The logger.
-   *
-   * @var \Psr\Log\LoggerInterface
-   */
-  protected $logger;
-
-  /**
-   * The messenger sevice.
+   * The messenger service.
    *
    * @var \Drupal\Core\Messenger\MessengerInterface
    */
   protected $messenger;
 
   /**
-   * {@inheritdoc}
+   * The payment gateway utility service.
+   *
+   * @var \Drupal\commerce_authnet\PaymentGatewayUtilityInterface
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, EntityTypeManagerInterface $entity_type_manager, PaymentTypeManager $payment_type_manager, PaymentMethodTypeManager $payment_method_type_manager, TimeInterface $time, ClientInterface $client, LoggerInterface $logger, MessengerInterface $messenger) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $entity_type_manager, $payment_type_manager, $payment_method_type_manager, $time);
-
-    $this->httpClient = $client;
-    $this->logger = $logger;
-    $this->authnetConfiguration = new Configuration([
-      'sandbox' => ($this->getMode() == 'test'),
-      'api_login' => $this->configuration['api_login'],
-      'transaction_key' => $this->configuration['transaction_key'],
-      'client_key' => $this->configuration['client_key'],
-    ]);
-    $this->messenger = $messenger;
-  }
+  protected $paymentGatewayUtility;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('entity_type.manager'),
-      $container->get('plugin.manager.commerce_payment_type'),
-      $container->get('plugin.manager.commerce_payment_method_type'),
-      $container->get('datetime.time'),
-      $container->get('http_client'),
-      $container->get('commerce_authnet.logger'),
-      $container->get('messenger')
-    );
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->httpClient = $container->get('http_client');
+    $instance->messenger = $container->get('messenger');
+    $instance->paymentGatewayUtility = $container->get('commerce_authnet.payment_gateway_utility');
+    $instance->authnetConfiguration = new Configuration([
+      'sandbox' => ($instance->getMode() == 'test'),
+      'api_login' => $instance->configuration['api_login'],
+      'transaction_key' => $instance->configuration['transaction_key'],
+      'client_key' => $instance->configuration['client_key'],
+    ]);
+
+    return $instance;
   }
 
   /**
@@ -179,8 +155,8 @@ class VisaCheckout extends OffsitePaymentGatewayBase {
       $response = $request->sendRequest();
 
       if ($response->getResultCode() != 'Ok') {
-        $this->logResponse($response);
-        $this->messenger->addError($this->describeResponse($response));
+        ErrorHelper::logResponse($response);
+        $this->messenger->addError(ErrorHelper::describeResponse($response));
       }
     }
   }
@@ -245,21 +221,21 @@ class VisaCheckout extends OffsitePaymentGatewayBase {
       $create_transaction_response = $create_transaction_request->execute();
 
       if ($create_transaction_response->getResultCode() != 'Ok') {
-        $this->logResponse($create_transaction_response);
+        ErrorHelper::logResponse($create_transaction_response);
         $message = $create_transaction_response->getMessages()[0];
-        throw new PaymentGatewayException($message->getText());
+        throw PaymentGatewayException::createForPayment($payment, $message->getText());
       }
 
       if (!empty($create_transaction_response->getErrors())) {
         $message = $create_transaction_response->getErrors()[0];
-        throw new HardDeclineException($message->getText());
+        throw HardDeclineException::createForPayment($payment, $message->getText());
       }
 
       $payment_storage = $this->entityTypeManager->getStorage('commerce_payment');
       $payment = $payment_storage->create([
         'state' => $capture ? 'completed' : 'authorization',
         'amount' => new Price($response->contents()->paymentDetails->amount, $response->contents()->paymentDetails->currency),
-        'payment_gateway' => $this->entityId,
+        'payment_gateway' => $this->parentEntity->id(),
         'order_id' => $order->id(),
         'test' => $this->getMode() == 'test',
         'remote_id' => $create_transaction_response->contents()->transactionResponse->transId,
@@ -268,39 +244,6 @@ class VisaCheckout extends OffsitePaymentGatewayBase {
       ]);
       $payment->save();
     }
-  }
-
-  /**
-   * Writes an API response to the log for debugging.
-   *
-   * @param \CommerceGuys\AuthNet\Response\ResponseInterface $response
-   *   The API response object.
-   */
-  protected function logResponse(ResponseInterface $response) {
-    $message = $this->describeResponse($response);
-    $level = $response->getResultCode() === 'Error' ? 'error' : 'info';
-    $this->logger->log($level, $message);
-  }
-
-  /**
-   * Formats an API response as a string.
-   *
-   * @param \CommerceGuys\AuthNet\Response\ResponseInterface $response
-   *   The API response object.
-   *
-   * @return string
-   *   The message.
-   */
-  protected function describeResponse(ResponseInterface $response) {
-    $messages = [];
-    foreach ($response->getMessages() as $message) {
-      $messages[] = $message->getCode() . ': ' . $message->getText();
-    }
-
-    return $this->t('Received response with code %code from Authorize.net: @messages', [
-      '%code' => $response->getResultCode(),
-      '@messages' => implode("\n", $messages),
-    ]);
   }
 
 }

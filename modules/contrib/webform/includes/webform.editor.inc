@@ -13,11 +13,52 @@
  * Below functions are copied from editor.module.
  */
 
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\webform\Hook\WebformEditorHooks;
+use Drupal\Component\Serialization\Yaml;
+use Drupal\Component\Utility\Html;
+use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Config\Config;
 use Drupal\Core\Config\Entity\ConfigEntityInterface;
-use Drupal\Core\Serialization\Yaml;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\file\FileInterface;
+use Drupal\filter\FilterFormatInterface;
+use Drupal\webform\Element\WebformHtmlEditor;
 use Drupal\webform\WebformInterface;
-use Drupal\Component\Utility\Html;
+
+/**
+ * Implements hook_ENTITY_TYPE_access().
+ */
+function webform_filter_format_access(FilterFormatInterface $filter_format, $operation, AccountInterface $account) {
+  if ($filter_format->id() === WebformHtmlEditor::DEFAULT_FILTER_FORMAT
+    && $operation !== 'use') {
+    return AccessResult::forbidden('This text format can only be managed by the Webform module.');
+  }
+
+  return AccessResult::neutral();
+}
+
+/**
+ * Implements hook_ENTITY_TYPE_load().
+ */
+function webform_filter_format_load($entities) {
+  foreach ($entities as $entity) {
+    // Hide the default webform filter format on the filter admin overview page.
+    if ($entity->id() === WebformHtmlEditor::DEFAULT_FILTER_FORMAT
+      && \Drupal::routeMatch()->getRouteName() === 'filter.admin_overview') {
+      // Set status to FALSE which hides the default webform filter format.
+      $entity->set('status', FALSE);
+    }
+  }
+}
+
+/**
+ * Implements hook_editor_js_settings_alter().
+ */
+#[LegacyHook]
+function webform_editor_js_settings_alter(array &$settings) {
+  \Drupal::service(WebformEditorHooks::class)->editorJsSettingsAlter($settings);
+}
 
 /* ************************************************************************** */
 // Webform entity hooks.
@@ -28,9 +69,9 @@ use Drupal\Component\Utility\Html;
  *
  * @see editor_entity_insert()
  */
+#[LegacyHook]
 function webform_webform_insert(WebformInterface $webform) {
-  $uuids = _webform_get_config_entity_file_uuids($webform);
-  _webform_record_file_usage($uuids, $webform->getEntityTypeId(), $webform->id());
+  \Drupal::service(WebformEditorHooks::class)->webformInsert($webform);
 }
 
 /**
@@ -38,17 +79,9 @@ function webform_webform_insert(WebformInterface $webform) {
  *
  * @see editor_entity_update()
  */
+#[LegacyHook]
 function webform_webform_update(WebformInterface $webform) {
-  $original_uuids = _webform_get_config_entity_file_uuids($webform->original);
-  $uuids = _webform_get_config_entity_file_uuids($webform);
-
-  // Detect file usages that should be incremented.
-  $added_files = array_diff($uuids, $original_uuids);
-  _webform_record_file_usage($added_files, $webform->getEntityTypeId(), $webform->id());
-
-  // Detect file usages that should be decremented.
-  $removed_files = array_diff($original_uuids, $uuids);
-  _webform_delete_file_usage($removed_files, $webform->getEntityTypeId(), $webform->id(), 1);
+  \Drupal::service(WebformEditorHooks::class)->webformUpdate($webform);
 }
 
 /**
@@ -56,9 +89,9 @@ function webform_webform_update(WebformInterface $webform) {
  *
  * @see editor_entity_delete()
  */
+#[LegacyHook]
 function webform_webform_delete(WebformInterface $webform) {
-  $uuids = _webform_get_config_entity_file_uuids($webform);
-  _webform_delete_file_usage($uuids, $webform->getEntityTypeId(), $webform->id(), 0);
+  \Drupal::service(WebformEditorHooks::class)->webformDelete($webform);
 }
 
 /* ************************************************************************** */
@@ -172,8 +205,8 @@ function _webform_record_file_usage(array $uuids, $type, $id) {
 
   foreach ($uuids as $uuid) {
     if ($file = $entity_repository->loadEntityByUuid('file', $uuid)) {
-      if ($file->status !== FILE_STATUS_PERMANENT) {
-        $file->status = FILE_STATUS_PERMANENT;
+      if ($file->status !== FileInterface::STATUS_PERMANENT) {
+        $file->status = FileInterface::STATUS_PERMANENT;
         $file->save();
       }
       $file_usage->add($file, 'editor', $type, $id);
@@ -239,7 +272,7 @@ function _webform_delete_file_usage(array $uuids, $type, $id, $count) {
  * @see _editor_parse_file_uuids()
  */
 function _webform_parse_file_uuids($text) {
-  if (strpos($text, 'data-entity-uuid') === FALSE) {
+  if (!str_contains($text, 'data-entity-uuid')) {
     return [];
   }
 

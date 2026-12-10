@@ -5,8 +5,8 @@
  * Contains install and update functions for Shipping.
  */
 
-use Drupal\commerce_shipping\Event\ShipmentEvent;
 use Drupal\Core\Field\BaseFieldDefinition;
+use Drupal\commerce_shipping\Event\ShipmentEvent;
 
 /**
  * Remove the 'adjustments' field from shipments.

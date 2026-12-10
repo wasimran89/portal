@@ -55,7 +55,7 @@ final class Context {
    * @param array $data
    *   The data.
    */
-  public function __construct(AccountInterface $customer, StoreInterface $store, int $time = NULL, array $data = []) {
+  public function __construct(AccountInterface $customer, StoreInterface $store, ?int $time = NULL, array $data = []) {
     $this->customer = $customer;
     $this->store = $store;
     $this->time = $time ?: time();

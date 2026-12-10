@@ -14,8 +14,8 @@ use Drupal\webform\Element\WebformMessage as WebformMessageElement;
 use Drupal\webform\Plugin\WebformElementBase;
 use Drupal\webform\Utility\WebformArrayHelper;
 use Drupal\webform\Utility\WebformDateHelper;
-use Drupal\webform\WebformSubmissionInterface;
 use Drupal\webform\WebformInterface;
+use Drupal\webform\WebformSubmissionInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -59,7 +59,7 @@ abstract class DateBase extends WebformElementBase {
   /**
    * {@inheritdoc}
    */
-  public function prepare(array &$element, WebformSubmissionInterface $webform_submission = NULL) {
+  public function prepare(array &$element, ?WebformSubmissionInterface $webform_submission = NULL) {
     // Don't used 'datetime_wrapper', instead use 'form_element' wrapper.
     // Note: Below code must be executed before parent::prepare().
     // @see \Drupal\Core\Datetime\Element\Datelist
@@ -78,14 +78,18 @@ abstract class DateBase extends WebformElementBase {
     // Parse #default_value date input format.
     $this->parseInputFormat($element, '#default_value');
 
-    // If date picker does not exist, remove date picker related properties.
-    if (!$this->datePickerExists()) {
-      unset(
-        $element['#datepicker'],
-        $element['#datepicker_button'],
-        $element['#date_date_format'],
-        $element['#date_date_datepicker_button']
-      );
+    // Unset date properties that are not valid dates (i.e. tokens)
+    // to prevent date parsing errors via DateTimePlus::createFromTimestamp.
+    $date_properties = [
+      '#date_date_min',
+      '#date_min',
+      '#date_date_max',
+      '#date_max',
+    ];
+    foreach ($date_properties as $date_property) {
+      if (isset($element[$date_property]) && strtotime($element[$date_property]) === FALSE) {
+        unset($element[$date_property]);
+      }
     }
 
     // Set date min/max attributes.
@@ -109,21 +113,13 @@ abstract class DateBase extends WebformElementBase {
       $element['#attributes']['data-days'] = implode(',', $element['#date_days']);
     }
 
-    // Display datepicker button.
-    if (!empty($element['#datepicker_button']) || !empty($element['#date_date_datepicker_button'])) {
-      $element['#attributes']['data-datepicker-button'] = TRUE;
-      $element['#attached']['drupalSettings']['webform']['datePicker']['buttonImage'] = base_path() . \Drupal::service('extension.list.module')->getPath('webform') . '/images/elements/date-calendar.png';
-    }
-
     // Set first day according to admin/config/regional/settings.
     $config = $this->configFactory->get('system.date');
     $element['#attached']['drupalSettings']['webform']['dateFirstDay'] = $config->get('first_day');
     $cacheability = CacheableMetadata::createFromObject($config);
     $cacheability->applyTo($element);
 
-    if ($this->datePickerExists()) {
-      $element['#attached']['library'][] = 'webform/webform.element.date';
-    }
+    $element['#attached']['library'][] = 'webform/webform.element.date';
 
     $element['#after_build'][] = [get_class($this), 'afterBuild'];
   }
@@ -131,7 +127,7 @@ abstract class DateBase extends WebformElementBase {
   /**
    * {@inheritdoc}
    */
-  protected function prepareElementValidateCallbacks(array &$element, WebformSubmissionInterface $webform_submission = NULL) {
+  protected function prepareElementValidateCallbacks(array &$element, ?WebformSubmissionInterface $webform_submission = NULL) {
     $element['#element_validate'] = array_merge([[get_class($this), 'preValidateDate']], $element['#element_validate']);
     $element['#element_validate'][] = [get_class($this), 'validateDate'];
     parent::prepareElementValidateCallbacks($element, $webform_submission);
@@ -190,7 +186,7 @@ abstract class DateBase extends WebformElementBase {
     $value = $this->getValue($element, $webform_submission, $options);
 
     $timestamp = strtotime($value);
-    if (empty($timestamp)) {
+    if ($timestamp === FALSE) {
       return $value;
     }
 
@@ -198,7 +194,7 @@ abstract class DateBase extends WebformElementBase {
     if ($format === 'raw') {
       return $value;
     }
-    elseif (DateFormat::load($format)) {
+    elseif (DateFormat::load(mb_convert_encoding($format, 'ASCII', 'UTF-8'))) {
       return $this->dateFormatter->format($timestamp, $format);
     }
     else {
@@ -285,17 +281,17 @@ abstract class DateBase extends WebformElementBase {
       '#type' => 'textfield',
       '#title' => $this->t('Date minimum'),
       '#description' => $this->t('Specifies the minimum date.')
-        . ' ' . $this->t('To limit the minimum date to the submission date use the <code>[webform_submission:created:html_date]</code> token.')
-        . '<br /><br />'
-        . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 are all valid.'),
+      . ' ' . $this->t('To limit the minimum date to the submission date use the <code>[webform_submission:created:html_date]</code> token.')
+      . '<br /><br />'
+      . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 are all valid.'),
     ];
     $form['date']['date_container']['date_date_max'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Date maximum'),
       '#description' => $this->t('Specifies the maximum date.')
-        . ' ' . $this->t('To limit the maximum date to the submission date use the <code>[webform_submission:created:html_date]</code> token.')
-        . '<br /><br />'
-        . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 are all valid.'),
+      . ' ' . $this->t('To limit the maximum date to the submission date use the <code>[webform_submission:created:html_date]</code> token.')
+      . '<br /><br />'
+      . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 are all valid.'),
     ];
 
     // Date days of the week validation.
@@ -309,9 +305,6 @@ abstract class DateBase extends WebformElementBase {
       '#required' => TRUE,
       '#weight' => 20,
     ];
-    if ($this->datePickerExists()) {
-      $form['date']['date_days']['#description'] .= ' ' . $this->t('Please note, the date picker will disable unchecked days of the week.');
-    }
 
     // Date/time min/max validation.
     if ($this->hasProperty('date_date_min')
@@ -322,7 +315,7 @@ abstract class DateBase extends WebformElementBase {
         '#message_type' => 'warning',
         '#access' => TRUE,
         '#message_message' => $this->t("'Date/time' minimum or maximum should not be used with 'Date' or 'Time' specific minimum or maximum.") . '<br/>' .
-          '<strong>' . $this->t('This can cause unexpected validation errors.') . '</strong>',
+        '<strong>' . $this->t('This can cause unexpected validation errors.') . '</strong>',
         '#message_close' => TRUE,
         '#message_storage' => WebformMessageElement::STORAGE_SESSION,
         '#states' => [
@@ -340,17 +333,17 @@ abstract class DateBase extends WebformElementBase {
       '#type' => 'textfield',
       '#title' => $this->t('Date/time minimum'),
       '#description' => $this->t('Specifies the minimum date/time.')
-        . ' ' . $this->t('To limit the minimum date/time to the submission date/time use the <code>[webform_submission:created:html_datetime]</code> token.')
-        . '<br /><br />'
-        . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date/Time Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 10:00 PM are all valid.'),
+      . ' ' . $this->t('To limit the minimum date/time to the submission date/time use the <code>[webform_submission:created:html_datetime]</code> token.')
+      . '<br /><br />'
+      . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date/Time Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 10:00 PM are all valid.'),
     ];
     $form['validation']['date_container']['date_max'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Date/time maximum'),
       '#description' => $this->t('Specifies the maximum date/time.')
-        . ' ' . $this->t('To limit the maximum date/time to the submission date/time use the <code>[webform_submission:created:html_datetime]</code> token.')
-        . '<br /><br />'
-        . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date/Time Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 10:00 PM are all valid.'),
+      . ' ' . $this->t('To limit the maximum date/time to the submission date/time use the <code>[webform_submission:created:html_datetime]</code> token.')
+      . '<br /><br />'
+      . $this->t('Accepts any date in any <a href="https://www.gnu.org/software/tar/manual/html_chapter/tar_7.html#Date-input-formats">GNU Date/Time Input Format</a>. Strings such as today, +2 months, and Dec 9 2004 10:00 PM are all valid.'),
     ];
     return $form;
   }
@@ -421,12 +414,12 @@ abstract class DateBase extends WebformElementBase {
     elseif (is_array($element[$property])) {
       foreach ($element[$property] as $key => $value) {
         $timestamp = strtotime($value);
-        $element[$property][$key] = ($timestamp) ? $this->dateFormatter->format($timestamp, 'html_' . $this->getDateType($element)) : NULL;
+        $element[$property][$key] = ($timestamp !== FALSE) ? $this->dateFormatter->format($timestamp, 'html_' . $this->getDateType($element)) : NULL;
       }
     }
     else {
       $timestamp = strtotime($element[$property]);
-      $element[$property] = ($timestamp) ? $this->dateFormatter->format($timestamp, 'html_' . $this->getDateType($element)) : NULL;
+      $element[$property] = ($timestamp !== FALSE) ? $this->dateFormatter->format($timestamp, 'html_' . $this->getDateType($element)) : NULL;
     }
   }
 
@@ -628,10 +621,24 @@ abstract class DateBase extends WebformElementBase {
     $format = DateFormat::load('html_datetime')->getPattern();
     if (!empty($element['#date_year_range'])) {
       [$min, $max] = static::datetimeRangeYears($element['#date_year_range']);
+      $min = strtotime("$min-01-01 00:00:00");
+      $max = strtotime("$max-01-01 00:00:00");
+    }
+    elseif (!empty($element['#date_date_min']) && empty($element['#date_date_max'])) {
+      $min = strtotime($element['#date_date_min']);
+      $max = max($min, strtotime('+20 years') ?: PHP_INT_MAX);
+    }
+    elseif (!empty($element['#date_date_max']) && empty($element['#date_date_min'])) {
+      $max = strtotime($element['#date_date_max']);
+      $min = min($max, strtotime('-10 years'));
+    }
+    elseif (empty($element['#date_date_min']) && empty($element['#date_date_max'])) {
+      $min = strtotime('-10 years');
+      $max = max($min, strtotime('+20 years') ?: PHP_INT_MAX);
     }
     else {
-      $min = !empty($element['#date_date_min']) ? strtotime($element['#date_date_min']) : strtotime('-10 years');
-      $max = !empty($element['#date_date_max']) ? strtotime($element['#date_date_max']) : max($min, strtotime('+20 years') ?: PHP_INT_MAX);
+      $min = strtotime($element['#date_date_min']);
+      $max = strtotime($element['#date_date_max']);
     }
     return static::formatDate($format, rand($min, $max));
   }
@@ -655,7 +662,10 @@ abstract class DateBase extends WebformElementBase {
   protected static function datetimeRangeYears($string, $date = NULL) {
     $datetime = new DrupalDateTime();
     $this_year = $datetime->format('Y');
-    [$min_year, $max_year] = explode(':', $string);
+    // Ensure we always have two elements, even if $string is malformed.
+    $parts = explode(':', $string ?? '');
+    $min_year = $parts[0] ?? '';
+    $max_year = $parts[1] ?? '';
 
     // Valid patterns would be -5:+5, 0:+1, 2008:2010.
     $plus_pattern = '@[\+|\-][0-9]{1,4}@';
@@ -706,21 +716,7 @@ abstract class DateBase extends WebformElementBase {
   protected static function formatDate($custom_format, $timestamp = NULL) {
     /** @var \Drupal\Core\Datetime\DateFormatterInterface $date_formatter */
     $date_formatter = \Drupal::service('date.formatter');
-    return $date_formatter->format($timestamp ?: \Drupal::time()->getRequestTime(), 'custom', $custom_format);
-  }
-
-  /**
-   * Determine if the jQuery UI date picker is supported.
-   *
-   * @return bool
-   *   TRUE if Drupal 8 or for Drupal 9 support the jQuery UI date picker
-   *   module is installed.
-   *
-   * @see \webform_library_info_alter
-   */
-  protected function datePickerExists() {
-    return (floatval(\Drupal::VERSION) < 9)
-      || $this->moduleHandler->moduleExists('jquery_ui_datepicker');
+    return $date_formatter->format($timestamp ?? \Drupal::time()->getRequestTime(), 'custom', $custom_format);
   }
 
 }

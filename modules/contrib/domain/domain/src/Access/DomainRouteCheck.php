@@ -5,8 +5,9 @@ namespace Drupal\domain\Access;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Routing\Access\AccessInterface;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\domain\DomainInterface;
+use Drupal\domain\DomainNegotiationContext;
 use Symfony\Component\Routing\Route;
-use Drupal\domain\DomainNegotiatorInterface;
 
 /**
  * Determines access to routes based on domains.
@@ -28,21 +29,7 @@ class DomainRouteCheck implements AccessInterface {
    */
   protected $requirementsKey = '_domain';
 
-  /**
-   * The Domain negotiator.
-   *
-   * @var \Drupal\domain\DomainNegotiatorInterface
-   */
-  protected $domainNegotiator;
-
-  /**
-   * Constructs the object.
-   *
-   * @param \Drupal\domain\DomainNegotiatorInterface $negotiator
-   *   The domain negotiation service.
-   */
-  public function __construct(DomainNegotiatorInterface $negotiator) {
-    $this->domainNegotiator = $negotiator;
+  public function __construct(protected DomainNegotiationContext $domainNegotiationContext) {
   }
 
   /**
@@ -66,16 +53,23 @@ class DomainRouteCheck implements AccessInterface {
    * @see \Drupal\domain\Plugin\views\access\Domain
    */
   public function access(Route $route, AccountInterface $account) {
-    // Requirements just allow strings, so this might be a comma separated list.
+    // Requirements just allow strings, so this might be a comma-separated list.
     $string = $route->getRequirement($this->requirementsKey);
-    $domain = $this->domainNegotiator->getActiveDomain();
-    // Since only one domain can be active per request, we only suport OR logic.
-    $allowed = array_filter(array_map('trim', explode('+', $string)));
-    if (in_array($domain->id(), $allowed, TRUE)) {
-      return AccessResult::allowed()->addCacheContexts(['url.site']);
+    $domain = $this->domainNegotiationContext->getDomain();
+
+    // Check if the domain is not null before proceeding.
+    if ($domain instanceof DomainInterface) {
+      // Since only one domain can be active per request, we support OR logic.
+      $allowed = array_filter(
+        array_map('trim', explode('+', $string))
+      );
+      if (in_array($domain->id(), $allowed, TRUE)) {
+        return AccessResult::allowed()->addCacheContexts(['domain']);
+      }
     }
+
     // If there is no allowed domain, give other access checks a chance.
-    return AccessResult::neutral()->addCacheContexts(['url.site']);
+    return AccessResult::neutral()->addCacheContexts(['domain']);
   }
 
 }

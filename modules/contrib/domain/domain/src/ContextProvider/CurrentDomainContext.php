@@ -3,12 +3,11 @@
 namespace Drupal\domain\ContextProvider;
 
 use Drupal\Core\Cache\CacheableMetadata;
-use Drupal\Core\Plugin\Context\Context;
 use Drupal\Core\Plugin\Context\ContextProviderInterface;
 use Drupal\Core\Plugin\Context\EntityContext;
-use Drupal\Core\Plugin\Context\EntityContextDefinition;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
-use Drupal\domain\DomainNegotiatorInterface;
+use Drupal\domain\DomainInterface;
+use Drupal\domain\DomainNegotiationContext;
 
 /**
  * Provides a context handler for the block system.
@@ -17,21 +16,7 @@ class CurrentDomainContext implements ContextProviderInterface {
 
   use StringTranslationTrait;
 
-  /**
-   * The Domain negotiator.
-   *
-   * @var \Drupal\domain\DomainNegotiatorInterface
-   */
-  protected $negotiator;
-
-  /**
-   * Constructs a CurrentDomainContext object.
-   *
-   * @param \Drupal\domain\DomainNegotiatorInterface $negotiator
-   *   The domain negotiator.
-   */
-  public function __construct(DomainNegotiatorInterface $negotiator) {
-    $this->negotiator = $negotiator;
+  public function __construct(protected DomainNegotiationContext $domainNegotiationContext) {
   }
 
   /**
@@ -40,13 +25,13 @@ class CurrentDomainContext implements ContextProviderInterface {
   public function getRuntimeContexts(array $unqualified_context_ids) {
     $context = NULL;
     // Load the current domain.
-    $current_domain = $this->negotiator->getActiveDomain();
+    $current_domain = $this->domainNegotiationContext->getDomain();
     // Set the context, if we have a domain.
-    if (!empty($current_domain->id())) {
+    if ($current_domain instanceof DomainInterface) {
       $context = EntityContext::fromEntity($current_domain, $this->t('Active domain'));
       // Allow caching.
       $cacheability = new CacheableMetadata();
-      $cacheability->setCacheContexts(['url.site']);
+      $cacheability->setCacheContexts(['domain']);
       $context->addCacheableDependency($cacheability);
     }
 
@@ -63,7 +48,7 @@ class CurrentDomainContext implements ContextProviderInterface {
    */
   public function getAvailableContexts() {
     // See https://www.drupal.org/project/domain/issues/3201514
-    if ($this->negotiator->getActiveDomain()) {
+    if ($this->domainNegotiationContext->getDomain() instanceof DomainInterface) {
       return $this->getRuntimeContexts([]);
     }
     return [];

@@ -5,8 +5,8 @@ namespace Drupal\webform_image_select\Plugin\WebformElement;
 use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\webform\Plugin\WebformElement\Select;
-use Drupal\webform_image_select\Element\WebformImageSelect as WebformImageSelectElement;
 use Drupal\webform\WebformSubmissionInterface;
+use Drupal\webform_image_select\Element\WebformImageSelect as WebformImageSelectElement;
 use Drupal\webform_image_select\Entity\WebformImageSelectImages;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -116,8 +116,8 @@ class WebformImageSelect extends Select {
       if (isset($element['#images'][$value]) && isset($element['#images'][$value]['src'])) {
         $src = $element['#images'][$value]['src'];
 
-        // Always use absolute URLs for the src so that it will load via e-mail.
-        if (strpos($src, '/') === 0) {
+        // Always use absolute URLs for the src so that it will load via email.
+        if (str_starts_with($src, '/')) {
           $src = $this->request->getSchemeAndHttpHost() . $src;
         }
 
@@ -125,7 +125,7 @@ class WebformImageSelect extends Select {
           '#theme' => 'image',
           // ISSUE:
           // Image src must be an absolute URL so that it can be sent
-          // via e-mail but template_preprocess_image() converts the #uri to
+          // via email but template_preprocess_image() converts the #uri to
           // a root-relative URL.
           // @see template_preprocess_image()
           //
@@ -144,7 +144,7 @@ class WebformImageSelect extends Select {
         }
 
         // For the Results table always just return the image with tooltip.
-        if (strpos($this->routeMatch->getRouteName(), 'webform.results_submissions') !== FALSE) {
+        if (str_contains($this->routeMatch->getRouteName(), 'webform.results_submissions')) {
           $image['#attached']['library'][] = 'webform/webform.tooltip';
           $image['#attributes']['class'] = ['js-webform-tooltip-link'];
           return $image;

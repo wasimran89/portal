@@ -3,11 +3,11 @@
 namespace Drupal\Tests\commerce_shipping\Unit\Plugin\Commerce\Condition;
 
 use CommerceGuys\Addressing\Address;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Tests\UnitTestCase;
 use Drupal\commerce_shipping\Entity\ShipmentInterface;
 use Drupal\commerce_shipping\Plugin\Commerce\Condition\ShipmentAddress;
-use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\profile\Entity\ProfileInterface;
-use Drupal\Tests\UnitTestCase;
 
 /**
  * @coversDefaultClass \Drupal\commerce_shipping\Plugin\Commerce\Condition\ShipmentAddress

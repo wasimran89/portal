@@ -2,6 +2,9 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel\EventSubscriber;
 
+use Drupal\Core\DependencyInjection\ContainerBuilder;
+use Drupal\Core\DependencyInjection\ServiceModifierInterface;
+use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_price\Price;
 use Drupal\commerce_promotion\Entity\Promotion;
@@ -11,10 +14,7 @@ use Drupal\commerce_shipping\Event\ShippingRatesEvent;
 use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\commerce_shipping\ShippingRate;
 use Drupal\commerce_shipping\ShippingService;
-use Drupal\Core\DependencyInjection\ContainerBuilder;
-use Drupal\Core\DependencyInjection\ServiceModifierInterface;
 use Drupal\physical\Weight;
-use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 
 /**
  * Tests the promotion subscriber.
@@ -61,7 +61,7 @@ class PromotionSubscriberTest extends ShippingKernelTestBase implements ServiceM
 
     $this->installEntitySchema('commerce_promotion');
 
-    $user = $this->createUser(['mail' => strtolower($this->randomString()) . '@example.com']);
+    $user = $this->createUser();
     $this->user = $this->reloadEntity($user);
 
     $this->order = Order::create([

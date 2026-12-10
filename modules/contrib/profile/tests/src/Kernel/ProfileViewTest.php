@@ -5,14 +5,18 @@ namespace Drupal\Tests\profile\Kernel;
 use Drupal\profile\ProfileTestTrait;
 use Drupal\Tests\views\Kernel\ViewsKernelTestBase;
 use Drupal\user\Entity\User;
-use Drupal\views\Views;
 use Drupal\views\Tests\ViewTestData;
+use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests profile integration with Views.
  *
  * @group profile
  */
+#[Group('profile')]
+#[RunTestsInSeparateProcesses]
 class ProfileViewTest extends ViewsKernelTestBase {
 
   use ProfileTestTrait;

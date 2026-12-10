@@ -2,11 +2,11 @@
 
 namespace Drupal\commerce_shipping;
 
+use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\commerce_order\Adjustment;
 use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\commerce_order\OrderProcessorInterface;
 use Drupal\commerce_shipping\Entity\ShipmentInterface;
-use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
  * Completes the order refresh process for shipments.
@@ -23,21 +23,12 @@ class LateOrderProcessor implements OrderProcessorInterface {
   use StringTranslationTrait;
 
   /**
-   * The shipping order manager.
-   *
-   * @var \Drupal\commerce_shipping\ShippingOrderManagerInterface
-   */
-  protected $shippingOrderManager;
-
-  /**
    * Constructs a new LateOrderProcessor object.
    *
-   * @param \Drupal\commerce_shipping\ShippingOrderManagerInterface $shipping_order_manager
+   * @param \Drupal\commerce_shipping\ShippingOrderManagerInterface $shippingOrderManager
    *   The shipping order manager.
    */
-  public function __construct(ShippingOrderManagerInterface $shipping_order_manager) {
-    $this->shippingOrderManager = $shipping_order_manager;
-  }
+  public function __construct(protected ShippingOrderManagerInterface $shippingOrderManager) {}
 
   /**
    * {@inheritdoc}

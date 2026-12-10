@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\webform_ui\Functional;
 
+use Behat\Mink\Driver\BrowserKitDriver;
+use Drupal\Core\Url;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Entity\Webform;
 
@@ -17,7 +19,7 @@ class WebformUiElementTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['filter', 'webform', 'webform_ui', 'webform_test_element'];
+  protected static $modules = ['webform', 'webform_ui', 'webform_test_element'];
 
   /**
    * Webforms to load.
@@ -29,7 +31,7 @@ class WebformUiElementTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
     // Disable description help icon.
     $this->config('webform.settings')->set('ui.description_help', FALSE)->save();
@@ -38,7 +40,7 @@ class WebformUiElementTest extends WebformBrowserTestBase {
   /**
    * Tests element.
    */
-  public function testElements() {
+  public function testElements(): void {
     global $base_path;
 
     $assert_session = $this->assertSession();
@@ -149,7 +151,7 @@ class WebformUiElementTest extends WebformBrowserTestBase {
 
     // Add admin notes to contact name element.
     $this->drupalGet('/admin/structure/webform/manage/contact/element/name/edit');
-    $edit = ['properties[admin_notes][value]' => 'This is an admin note.'];
+    $edit = ['properties[admin_notes][value][value]' => 'This is an admin note.'];
     $this->submitForm($edit, 'Save');
     $assert_session->responseContains('<span data-drupal-selector="edit-webform-ui-elements-name-title-notes" class="webform-element-help js-webform-element-help" role="tooltip" tabindex="0" aria-label="Your Name" data-webform-help="&lt;div class=&quot;webform-element-help--title&quot;&gt;Your Name&lt;/div&gt;&lt;div class=&quot;webform-element-help--content&quot;&gt;This is an admin note.&lt;/div&gt;"><span aria-hidden="true">?</span></span>');
 
@@ -169,13 +171,13 @@ class WebformUiElementTest extends WebformBrowserTestBase {
     $this->submitForm($edit, 'Save');
 
     // Check elements URL contains ?update query string parameter.
-    $assert_session->addressEquals('admin/structure/webform/manage/contact', ['query' => ['update' => 'test']]);
+    $assert_session->addressEquals(Url::fromRoute('entity.webform.edit_form', ['webform' => 'contact'], ['query' => ['update' => 'test']]));
 
     // Check that save elements removes ?update query string parameter.
     $this->submitForm([], 'Save elements');
 
     // Check that save elements removes ?update query string parameter.
-    $assert_session->addressEquals('admin/structure/webform/manage/contact', ['query' => ['update' => 'test']]);
+    $assert_session->addressEquals(Url::fromRoute('entity.webform.edit_form', ['webform' => 'contact'], ['query' => ['update' => 'test']]));
 
     // Create validate unique element.
     $this->drupalGet('/admin/structure/webform/manage/contact/element/add/textfield');
@@ -194,7 +196,7 @@ class WebformUiElementTest extends WebformBrowserTestBase {
     $this->submitForm($edit, 'Save');
 
     // Check elements URL contains ?update query string parameter.
-    $assert_session->addressEquals('admin/structure/webform/manage/contact', ['query' => ['update' => 'test']]);
+    $assert_session->addressEquals(Url::fromRoute('entity.webform.edit_form', ['webform' => 'contact'], ['query' => ['update' => 'test']]));
 
     // Check element updated.
     $this->drupalGet('/webform/contact');
@@ -309,10 +311,20 @@ class WebformUiElementTest extends WebformBrowserTestBase {
   /**
    * Tests permissions.
    */
-  public function testPermissions() {
+  public function testPermissions(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('contact');
+
+    // Check build page access is visible to user with edit access and without
+    // 'edit webform source' permission.
+    $account = $this->drupalCreateUser(['edit any webform']);
+    $this->drupalLogin($account);
+    $this->drupalGet('/admin/structure/webform/manage/' . $webform->id());
+    $assert_session->statusCodeEquals(200);
+    $this->drupalGet('/admin/structure/webform/manage/' . $webform->id() . '/source');
+    $assert_session->statusCodeEquals(403);
+    $this->drupalLogout();
 
     // Check source page access not visible to user with 'administer webform'
     // permission.
@@ -337,6 +349,55 @@ class WebformUiElementTest extends WebformBrowserTestBase {
     $this->drupalGet('/admin/structure/webform/manage/' . $webform->id() . '/source');
     $assert_session->statusCodeEquals(200);
     $this->drupalLogout();
+
+    // Check that a builder cannot change custom attributes through the element
+    // editor while ordinary attribute edits preserve existing custom values.
+    $builder = $this->drupalCreateUser(['create webform', 'edit own webform']);
+    $owned_webform = Webform::create([
+      'id' => 'test_custom_attributes_access',
+      'title' => 'Custom attributes access',
+      'elements' => "name:\n  '#type': textfield\n  '#title': Name\n  '#attributes':\n    data-existing: retained\n",
+    ]);
+    $owned_webform->setOwner($builder);
+    $owned_webform->save();
+
+    $this->drupalLogin($builder);
+    $path = '/admin/structure/webform/manage/' . $owned_webform->id() . '/element/name/edit';
+    $this->drupalGet($path);
+    $assert_session->statusCodeEquals(200);
+    $assert_session->fieldNotExists('properties[attributes][attributes]');
+
+    $driver = $this->getSession()->getDriver();
+    $this->assertInstanceOf(BrowserKitDriver::class, $driver);
+    $client = $driver->getClient();
+    $form = $client->getCrawler()->filter('form')->form();
+    $values = $form->getPhpValues();
+    $values['properties']['attributes']['attributes'] = "onmouseover: 'webform-test-marker'";
+    $values['properties']['attributes']['style'] = 'color: blue';
+    $values['op'] = 'Save';
+    $client->request('POST', $this->getAbsoluteUrl($path), $values);
+
+    $this->drupalLogout();
+    $this->drupalGet('/webform/' . $owned_webform->id());
+    $assert_session->statusCodeEquals(200);
+    $assert_session->responseNotContains('onmouseover="webform-test-marker"');
+
+    \Drupal::entityTypeManager()->getStorage('webform')->resetCache();
+    $element = Webform::load($owned_webform->id())->getElementDecoded('name');
+    $this->assertSame('retained', $element['#attributes']['data-existing']);
+    $this->assertSame('color: blue', $element['#attributes']['style']);
+    $this->assertArrayNotHasKey('onmouseover', $element['#attributes']);
+
+    // Check that source editors can change custom attributes normally.
+    $this->drupalLogin($account);
+    $this->drupalGet($path);
+    $assert_session->fieldExists('properties[attributes][attributes]');
+    $this->submitForm([
+      'properties[attributes][attributes]' => "data-existing: retained\ndata-approved: approved",
+    ], 'Save');
+    \Drupal::entityTypeManager()->getStorage('webform')->resetCache();
+    $element = Webform::load($owned_webform->id())->getElementDecoded('name');
+    $this->assertSame('approved', $element['#attributes']['data-approved']);
   }
 
 }

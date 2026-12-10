@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests the domain record actions.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainActionsTest extends DomainTestBase {
 
   /**
@@ -16,6 +21,9 @@ class DomainActionsTest extends DomainTestBase {
     $perms = ['administer domains', 'access administration pages'];
     $admin_user = $this->drupalCreateUser($perms);
     $this->drupalLogin($admin_user);
+
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
 
     $path = 'admin/config/domain';
 
@@ -27,14 +35,12 @@ class DomainActionsTest extends DomainTestBase {
     $this->assertSession()->statusCodeEquals(200);
 
     // Test the domains.
-    $storage = \Drupal::entityTypeManager()->getStorage('domain');
-    $domains = $storage->loadMultiple();
+    $domains = $this->getDomains();
     $this->assertCount(4, $domains, 'Four domain records found.');
 
     // Check the default domain.
     $default = $storage->loadDefaultId();
-    $key = 'example_com';
-    $this->assertTrue($default === $key, 'Default domain set correctly.');
+    $this->assertEquals('example_com', $default, 'Default domain set correctly.');
 
     // Test some text on the page.
     foreach ($domains as $domain) {
@@ -57,7 +63,7 @@ class DomainActionsTest extends DomainTestBase {
     $this->drupalGet($path);
     $this->assertSession()->statusCodeEquals(200);
 
-    foreach ($storage->loadMultiple() as $domain) {
+    foreach ($this->getDomains() as $domain) {
       if ($domain->id() === 'one_example_com') {
         $this->assertEmpty($domain->status(), 'One domain inactive.');
       }
@@ -79,7 +85,7 @@ class DomainActionsTest extends DomainTestBase {
     $this->drupalGet($path);
     $this->assertSession()->statusCodeEquals(200);
 
-    foreach ($storage->loadMultiple() as $domain) {
+    foreach ($this->getDomains() as $domain) {
       $this->assertNotEmpty($domain->status(), 'All domains active.');
     }
 
@@ -93,8 +99,7 @@ class DomainActionsTest extends DomainTestBase {
     // Check the default domain.
     $storage->resetCache();
     $default = $storage->loadDefaultId();
-    $key = 'one_example_com';
-    $this->assertTrue($default === $key, 'Default domain set correctly.');
+    $this->assertEquals('one_example_com', $default, 'Default domain set correctly.');
 
   }
 

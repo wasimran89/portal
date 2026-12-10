@@ -3,16 +3,19 @@
 namespace Drupal\Tests\domain_source\Functional;
 
 use Drupal\Core\Url;
-use Drupal\domain_access\DomainAccessManagerInterface;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_source\DomainSourceElementManagerInterface;
 use Drupal\language\Entity\ConfigurableLanguage;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the rewriting links using core URL methods.
  *
  * @group domain_source
  */
+#[Group('domain_source')]
+#[RunTestsInSeparateProcesses]
 class DomainSourceLanguageTest extends DomainTestBase {
 
   /**
@@ -35,7 +38,7 @@ class DomainSourceLanguageTest extends DomainTestBase {
     parent::setUp();
 
     // Create 5 domains.
-    DomainTestBase::domainCreateTestDomains(3);
+    $this->domainCreateTestDomains(3);
 
     // Add Hungarian and Afrikaans.
     ConfigurableLanguage::createFromLangcode('hu')->save();
@@ -73,6 +76,7 @@ class DomainSourceLanguageTest extends DomainTestBase {
 
     // Variables for our tests.
     $path = 'node/1';
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     $source = $domains[$id];
     $expected = $source->getPath() . $path;
@@ -84,17 +88,17 @@ class DomainSourceLanguageTest extends DomainTestBase {
 
     // Get the link using Url::fromRoute().
     $url = Url::fromRoute($route_name, $route_parameters, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromRoute');
+    $this->assertEquals($expected, $url, 'fromRoute');
 
     // Get the link using Url::fromUserInput()
     $url = Url::fromUserInput($uri_path, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUserInput');
+    $this->assertEquals($expected, $url, 'fromUserInput');
 
     // Get the link using Url::fromUri()
     $url = Url::fromUri($uri, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUri');
+    $this->assertEquals($expected, $url, 'fromUri');
 
-    // Now test the same for the Arfrikaans translation.
+    // Now test the same for the Afrikaans translation.
     $path = 'node/1';
     $source = $domains[$id2];
     $expected = $source->getPath() . 'af/' . $path;
@@ -106,22 +110,25 @@ class DomainSourceLanguageTest extends DomainTestBase {
     $options = ['language' => $language];
 
     $translation = $node->getTranslation('af');
-    $this->assertTrue(domain_source_get($translation) === $id2, domain_source_get($translation));
+    $source_id = $this->container->get('domain_source.helper')->getSourceDomainId($translation);
+    $this->assertEquals($id2, $source_id, $source_id);
 
     // Because of path cache, we have to flush here.
     drupal_flush_all_caches();
+    // Refresh domain negotiation context after cache flush.
+    $this->getActiveDomain(TRUE);
 
     // Get the link using Url::fromRoute().
     $url = Url::fromRoute($route_name, $route_parameters, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromRoute');
+    $this->assertEquals($expected, $url, 'fromRoute');
 
     // Get the link using Url::fromUserInput()
     $url = Url::fromUserInput($uri_path, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUserInput');
+    $this->assertEquals($expected, $url, 'fromUserInput');
 
     // Get the link using Url::fromUri()
     $url = Url::fromUri($uri, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUri');
+    $this->assertEquals($expected, $url, 'fromUri');
   }
 
 }

@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain\Functional;
 
 use Drupal\Component\Utility\Html;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain CSS configuration.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainCSSTest extends DomainTestBase {
 
   /**
@@ -21,7 +25,7 @@ class DomainCSSTest extends DomainTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
-    \Drupal::service('theme_installer')->install(['bartik']);
+    \Drupal::service('theme_installer')->install(['olivero']);
   }
 
   /**
@@ -35,12 +39,12 @@ class DomainCSSTest extends DomainTestBase {
     $this->domainCreateTestDomains(4);
 
     // The test runner doesn't use a theme that contains the preprocess hook,
-    // so set to use Bartik.
+    // so set to use Olivero.
     $config = $this->config('system.theme');
-    $config->set('default', 'bartik')->save();
+    $config->set('default', 'olivero')->save();
 
     // Test the response of the default home page.
-    foreach (\Drupal::entityTypeManager()->getStorage('domain')->loadMultiple() as $domain) {
+    foreach ($this->getDomains() as $domain) {
       $this->drupalGet($domain->getPath());
       $text = '<body class="' . Html::getClass($domain->id() . '-class');
       $this->assertSession()->responseNotContains($text);
@@ -50,9 +54,9 @@ class DomainCSSTest extends DomainTestBase {
     $config->set('css_classes', '[domain:machine-name]-class')->save();
 
     // Test the response of the default home page.
-    foreach (\Drupal::entityTypeManager()->getStorage('domain')->loadMultiple() as $domain) {
+    foreach ($this->getDomains() as $domain) {
       // The render cache trips up this test. In production, it may be
-      // necessary to add the url.site cache context. See README.md.
+      // necessary to add the domain cache context. See README.md.
       drupal_flush_all_caches();
       $this->drupalGet($domain->getPath());
       $text = '<body class="' . Html::getClass($domain->id() . '-class');
@@ -63,9 +67,9 @@ class DomainCSSTest extends DomainTestBase {
     $config = $this->config('domain.settings');
     $config->set('css_classes', '[domain:machine-name]-class [domain:name]-class')->save();
     // Test the response of the default home page.
-    foreach (\Drupal::entityTypeManager()->getStorage('domain')->loadMultiple() as $domain) {
+    foreach ($this->getDomains() as $domain) {
       // The render cache trips up this test. In production, it may be
-      // necessary to add the url.site cache context. See README.md.
+      // necessary to add the domain cache context. See README.md.
       drupal_flush_all_caches();
       $this->drupalGet($domain->getPath());
       $text = '<body class="' . Html::getClass($domain->id() . '-class') . ' ' . Html::getClass($domain->label() . '-class');

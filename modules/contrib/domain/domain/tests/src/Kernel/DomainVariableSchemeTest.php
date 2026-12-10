@@ -4,12 +4,16 @@ namespace Drupal\Tests\domain\Kernel;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\domain\Traits\DomainTestTrait;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the ability to set a variable scheme on a domain.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainVariableSchemeTest extends KernelTestBase {
 
   use DomainTestTrait;
@@ -56,19 +60,21 @@ class DomainVariableSchemeTest extends KernelTestBase {
     $add_suffix = FALSE;
 
     // Our created domain should have a scheme that matches the request.
+    /** @var \Drupal\domain\DomainInterface $domain */
     $domain = $this->domainStorage->load($this->key);
-    $this->assertTrue($domain->getScheme($add_suffix) === $default_scheme);
+    $this->assertEquals($default_scheme, $domain->getScheme($add_suffix));
 
-    // Swtich the scheme and see if that works.
+    // Switch the scheme and see if that works.
     $domain->set('scheme', $alt_scheme);
     $domain->save();
+    /** @var \Drupal\domain\DomainInterface $domain */
     $domain = $this->domainStorage->load($this->key);
-    $this->assertTrue($domain->getScheme($add_suffix) === $alt_scheme);
+    $this->assertEquals($alt_scheme, $domain->getScheme($add_suffix));
 
     // Set the scheme to variable, and that should match the default.
     $domain->set('scheme', 'variable');
     $domain->save();
-    $this->assertTrue($domain->getScheme($add_suffix) === $default_scheme);
+    $this->assertEquals($default_scheme, $domain->getScheme($add_suffix));
   }
 
 }

@@ -20,9 +20,9 @@ class WebformLogicHelper {
    * @param string $value
    *   A string value typically a token.
    * @param bool $increment
-   *   TRUE to increment tracking and FALSE to deincrement tracking.
+   *   TRUE to increment tracking and FALSE to decrement tracking.
    *
-   * @return bool
+   * @return bool|void
    *   FALSE when recursion is detected.
    */
   protected static function trackRecursion($value, $increment = TRUE) {

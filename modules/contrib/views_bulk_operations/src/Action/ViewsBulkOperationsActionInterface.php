@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\views_bulk_operations\Action;
 
 use Drupal\Core\Action\ActionInterface;
@@ -60,7 +62,7 @@ interface ViewsBulkOperationsActionInterface extends ActionInterface {
    *   Performed operations array.
    *
    * @return \Symfony\Component\HttpFoundation\RedirectResponse|null
-   *   Bach redirect response or NULL.
+   *   Batch redirect response or NULL.
    */
   public static function finished($success, array $results, array $operations): ?RedirectResponse;
 

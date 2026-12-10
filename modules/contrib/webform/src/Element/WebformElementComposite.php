@@ -2,12 +2,13 @@
 
 namespace Drupal\webform\Element;
 
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Render\Element\FormElement;
-use Drupal\Core\Serialization\Yaml;
+use Drupal\Core\Render\Element\FormElementBase;
 use Drupal\webform\Plugin\WebformElement\WebformCompositeBase as WebformCompositeBaseElement;
 use Drupal\webform\Utility\WebformArrayHelper;
+use Drupal\webform\Utility\WebformElementHelper;
 use Drupal\webform\Utility\WebformYaml;
 
 /**
@@ -15,7 +16,7 @@ use Drupal\webform\Utility\WebformYaml;
  *
  * @FormElement("webform_element_composite")
  */
-class WebformElementComposite extends FormElement {
+class WebformElementComposite extends FormElementBase {
 
   /**
    * List of supported element properties.
@@ -137,10 +138,10 @@ class WebformElementComposite extends FormElement {
           '#type' => 'container',
           '#title' => t('Settings'),
           '#help' => '<b>' . t('Key') . ':</b> ' . t('A unique machine-readable name. Can only contain lowercase letters, numbers, and underscores.') .
-            '<hr/>' . '<b>' . t('Type') . ':</b> ' . t('The type of element to be displayed.') .
-            '<hr/>' . '<b>' . t('Options') . ':</b> ' . t('Please select predefined options or enter custom options.') . ' ' . t('Key-value pairs MUST be specified as "safe_key: \'Some readable options\'". Use of only alphanumeric characters and underscores is recommended in keys. One option per line.') .
-            ($edit_source ? '<hr/>' . '<b>' . t('Custom Properties') . ':</b> ' . t('Properties do not have to be prepended with a hash (#) character, the hash character will be automatically added to the custom properties.') : '') .
-            '<hr/>' . '<b>' . t('Required') . ':</b> ' . t('Check this option if the user must enter a value.'),
+          '<hr/><b>' . t('Type') . ':</b> ' . t('The type of element to be displayed.') .
+          '<hr/><b>' . t('Options') . ':</b> ' . t('Please select predefined options or enter custom options.') . ' ' . t('Key-value pairs MUST be specified as "safe_key: \'Some readable options\'". Use of only alphanumeric characters and underscores is recommended in keys. One option per line.') .
+          ($edit_source ? '<hr/><b>' . t('Custom Properties') . ':</b> ' . t('Properties do not have to be prepended with a hash (#) character, the hash character will be automatically added to the custom properties.') : '') .
+          '<hr/><b>' . t('Required') . ':</b> ' . t('Check this option if the user must enter a value.'),
           'key' => [
             '#type' => 'textfield',
             '#title' => t('Key'),
@@ -178,12 +179,6 @@ class WebformElementComposite extends FormElement {
             ],
             '#error_no_message' => TRUE,
           ],
-          // ISSUE:
-          // Set #access: FALSE is losing the custom properties.
-          //
-          // WORKAROUND:
-          // Use 'hidden' element.
-          // @see \Drupal\webform\Element\WebformMultiple::buildElementRow
           'custom' => $edit_source ? [
             '#type' => 'webform_codemirror',
             '#mode' => 'yaml',
@@ -194,7 +189,8 @@ class WebformElementComposite extends FormElement {
             '#placeholder' => t('Enter custom properties…'),
             '#error_no_message' => TRUE,
           ] : [
-            '#type' => 'hidden',
+            '#type' => 'value',
+            '#access' => FALSE,
           ],
           // Note: Setting #return_value: TRUE is not returning any value.
           'required' => [
@@ -209,9 +205,9 @@ class WebformElementComposite extends FormElement {
           '#type' => 'container',
           '#title' => t('Labels'),
           '#help' => '<b>' . t('Title') . ':</b> ' . t('This is used as a descriptive label when displaying this webform element.') .
-            '<hr/><b>' . t('Placeholder') . ':</b> ' . t('The placeholder will be shown in the element until the user starts entering a value.') .
-            '<hr/><b>' . t('Description') . ':</b> ' . t('A short description of the element used as help for the user when they use the webform.') .
-            '<hr/><b>' . t('Help text') . ':</b> ' . t('A tooltip displayed after the title.'),
+          '<hr/><b>' . t('Placeholder') . ':</b> ' . t('The placeholder will be shown in the element until the user starts entering a value.') .
+          '<hr/><b>' . t('Description') . ':</b> ' . t('A short description of the element used as help for the user when they use the webform.') .
+          '<hr/><b>' . t('Help text') . ':</b> ' . t('A tooltip displayed after the title.'),
           'title' => [
             '#type' => 'textfield',
             '#title' => t('Title'),
@@ -271,6 +267,8 @@ class WebformElementComposite extends FormElement {
   public static function validateWebformElementComposite(&$element, FormStateInterface $form_state, &$complete_form) {
     /** @var \Drupal\webform\Plugin\WebformElementManagerInterface $element_manager */
     $element_manager = \Drupal::service('plugin.manager.webform.element');
+    $edit_source = \Drupal::currentUser()->hasPermission('edit webform source');
+    $original_elements = $element['#default_value'] ?? [];
     $elements_value = NestedArray::getValue($form_state->getValues(), $element['elements']['#parents']);
 
     // Check for duplicate keys.
@@ -318,7 +316,29 @@ class WebformElementComposite extends FormElement {
         }
       }
 
-      if (isset($element_value['custom'])) {
+      if (!$edit_source) {
+        // Retain existing custom properties from server configuration only.
+        // A posted value is never authority to edit source-level properties.
+        // The parent's value callback returns the raw posted row, so keep only
+        // the properties this form offers to users without source access.
+        $element_value = array_intersect_key($element_value, static::$supportedProperties);
+        $original = $original_elements[$key] ?? [];
+        if (!$original) {
+          foreach ($original_elements as $original_key => $original_element) {
+            if (($original_element['key'] ?? $original_key) === $key) {
+              $original = $original_element;
+              break;
+            }
+          }
+        }
+        $original = WebformArrayHelper::removePrefix($original);
+        if (!empty($original['custom'])) {
+          $original += Yaml::decode($original['custom']) ?: [];
+          unset($original['custom']);
+        }
+        $element_value += array_diff_key($original, static::$supportedProperties);
+      }
+      elseif (isset($element_value['custom'])) {
         if ($element_value['custom']) {
           $custom = Yaml::decode($element_value['custom']);
           if ($custom && is_array($custom)) {
@@ -333,6 +353,15 @@ class WebformElementComposite extends FormElement {
 
     foreach ($elements as $composite_element_key => $composite_element) {
       if (!isset($composite_element['#type'])) {
+        continue;
+      }
+
+      // Custom properties may come from a hidden field, so validate them
+      // after decoding instead of trusting the element editor's form input.
+      if ($ignored_properties = WebformElementHelper::getIgnoredProperties($composite_element)) {
+        $form_state->setError($element, t('Element contains ignored/unsupported properties: @properties', [
+          '@properties' => WebformArrayHelper::toString($ignored_properties),
+        ]));
         continue;
       }
 

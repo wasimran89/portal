@@ -21,6 +21,13 @@ trait CustomerFormTrait {
   protected $userStorage;
 
   /**
+   * The password generator.
+   *
+   * @var \Drupal\Core\Password\PasswordGeneratorInterface
+   */
+  protected $passwordGenerator;
+
+  /**
    * Builds the customer form.
    *
    * @param array $form
@@ -33,7 +40,7 @@ trait CustomerFormTrait {
    * @return array
    *   The parent form with the customer form elements added.
    */
-  public function buildCustomerForm(array $form, FormStateInterface $form_state, OrderInterface $order = NULL) {
+  public function buildCustomerForm(array $form, FormStateInterface $form_state, ?OrderInterface $order = NULL) {
     $selected_customer_type = $form_state->getValue(['customer_type'], 'existing');
     $wrapper_id = Html::getUniqueId('customer-fieldset-wrapper');
 
@@ -71,6 +78,7 @@ trait CustomerFormTrait {
         '#placeholder' => t('Search by username or email address'),
         '#target_type' => 'user',
         '#required' => TRUE,
+        '#selection_handler' => 'commerce:user',
         '#selection_settings' => [
           'match_operator' => 'CONTAINS',
           'include_anonymous' => FALSE,
@@ -143,7 +151,7 @@ trait CustomerFormTrait {
       $user = $this->userStorage->create([
         'name' => $values['mail'],
         'mail' => $values['mail'],
-        'pass' => ($values['generate']) ? user_password() : $values['pass'],
+        'pass' => ($values['generate']) ? $this->passwordGenerator->generate() : $values['pass'],
         'status' => TRUE,
       ]);
       $form_state->set('customer', $user);

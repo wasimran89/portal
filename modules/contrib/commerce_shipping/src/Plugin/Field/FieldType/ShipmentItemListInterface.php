@@ -2,8 +2,8 @@
 
 namespace Drupal\commerce_shipping\Plugin\Field\FieldType;
 
-use Drupal\commerce_shipping\ShipmentItem as ShipmentItemValue;
 use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\commerce_shipping\ShipmentItem as ShipmentItemValue;
 
 /**
  * Represents a list of shipment item field values.

@@ -2,14 +2,11 @@
 
 namespace Drupal\profile;
 
-use Drupal\Core\Datetime\DateFormatter;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityListBuilder;
-use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Language\LanguageInterface;
-use Drupal\Core\Render\RendererInterface;
-use Drupal\Core\Routing\RedirectDestinationInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -22,9 +19,16 @@ class ProfileListBuilder extends EntityListBuilder {
   /**
    * The date formatter service.
    *
-   * @var \Drupal\Core\Datetime\DateFormatter
+   * @var \Drupal\Core\Datetime\DateFormatterInterface
    */
   protected $dateFormatter;
+
+  /**
+   * The language manager.
+   *
+   * @var \Drupal\Core\Language\LanguageManagerInterface
+   */
+  protected $languageManager;
 
   /**
    * The renderer.
@@ -41,38 +45,15 @@ class ProfileListBuilder extends EntityListBuilder {
   protected $redirectDestination;
 
   /**
-   * Constructs a new ProfileListController object.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
-   *   The entity type definition.
-   * @param \Drupal\Core\Entity\EntityStorageInterface $storage
-   *   The entity storage class.
-   * @param \Drupal\Core\Datetime\DateFormatter $date_formatter
-   *   The date formatter service.
-   * @param \Drupal\Core\Render\RendererInterface $renderer
-   *   The renderer.
-   * @param \Drupal\Core\Routing\RedirectDestinationInterface $redirect_destination
-   *   The redirect destination service.
-   */
-  public function __construct(EntityTypeInterface $entity_type, EntityStorageInterface $storage, DateFormatter $date_formatter, RendererInterface $renderer, RedirectDestinationInterface $redirect_destination) {
-    parent::__construct($entity_type, $storage);
-
-    $this->dateFormatter = $date_formatter;
-    $this->renderer = $renderer;
-    $this->redirectDestination = $redirect_destination;
-  }
-
-  /**
    * {@inheritdoc}
    */
   public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type) {
-    return new static(
-      $entity_type,
-      $container->get('entity_type.manager')->getStorage($entity_type->id()),
-      $container->get('date.formatter'),
-      $container->get('renderer'),
-      $container->get('redirect.destination')
-    );
+    $instance = parent::createInstance($container, $entity_type);
+    $instance->dateFormatter = $container->get('date.formatter');
+    $instance->languageManager = $container->get('language_manager');
+    $instance->renderer = $container->get('renderer');
+    $instance->redirectDestination = $container->get('redirect.destination');
+    return $instance;
   }
 
   /**
@@ -96,7 +77,7 @@ class ProfileListBuilder extends EntityListBuilder {
         'class' => [RESPONSIVE_PRIORITY_LOW],
       ],
     ];
-    if (\Drupal::languageManager()->isMultilingual()) {
+    if ($this->languageManager->isMultilingual()) {
       $header['language_name'] = [
         'data' => $this->t('Language'),
         'class' => [RESPONSIVE_PRIORITY_LOW],
@@ -113,6 +94,7 @@ class ProfileListBuilder extends EntityListBuilder {
     $langcode = $entity->language()->getId();
     $uri = $entity->toUrl();
     $options = $uri->getOptions();
+    $languages = $this->languageManager->getLanguages();
     $options += ($langcode != LanguageInterface::LANGCODE_NOT_SPECIFIED && isset($languages[$langcode]) ? ['language' => $languages[$langcode]] : []);
     $uri->setOptions($options);
     $row['label'] = $entity->toLink();
@@ -124,9 +106,8 @@ class ProfileListBuilder extends EntityListBuilder {
     $row['status'] = $entity->isPublished() ? $this->t('active') : $this->t('not active');
     $row['is_default'] = $entity->isDefault() ? $this->t('default') : $this->t('not default');
     $row['changed'] = $this->dateFormatter->format($entity->getChangedTime(), 'short');
-    $language_manager = \Drupal::languageManager();
-    if ($language_manager->isMultilingual()) {
-      $row['language_name'] = $language_manager->getLanguageName($langcode);
+    if ($this->languageManager->isMultilingual()) {
+      $row['language_name'] = $this->languageManager->getLanguageName($langcode);
     }
 
     return $row + parent::buildRow($entity);
@@ -135,8 +116,8 @@ class ProfileListBuilder extends EntityListBuilder {
   /**
    * {@inheritdoc}
    */
-  public function getDefaultOperations(EntityInterface $entity) {
-    $operations = parent::getDefaultOperations($entity);
+  public function getDefaultOperations(EntityInterface $entity, ?CacheableMetadata $cacheability = NULL) {
+    $operations = parent::getDefaultOperations($entity, $cacheability);
 
     $destination = $this->redirectDestination->getAsArray();
     foreach ($operations as $key => $operation) {
@@ -144,7 +125,11 @@ class ProfileListBuilder extends EntityListBuilder {
     }
 
     /** @var \Drupal\profile\Entity\ProfileInterface $entity */
-    if ($entity->access('update') && $entity->isPublished() && !$entity->isDefault()) {
+    $update_access = $entity->access('update', NULL, TRUE);
+    if ($cacheability instanceof CacheableMetadata) {
+      $cacheability->addCacheableDependency($update_access);
+    }
+    if ($update_access->isAllowed() && $entity->isPublished() && !$entity->isDefault()) {
       $operations['set_default'] = [
         'title' => $this->t('Mark as default'),
         'url' => $entity->toUrl('set-default'),

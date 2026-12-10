@@ -13,10 +13,12 @@ use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Access\AccessResultReasonInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
+use Drupal\jsonapi\CacheableResourceResponse;
 use Drupal\jsonapi\ResourceType\ResourceType;
 use Drupal\Tests\jsonapi\Functional\ResourceTestBase;
 use Drupal\Tests\jsonapi\Traits\CommonCollectionFilterAccessTestPatternsTrait;
@@ -285,6 +287,74 @@ class ProductVariationResourceTest extends ResourceTestBase {
     $doc = Json::decode((string) $response->getBody());
     $this->assertCount(1, $doc['data']);
     $this->assertSame($this->entity->uuid(), $doc['data'][0]['id']);
+
+    // Unpublished variations are only matched for users who can view them.
+    $this->entity->setUnpublished()->save();
+    $response = $this->request('GET', $collection_filter_url, $request_options);
+    $doc = Json::decode((string) $response->getBody());
+    $this->assertCount(0, $doc['data']);
+    $this->assertArrayNotHasKey('omitted', $doc['meta'] ?? []);
+
+    $this->grantPermissionsToTestedRole(['manage default commerce_product_variation']);
+    $response = $this->request('GET', $collection_filter_url, $request_options);
+    $doc = Json::decode((string) $response->getBody());
+    $this->assertCount(1, $doc['data']);
+    $this->assertSame($this->entity->uuid(), $doc['data'][0]['id']);
+  }
+
+  /**
+   * Tests filtering products on the variations the user can't view.
+   */
+  public function testProductCollectionFilterOnVariations() {
+    $collection_url = Url::fromRoute('jsonapi.commerce_product--default.collection');
+    $collection_filter_url = $collection_url->setOption('query', ['filter[variations.sku]' => $this->entity->getSku()]);
+    $request_options = [];
+    $request_options[RequestOptions::HEADERS]['Accept'] = 'application/vnd.api+json';
+    $request_options = NestedArray::mergeDeep($request_options, $this->getAuthenticationRequestOptions());
+    $this->setUpAuthorization('GET');
+
+    $response = $this->request('GET', $collection_filter_url, $request_options);
+    $doc = Json::decode((string) $response->getBody());
+    $this->assertCount(1, $doc['data'], var_export($doc, TRUE));
+    $this->assertSame($this->product->uuid(), $doc['data'][0]['id']);
+
+    // The product is viewable, but must not reveal that one of its unpublished
+    // variations matched the filter.
+    $this->entity->setUnpublished()->save();
+    $response = $this->request('GET', $collection_filter_url, $request_options);
+    $doc = Json::decode((string) $response->getBody());
+    $this->assertCount(0, $doc['data'], var_export($doc, TRUE));
+
+    $this->grantPermissionsToTestedRole(['manage default commerce_product_variation']);
+    $response = $this->request('GET', $collection_filter_url, $request_options);
+    $doc = Json::decode((string) $response->getBody());
+    $this->assertCount(1, $doc['data'], var_export($doc, TRUE));
+    $this->assertSame($this->product->uuid(), $doc['data'][0]['id']);
+  }
+
+  /**
+   * Tests filtering the variations of the user's own unpublished products.
+   */
+  public function testCollectionFilterAccessOwnUnpublishedProduct() {
+    $collection_url = Url::fromRoute('jsonapi.commerce_product_variation--default.collection');
+    $collection_filter_url = $collection_url->setOption('query', ['filter[sku]' => $this->entity->getSku()]);
+    $request_options = [];
+    $request_options[RequestOptions::HEADERS]['Accept'] = 'application/vnd.api+json';
+    $request_options = NestedArray::mergeDeep($request_options, $this->getAuthenticationRequestOptions());
+    $this->grantPermissionsToTestedRole(['view own unpublished commerce_product']);
+    $product = $this->entity->getProduct();
+    $product->setUnpublished()->setOwnerId($this->createUser()->id())->save();
+
+    // Someone else's unpublished product.
+    $response = $this->request('GET', $collection_filter_url, $request_options);
+    $doc = Json::decode((string) $response->getBody());
+    $this->assertCount(0, $doc['data']);
+
+    $product->setOwnerId($this->account->id())->save();
+    $response = $this->request('GET', $collection_filter_url, $request_options);
+    $doc = Json::decode((string) $response->getBody());
+    $this->assertCount(1, $doc['data']);
+    $this->assertSame($this->entity->uuid(), $doc['data'][0]['id']);
   }
 
   /**
@@ -313,7 +383,7 @@ class ProductVariationResourceTest extends ResourceTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function getExpectedCacheContexts(array $sparse_fieldset = NULL) {
+  protected function getExpectedCacheContexts(?array $sparse_fieldset = NULL) {
     $cacheability = parent::getExpectedCacheContexts($sparse_fieldset);
     $cacheability[] = 'store';
     $cacheability[] = 'url.query_args:v';
@@ -378,7 +448,7 @@ class ProductVariationResourceTest extends ResourceTestBase {
    *
    * @todo remove after https://www.drupal.org/project/drupal/issues/3163590
    */
-  protected function getRelationshipFieldNames(EntityInterface $entity = NULL, ResourceType $resource_type = NULL) {
+  protected function getRelationshipFieldNames(EntityInterface $entity = NULL, ?ResourceType $resource_type = NULL) {
     $entity = $entity ?: $this->entity;
     $resource_type = $resource_type ?: $this->resourceType;
     // Only content entity types can have relationships.
@@ -397,12 +467,61 @@ class ProductVariationResourceTest extends ResourceTestBase {
   /**
    * {@inheritdoc}
    */
+  protected function getExpectedCollectionResponse(array $collection, $self_link, array $request_options, ?array $included_paths = NULL, $filtered = FALSE) {
+    // Variations the account can't view are excluded by the entity query,
+    // instead of being listed as omitted.
+    // @see commerce_product_query_commerce_product_variation_access_alter()
+    $collection = array_filter($collection, function (EntityInterface $entity) {
+      return static::entityAccess($entity, 'view', $this->account)->isAllowed();
+    });
+    if (!$collection) {
+      $document = [
+        'jsonapi' => static::$jsonApiMember,
+        'data' => [],
+        'links' => ['self' => ['href' => $self_link]],
+      ];
+      return (new CacheableResourceResponse($document))
+        ->addCacheableDependency(static::getExpectedCollectionCacheability($this->account, [], NULL, $filtered));
+    }
+    return parent::getExpectedCollectionResponse($collection, $self_link, $request_options, $included_paths, $filtered);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static function getExpectedCollectionCacheability(AccountInterface $account, array $collection, ?array $sparse_fieldset = NULL, $filtered = FALSE) {
+    if ($collection) {
+      $cacheability = parent::getExpectedCollectionCacheability($account, $collection, $sparse_fieldset, $filtered);
+    }
+    else {
+      $cacheability = (new CacheableMetadata())
+        ->addCacheTags(['http_response', 'commerce_product_variation_list'])
+        ->addCacheContexts(['url.query_args', 'url.site']);
+    }
+    // The entity query depends on the permissions and on the products.
+    return $cacheability
+      ->addCacheTags(['commerce_product_list'])
+      ->addCacheContexts(['user.permissions']);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   protected static function entityAccess(EntityInterface $entity, $operation, AccountInterface $account) {
     // Also clear the 'commerce_product' entity access handler cache because
     // the 'commerce_product_variation' access handler delegates access to it.
     // @see \Drupal\commerce_product\ProductVariationAccessControlHandler::checkAccess()
     \Drupal::entityTypeManager()->getAccessControlHandler('commerce_product')->resetCache();
     return parent::entityAccess($entity, $operation, $account);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function getPatchDocument(): array {
+    $patch_document = parent::getPatchDocument();
+    unset($patch_document['data']['attributes']['sku']);
+    return $patch_document;
   }
 
   /**

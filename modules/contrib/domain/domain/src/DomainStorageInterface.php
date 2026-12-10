@@ -34,7 +34,7 @@ interface DomainStorageInterface extends ConfigEntityStorageInterface {
    * @return \Drupal\domain\DomainInterface[]
    *   An array of domain records.
    */
-  public function loadMultipleSorted(array $ids = NULL);
+  public function loadMultipleSorted(?array $ids = NULL);
 
   /**
    * Loads a domain record by hostname lookup.
@@ -46,6 +46,22 @@ interface DomainStorageInterface extends ConfigEntityStorageInterface {
    *   The domain record or NULL.
    */
   public function loadByHostname($hostname);
+
+  /**
+   * Loads all domain records matching a hostname.
+   *
+   * Unlike loadByHostname() which returns only the first match,
+   * this returns all domains sharing the given hostname. This is
+   * needed for path-prefix disambiguation when multiple domains
+   * use the same hostname.
+   *
+   * @param string $hostname
+   *   A hostname string, in the format example.com.
+   *
+   * @return \Drupal\domain\DomainInterface[]
+   *   An array of domain records, or empty if none match.
+   */
+  public function loadMultipleByHostname(string $hostname): array;
 
   /**
    * Returns the list of domains formatted for a form options list.

@@ -14,7 +14,7 @@ class WebformElementSubmissionViewsReplaceTest extends WebformElementBrowserTest
    *
    * @var array
    */
-  public static $modules = ['views', 'node', 'webform', 'webform_node'];
+  protected static $modules = ['views', 'node', 'webform', 'webform_node'];
 
   /**
    * Webforms to load.
@@ -26,7 +26,7 @@ class WebformElementSubmissionViewsReplaceTest extends WebformElementBrowserTest
   /**
    * Test webform submission views replace element.
    */
-  public function testSubmissionViewsReplace() {
+  public function testSubmissionViewsReplace(): void {
     $assert_session = $this->assertSession();
 
     // Check rendering.

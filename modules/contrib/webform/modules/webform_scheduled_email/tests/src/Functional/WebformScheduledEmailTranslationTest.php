@@ -17,12 +17,12 @@ class WebformScheduledEmailTranslationTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_scheduled_email', 'webform_scheduled_email_test_translation'];
+  protected static $modules = ['webform', 'webform_scheduled_email', 'webform_scheduled_email_test_translation'];
 
   /**
    * Tests webform schedule email handler translation.
    */
-  public function testWebformScheduledEmailTranslation() {
+  public function testWebformScheduledEmailTranslation(): void {
     $webform_schedule = Webform::load('test_handler_scheduled_translate');
 
     /** @var \Drupal\webform_scheduled_email\WebformScheduledEmailManagerInterface $scheduled_manager */

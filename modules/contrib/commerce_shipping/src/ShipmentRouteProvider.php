@@ -2,8 +2,8 @@
 
 namespace Drupal\commerce_shipping;
 
-use Drupal\commerce_shipping\Controller\ShipmentController;
 use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\commerce_shipping\Controller\ShipmentController;
 use Drupal\entity\Routing\AdminHtmlRouteProvider;
 use Symfony\Component\Routing\Route;
 
@@ -41,7 +41,7 @@ class ShipmentRouteProvider extends AdminHtmlRouteProvider {
         '_entity_form' => 'commerce_shipment.resend-confirmation',
         '_title_callback' => '\Drupal\Core\Entity\Controller\EntityController::title',
       ])
-      ->setRequirement('_entity_access', 'commerce_order.resend_receipt')
+      ->setRequirement('_entity_access', 'commerce_shipment.resend_confirmation')
       ->setRequirement('commerce_order', '\d+')
       ->setRequirement('commerce_shipment', '\d+')
       ->setOption('parameters', [

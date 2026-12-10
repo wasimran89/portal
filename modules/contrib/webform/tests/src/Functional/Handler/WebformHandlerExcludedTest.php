@@ -16,12 +16,12 @@ class WebformHandlerExcludedTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['block', 'webform'];
+  protected static $modules = ['block', 'webform'];
 
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
     $this->drupalPlaceBlock('local_actions_block');
   }
@@ -29,7 +29,7 @@ class WebformHandlerExcludedTest extends WebformBrowserTestBase {
   /**
    * Test excluded handlers.
    */
-  public function testExcludeHandlers() {
+  public function testExcludeHandlers(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalLogin($this->rootUser);

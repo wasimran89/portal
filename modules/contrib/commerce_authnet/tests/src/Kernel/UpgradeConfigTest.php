@@ -16,6 +16,7 @@ class UpgradeConfigTest extends KernelTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
+    'entity',
     'profile',
     'commerce',
     'commerce_price',
@@ -33,7 +34,7 @@ class UpgradeConfigTest extends KernelTestBase {
     $gateways = PaymentGateway::loadMultiple();
     $this->assertCount(1, $gateways);
 
-    $authnet_post_updates = $this->container->get('update.post_update_registry')->getModuleUpdateFunctions('commerce_authnet');
+    $authnet_post_updates = $this->container->get('update.post_update_registry')->getUpdateFunctions('commerce_authnet');
     $this->assertCount(2, $authnet_post_updates);
     foreach ($authnet_post_updates as $authnet_post_update) {
       $sandbox = [];
@@ -53,10 +54,6 @@ class UpgradeConfigTest extends KernelTestBase {
       'client_key' => '',
       'display_label' => 'Authorize.net',
       'payment_method_types' => ['credit_card'],
-      'cca_status' => FALSE,
-      'cca_api_id' => '',
-      'cca_org_unit_id' => '',
-      'cca_api_key' => '',
       'collect_billing_information' => TRUE,
       'enable_credit_card_icons' => TRUE,
     ], $gateway_configuration);
@@ -68,7 +65,7 @@ class UpgradeConfigTest extends KernelTestBase {
   public function testClientKeyMessage() {
     $this->installFixture(__DIR__ . '/../../fixtures/authorizenet-pre-acceptjs.php.gz');
     $results = [];
-    $authnet_post_updates = $this->container->get('update.post_update_registry')->getModuleUpdateFunctions('commerce_authnet');
+    $authnet_post_updates = $this->container->get('update.post_update_registry')->getUpdateFunctions('commerce_authnet');
     $this->assertCount(2, $authnet_post_updates);
     foreach ($authnet_post_updates as $authnet_post_update) {
       $sandbox = [];
@@ -85,7 +82,6 @@ class UpgradeConfigTest extends KernelTestBase {
       ]),
       $results[1]
     );
-
   }
 
   /**

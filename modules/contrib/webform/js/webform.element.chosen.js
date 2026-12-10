@@ -3,10 +3,7 @@
  * JavaScript behaviors for Chosen integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see https://harvesthq.github.io/chosen/options.html
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.chosen = Drupal.webform.chosen || {};
@@ -20,7 +17,7 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformChosen = {
-    attach: function (context) {
+    attach(context) {
       if (!$.fn.chosen) {
         return;
       }
@@ -46,9 +43,7 @@
         };
       }
 
-      $(context)
-        .find('select.js-webform-chosen, .js-webform-chosen select')
-        .once('webform-chosen')
+      $(once('webform-chosen', 'select.js-webform-chosen, .js-webform-chosen select', context))
         .each(function () {
           var $select = $(this);
           // Check for .chosen-enable to prevent the chosen.module and
@@ -76,13 +71,9 @@
           if ($select.data('limit')) {
             options.max_selected_options = $select.data('limit');
           }
-
-          // Remove required attribute from IE11 which breaks
-          // HTML5 clientside validation.
-          if (window.navigator.userAgent.indexOf('Trident/') !== -1
-            && $select.attr('multiple')
-            && $select.attr('required')) {
-            $select.removeAttr('required');
+          // Allow custom options.
+          if ($select.attr('data-options')) {
+            options = $.extend(true, options, JSON.parse($select.attr('data-options')));
           }
 
           $select.chosen(options);
@@ -101,4 +92,4 @@
     $chosen.trigger('chosen:updated');
   });
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

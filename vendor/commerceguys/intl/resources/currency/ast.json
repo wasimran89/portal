@@ -15,14 +15,15 @@
 	"ETB": {
 		"name": "Birr etíope"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "bolívar venezolanu"
 	},
 	"BOB": {
 		"name": "Bolivianu de Bolivia"
+	},
+	"XCG": {
+		"name": "Caribbean guilder",
+		"symbol": "Cg."
 	},
 	"GHS": {
 		"name": "cedi ghanianu"
@@ -163,9 +164,6 @@
 	"JMD": {
 		"name": "Dólar xamaicanu"
 	},
-	"ZWL": {
-		"name": "Dólar zimbabuanu (2009)"
-	},
 	"VND": {
 		"name": "dong vietnamín",
 		"symbol": "₫"
@@ -228,9 +226,6 @@
 	"PYG": {
 		"name": "guaraní paraguayu"
 	},
-	"ANG": {
-		"name": "Guílder de les Antilles Neerlandeses"
-	},
 	"PGK": {
 		"name": "kina papuana"
 	},
@@ -258,7 +253,7 @@
 	"HNL": {
 		"name": "Lempira hondurana"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "leone sierralleonés"
 	},
 	"MDL": {
@@ -266,9 +261,6 @@
 	},
 	"RON": {
 		"name": "Leu rumanu"
-	},
-	"BGN": {
-		"name": "Lev búlgaru"
 	},
 	"SZL": {
 		"name": "Lilangeni suazilandés"
@@ -348,9 +340,6 @@
 	},
 	"CUP": {
 		"name": "Pesu cubanu"
-	},
-	"CUC": {
-		"name": "Pesu cubanu convertible"
 	},
 	"DOP": {
 		"name": "Pesu dominicanu"
@@ -442,9 +431,6 @@
 	"UGX": {
 		"name": "Shilling ugandés"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "Sol peruanu"
 	},
@@ -468,9 +454,6 @@
 	},
 	"MNT": {
 		"name": "Tugrik mongol"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"VUV": {
 		"name": "vatu vanuatuanu"

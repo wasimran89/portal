@@ -3,10 +3,10 @@
 namespace Drupal\Tests\webform\Functional\Settings;
 
 use Drupal\Component\Utility\Html;
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\user\Entity\User;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for webform submission form draft.
@@ -25,7 +25,7 @@ class WebformSettingsDraftTest extends WebformBrowserTestBase {
   /**
    * Test webform submission form draft.
    */
-  public function testDraft() {
+  public function testDraft(): void {
     $assert_session = $this->assertSession();
 
     /** @var \Drupal\webform\WebformSubmissionStorageInterface $webform_submission_storage */

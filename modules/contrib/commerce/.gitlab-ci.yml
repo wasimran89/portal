@@ -1,0 +1,66 @@
+include:
+  ################
+  # DrupalCI includes:
+  # As long as you include this, any future includes added by the Drupal Association will be accessible to your pipelines automatically.
+  # View these include files at https://git.drupalcode.org/project/gitlab_templates/
+  ################
+  - project: $_GITLAB_TEMPLATES_REPO
+    ref: $_GITLAB_TEMPLATES_REF
+    file:
+      - '/includes/include.drupalci.main.yml'
+      # EXPERIMENTAL: For Drupal 7, remove the above line and uncomment the below.
+      # - '/includes/include.drupalci.main-d7.yml'
+      - '/includes/include.drupalci.variables.yml'
+      - '/includes/include.drupalci.workflows.yml'
+
+################
+# Pipeline configuration variables
+#
+# These are the variables provided to the Run Pipeline form that a user may want to override.
+#
+# Docs at https://git.drupalcode.org/project/gitlab_templates/-/blob/1.0.x/includes/include.drupalci.variables.yml
+################
+variables:
+  _PHPUNIT_CONCURRENT: "1"
+  _PHPUNIT_EXTRA: --verbose --suppress-deprecations
+  _CSPELL_IGNORE_PATHS: 'modules/tax/tests/fixtures/*, modules/promotion/tests/src/Kernel/PromotionMultilingualTest.php'
+  OPT_IN_TEST_CURRENT: '0'
+  OPT_IN_TEST_PREVIOUS_MAJOR: '1'
+  # Run the previous major (Drupal 10) jobs automatically, 2.x has no current major jobs.
+  _AUTORUN_PREVIOUS_MAJOR: 'all'
+  SKIP_COMPOSER_LINT: '1'
+  SKIP_PHPCS: '1'
+  SKIP_ESLINT: '1'
+  SKIP_CSPELL: '1'
+  SKIP_STYLELINT: '1'
+  RUN_JOB_UPGRADE_STATUS: '0'
+
+# Manually triggered job to test with the 2.0.x dev release of Address module.
+composer-address-dev:
+  extends: .composer-base
+  stage: build
+  variables:
+    DRUPAL_CORE: "10.6.x"
+    IGNORE_PROJECT_DRUPAL_CORE_VERSION: 1
+    PHP_VERSION: "8.3"
+    PHP_IMAGE_VARIANT: "ubuntu-apache"
+  dependencies: []
+  allow_failure: true
+  before_script:
+    - rm -f composer.json.orig
+    - cp -f composer.json composer.json.orig
+    - composer remove drupal/address --no-update
+    - composer require 'drupal/address:2.0.x-dev@dev' --no-update
+  after_script:
+    - composer show drupal/address
+  rules:
+    - when: manual
+      allow_failure: true
+
+phpunit-address-dev:
+  extends: .phpunit-base
+  stage: test
+  rules:
+    - when: on_success
+  needs:
+    - composer-address-dev

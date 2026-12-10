@@ -4,7 +4,6 @@ namespace Drupal\Tests\webform_attachment\Functional;
 
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform_attachment\Element\WebformAttachmentToken;
 
 /**
@@ -12,19 +11,19 @@ use Drupal\webform_attachment\Element\WebformAttachmentToken;
  *
  * @group webform_attachment
  */
-class WebformAttachmentTest extends WebformBrowserTestBase {
+class WebformAttachmentTest extends WebformAttachmentTestBase {
 
   /**
    * Modules to enable.
    *
    * @var array
    */
-  public static $modules = ['token', 'webform_attachment', 'webform_attachment_test'];
+  protected static $modules = ['token', 'webform_attachment', 'webform_attachment_test'];
 
   /**
    * Tests webform attachment.
    */
-  public function testWebformAttachment() {
+  public function testWebformAttachment(): void {
     global $base_url;
 
     $assert_session = $this->assertSession();
@@ -133,35 +132,6 @@ class WebformAttachmentTest extends WebformBrowserTestBase {
 <textfield>Some text</textfield>');
 
     /* ********************************************************************** */
-    // URL.
-    /* ********************************************************************** */
-
-    $webform_id = 'test_attachment_url';
-    $webform_attachment_url = Webform::load('test_attachment_url');
-
-    $sid = $this->postSubmissionTest($webform_attachment_url);
-
-    // Check that both attachments are displayed on the results page.
-    $this->drupalGet('/admin/structure/webform/manage/test_attachment_url/results/submissions');
-    $assert_session->responseContains('<td><a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_url/MAINTAINERS.txt">MAINTAINERS.txt</a></td>');
-    $assert_session->responseContains('<td><a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_path/durpalicon.png">durpalicon.png</a></td>');
-    $assert_session->responseContains('<td><a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_url_download/MAINTAINERS.txt">Download</a></td>');
-
-    // Check that only the download attachment is displayed on
-    // the submission page.
-    $this->drupalGet("/admin/structure/webform/manage/test_attachment_url/submission/$sid");
-    $assert_session->responseNotContains('<a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_url/MAINTAINERS.txt">MAINTAINERS.txt</a>');
-    $assert_session->responseNotContains('<a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_path/durpalicon.png">durpalicon.png</a>');
-    $assert_session->responseContains('<a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_url_download/MAINTAINERS.txt">Download</a>');
-
-    $assert_session->responseNotContains('<a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_url/MAINTAINERS.txt">MAINTAINERS.txt</a>');
-    $assert_session->responseContains('<a href="' . $base_url . '/webform/' . $webform_id . '/submissions/' . $sid . '/attachment/webform_attachment_url_download/MAINTAINERS.txt">Download</a>');
-
-    // Check the attachment's content.
-    $this->drupalGet("/webform/$webform_id/submissions/$sid/attachment/webform_attachment_url_download/MAINTAINERS.txt");
-    $assert_session->responseContains('https://www.drupal.org/contribute');
-
-    /* ********************************************************************** */
     // Access.
     /* ********************************************************************** */
 
@@ -233,11 +203,11 @@ class WebformAttachmentTest extends WebformBrowserTestBase {
     // Sanitize.
     /* ********************************************************************** */
 
-    $webform_attachment_santize = Webform::load('test_attachment_sanitize');
+    $webform_attachment_sanitize = Webform::load('test_attachment_sanitize');
 
-    $sid = $this->postSubmissionTest($webform_attachment_santize, ['textfield' => 'Some text!@#$%^&*)']);
+    $sid = $this->postSubmissionTest($webform_attachment_sanitize, ['textfield' => 'Some text!@#$%^&*)']);
     $webform_submission = WebformSubmission::load($sid);
-    $element = $webform_attachment_santize->getElement('webform_attachment_token');
+    $element = $webform_attachment_sanitize->getElement('webform_attachment_token');
     $this->assertEquals(WebformAttachmentToken::getFileName($element, $webform_submission), 'some-text.txt');
 
     /* ********************************************************************** */
@@ -250,12 +220,12 @@ class WebformAttachmentTest extends WebformBrowserTestBase {
     // Check that attachment is enabled.
     $this->postSubmission($webform_attachment_states, ['attach' => TRUE]);
     $sent_email = $this->getLastEmail();
-    $this->assert(isset($sent_email['params']['attachments'][0]), 'Attachment enabled via #states');
+    $this->assertTrue(isset($sent_email['params']['attachments'][0]), 'Attachment enabled via #states');
 
     // Check that attachment is disabled.
     $this->postSubmission($webform_attachment_states, ['attach' => FALSE]);
     $sent_email = $this->getLastEmail();
-    $this->assert(!isset($sent_email['params']['attachments'][0]), 'Attachment disabled via #states');
+    $this->assertFalse(isset($sent_email['params']['attachments'][0]), 'Attachment disabled via #states');
   }
 
 }

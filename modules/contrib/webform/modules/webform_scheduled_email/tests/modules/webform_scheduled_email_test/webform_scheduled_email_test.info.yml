@@ -1,13 +1,12 @@
 name: 'Webform Scheduled Email test'
 type: module
 description: 'Support module for webform schedule email testing.'
-package: 'Webform Testing'
-core_version_requirement: ^8.8 || ^9
+package: Testing
 dependencies:
   - 'webform:webform'
   - 'webform:webform_scheduled_email'
 
-# Information added by Drupal.org packaging script on 2023-01-12
-version: '6.1.4'
+# Information added by Drupal.org packaging script on 2026-12-09
+version: '6.3.2'
 project: 'webform'
-datestamp: 1673535473
+datestamp: 1796837465

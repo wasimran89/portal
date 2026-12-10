@@ -2,14 +2,15 @@
 
 namespace Drupal\Tests\domain\Functional;
 
-use Drupal\Core\Session\AccountInterface;
 use Drupal\Component\Utility\Crypt;
+use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\BrowserTestBase;
-use Drupal\domain\DomainInterface;
 use Drupal\Tests\domain\Traits\DomainTestTrait;
+use Drupal\domain\DomainInterface;
+use Drupal\node\Entity\NodeType;
 
 /**
- * Class DomainTestBase.
+ * Base test class for Domain.
  *
  * @package Drupal\Tests\domain\Functional
  */
@@ -42,13 +43,53 @@ abstract class DomainTestBase extends BrowserTestBase {
   protected function setUp(): void {
     parent::setUp();
 
+    // The Standard install profile no longer creates the Page and Article
+    // content types as of Drupal 11.4, so create them when missing to keep
+    // the tests working regardless of the installed core version.
+    $this->ensureContentTypes();
+
     // Set the base hostname for domains.
-    $this->baseHostname = \Drupal::entityTypeManager()->getStorage('domain')->createHostname();
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
+    $storage = \Drupal::entityTypeManager()->getStorage('domain');
+    $this->baseHostname = $storage->createHostname();
 
     // Ensure that $this->baseTLD is set.
     $this->setBaseDomain();
 
-    $this->database = $this->getDatabaseConnection();
+    $this->database = \Drupal::database();
+  }
+
+  /**
+   * Ensures the Page and Article content types exist.
+   *
+   * Drupal 11.4 removed these content types from the Standard install profile.
+   * Creating them here when they are missing keeps the tests profile-agnostic
+   * and compatible with both older and newer core versions.
+   */
+  protected function ensureContentTypes(): void {
+    $types = [
+      'page' => 'Basic page',
+      'article' => 'Article',
+    ];
+    $module_handler = $this->container->get('module_handler');
+    foreach ($types as $type => $name) {
+      if (NodeType::load($type) !== NULL) {
+        continue;
+      }
+      $this->drupalCreateContentType(['type' => $type, 'name' => $name]);
+
+      // The domain_access and domain_source node_type_insert hooks attach their
+      // fields while the content type is being created, before its default form
+      // display exists, so the fields are not placed on the node form. The form
+      // display now exists (created with the body field), so re-confirm the
+      // fields to place them on it.
+      if ($module_handler->moduleExists('domain_access')) {
+        $this->container->get('domain_access.helper')->confirmFields('node', $type);
+      }
+      if ($module_handler->moduleExists('domain_source')) {
+        $this->container->get('domain_source.helper')->confirmFields('node', $type);
+      }
+    }
   }
 
   /**
@@ -80,7 +121,7 @@ abstract class DomainTestBase extends BrowserTestBase {
    *   TRUE if link is absent, or FALSE.
    */
   public function findNoLink($locator) {
-    return empty($this->getSession()->getPage()->hasLink($locator));
+    return $this->getSession()->getPage()->hasLink($locator) === FALSE;
   }
 
   /**
@@ -101,13 +142,9 @@ abstract class DomainTestBase extends BrowserTestBase {
    *
    * @param string $locator
    *   Input id, name or label.
-   *
-   * @return \Behat\Mink\Element\NodeElement|null
-   *   The input field element.
    */
   public function findNoField($locator) {
-    return $this->assertSession()->fieldNotExists($locator);
-    ;
+    $this->assertSession()->fieldNotExists($locator);
   }
 
   /**
@@ -202,8 +239,8 @@ abstract class DomainTestBase extends BrowserTestBase {
    * @return bool
    *   TRUE if a given user account is logged in, or FALSE.
    */
-  protected function drupalUserIsLoggedIn(AccountInterface $account) {
-    // @TODO: This is a temporary hack for the test login fails when setting $cookie_domain.
+  protected function drupalUserIsLoggedIn(AccountInterface $account): bool {
+    // @todo This is a temporary hack for the test login fails when setting $cookie_domain.
     if (!isset($account->session_id)) {
       return (bool) $account->id();
     }
@@ -224,17 +261,16 @@ abstract class DomainTestBase extends BrowserTestBase {
     // Due to a quirk in session handling that we cannot directly access, it
     // works if we login, then logout, and then login to a specific domain.
     $this->drupalLogin($account);
-    if ($this->loggedInUser) {
+    if ($this->loggedInUser !== FALSE) {
       $this->drupalLogout();
     }
 
     // Login.
-    $url = $domain->getPath() . 'user/login';
     $this->submitForm([
       'name' => $account->getAccountName(),
       // @phpstan-ignore-next-line
       'pass' => $account->passRaw,
-    ], t('Log in'));
+    ], 'Log in');
 
     // @see BrowserTestBase::drupalUserIsLoggedIn()
     // @phpstan-ignore-next-line

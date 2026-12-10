@@ -2,7 +2,7 @@ domain_alias.admin:
   path: '/admin/config/domain/alias/{domain}'
   defaults:
     _controller: '\Drupal\domain_alias\Controller\DomainAliasController::listing'
-    _title: 'Domain aliases'
+    _title_callback: '\Drupal\domain_alias\Controller\DomainAliasController::listingTitle'
     _title_context: 'With modules'
   requirements:
     _entity_access: domain.update

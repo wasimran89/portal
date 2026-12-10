@@ -9,7 +9,9 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Url;
 use Drupal\webform\Plugin\WebformHandlerInterface;
+use Drupal\webform\Utility\WebformElementHelper;
 use Drupal\webform\WebformMessageManagerInterface;
+use Drupal\webform\WebformPathAliasManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -39,6 +41,11 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
   protected $themeManager;
 
   /**
+   * The Webform path alias service.
+   */
+  protected WebformPathAliasManagerInterface $pathAliasManager;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
@@ -46,7 +53,26 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
     $instance->messageManager = $container->get('webform.message_manager');
     $instance->thirdPartySettingsManager = $container->get('webform.third_party_settings_manager');
     $instance->themeManager = $container->get('webform.theme_manager');
+    $instance->pathAliasManager = $container->get('webform.path_alias_manager');
     return $instance;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function validateForm(array &$form, FormStateInterface $form_state): void {
+    parent::validateForm($form, $form_state);
+
+    if (!$this->moduleHandler->moduleExists('path') ||
+      $this->config('webform.settings')->get('settings.default_page') === FALSE ||
+      !$form_state->getValue('page')) {
+      return;
+    }
+
+    $conflict = $this->pathAliasManager->findConflictForSettings($this->entity->id(), $form_state->getValue('page_submit_path') ?: '', $form_state->getValue('page_confirm_path') ?: '');
+    if ($conflict) {
+      $form_state->setError($form['page_settings'][$conflict['setting']], $this->t('The URL alias %alias is already in use by another page.', ['%alias' => $conflict['alias']]));
+    }
   }
 
   /**
@@ -89,13 +115,15 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
     ];
     /** @var \Drupal\webform\WebformEntityStorageInterface $webform_storage */
     $webform_storage = $this->entityTypeManager->getStorage('webform');
-    $form['general_settings']['category'] = [
+    $form['general_settings']['categories'] = [
       '#type' => 'webform_select_other',
-      '#title' => $this->t('Category'),
-      '#options' => $webform_storage->getCategories(),
-      '#empty_option' => $this->t('- None -'),
-      '#default_value' => $webform->get('category'),
+      '#title' => $this->t('Categories'),
+      '#options' => $webform_storage->getCategories(NULL, TRUE),
+      '#multiple' => TRUE,
+      '#select2' => TRUE,
+      '#default_value' => $webform->get('categories'),
     ];
+    WebformElementHelper::process($form['general_settings']['categories']);
     $form['general_settings']['template'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Allow this webform to be used as a template'),
@@ -219,8 +247,8 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
         '#type' => 'textfield',
         '#title' => $this->t('Webform URL alias'),
         '#description' => $this->t('Optionally specify an alternative URL by which the webform submit page can be accessed. Any value entered here will overwrite ALL aliases you may have created for this form via the <a href=":path_alias">path</a> module.', $t_args)
-           . ' ' . $this->t('The URL alias has to start with a slash and cannot end with a slash.'),
-       '#pattern' => '^/.+(?<!/)$',
+        . ' ' . $this->t('The URL alias has to start with a slash and cannot end with a slash.'),
+        '#pattern' => '^/.+(?<!/)$',
         '#default_value' => $settings['page_submit_path'],
         '#states' => [
           'visible' => [
@@ -232,8 +260,8 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
         '#type' => 'textfield',
         '#title' => $this->t('Confirmation page URL alias'),
         '#description' => $this->t('Optionally specify an alternative URL by which the webform confirmation page can be accessed.', $t_args)
-           . ' ' . $this->t('The URL alias has to start with a slash and cannot end with a slash.'),
-       '#pattern' => '^/.+(?<!/)$',
+        . ' ' . $this->t('The URL alias has to start with a slash and cannot end with a slash.'),
+        '#pattern' => '^/.+(?<!/)$',
         '#default_value' => $settings['page_confirm_path'],
         '#states' => [
           'visible' => [
@@ -388,24 +416,31 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
         '#title' => $this->t('Dialog settings'),
         '#description' => $this->t('Below are links and code snippets that can be inserted into your website to open this form in a modal dialog.'),
         '#open' => TRUE,
-        'table' => [
-          '#type' => 'table',
-          '#header' => [
-            ['data' => $this->t('Title'), 'width' => '10%', 'class' => [RESPONSIVE_PRIORITY_LOW]],
-            ['data' => $this->t('Dimensions'), 'width' => '10%', 'class' => [RESPONSIVE_PRIORITY_LOW]],
-            ['data' => $this->t('Example'), 'width' => '10%', 'class' => [RESPONSIVE_PRIORITY_LOW]],
-            ['data' => $this->t('Source'), 'width' => '70%'],
-          ],
-          '#rows' => $rows,
+      ];
+      if (!$settings['page']) {
+        $form['dialog_settings']['page_warning'] = [
+          '#type' => 'webform_message',
+          '#message_type' => 'warning',
+          '#message_message' => $this->t('You must allow users to post submissions from a dedicated URL to use open this webform is a dialog.'),
+        ];
+      }
+      $form['dialog_settings']['table'] = [
+        '#type' => 'table',
+        '#header' => [
+          ['data' => $this->t('Title'), 'width' => '10%', 'class' => [RESPONSIVE_PRIORITY_LOW]],
+          ['data' => $this->t('Dimensions'), 'width' => '10%', 'class' => [RESPONSIVE_PRIORITY_LOW]],
+          ['data' => $this->t('Example'), 'width' => '10%', 'class' => [RESPONSIVE_PRIORITY_LOW]],
+          ['data' => $this->t('Source'), 'width' => '70%'],
         ],
+        '#rows' => $rows,
       ];
 
       $form['dialog_settings']['form_prepopulate_source_entity'] = [
         '#type' => 'checkbox',
         '#title' => $this->t('Allow (dialog) source entity to be populated using query string parameters'),
         '#description' => $this->t("If checked, source entity can be populated using query string parameters.") .
-          '<br/><br/>' . $this->t("For example, appending <code>?source_entity_type=node&source_entity_id=1</code> to a webform's URL would set a submission's 'Submitted to' value to 'node:1'.") .
-          '<br/><br/>' . $this->t("You can also append <code>?source_entity_type=ENTITY_TYPE&amp;source_entity_id=ENTITY_ID</code> and the <code>ENTITY_TYPE</code> and <code>ENTITY_ID</code> parameters will automatically be replaced based on the current page's source entity."),
+        '<br/><br/>' . $this->t("For example, appending <code>?source_entity_type=node&source_entity_id=1</code> to a webform's URL would set a submission's 'Submitted to' value to 'node:1'.") .
+        '<br/><br/>' . $this->t("You can also append <code>?source_entity_type=ENTITY_TYPE&amp;source_entity_id=ENTITY_ID</code> and the <code>ENTITY_TYPE</code> and <code>ENTITY_ID</code> parameters will automatically be replaced based on the current page's source entity."),
         '#return_value' => TRUE,
         '#default_value' => $settings['form_prepopulate_source_entity'],
       ];
@@ -561,7 +596,7 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
       $values['id'],
       $values['title'],
       $values['description'],
-      $values['category'],
+      $values['categories'],
       $values['weight'],
       $values['template'],
       $values['uid']
@@ -575,7 +610,7 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
     $webform_storage = $this->entityTypeManager->getStorage('webform');
     $webform_storage->resetCategoriesCache();
 
-    parent::save($form, $form_state);
+    return parent::save($form, $form_state);
   }
 
   /**
@@ -587,7 +622,7 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
    * @return array
    *   A renderable array containing dialog source
    */
-  protected function buildDialogSource(array $link) {
+  protected function buildDialogSource(array $link): array {
     $source_entity_link = $link;
     $source_entity_link['#url'] = clone $source_entity_link['#url'];
     $source_entity_link['#url']->setOption('query', ['source_entity_type' => 'ENTITY_TYPE', 'source_entity_id' => 'ENTITY_ID']);
@@ -597,7 +632,7 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
         'webform' => [
           '#theme' => 'webform_codemirror',
           '#type' => 'html',
-          '#code' => (string) \Drupal::service('renderer')->renderPlain($link),
+          '#code' => (string) \Drupal::service('renderer')->renderInIsolation($link),
           '#suffix' => '<br/>',
         ],
         'source_entity' => [
@@ -612,7 +647,7 @@ class WebformEntitySettingsGeneralForm extends WebformEntitySettingsBaseForm {
             'link' => [
               '#theme' => 'webform_codemirror',
               '#type' => 'html',
-              '#code' => (string) \Drupal::service('renderer')->renderPlain($source_entity_link),
+              '#code' => (string) \Drupal::service('renderer')->renderInIsolation($source_entity_link),
             ],
           ],
         ],

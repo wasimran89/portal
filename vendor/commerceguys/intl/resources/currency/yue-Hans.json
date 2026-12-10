@@ -64,9 +64,6 @@
 	"BMD": {
 		"name": "百慕达币"
 	},
-	"BGN": {
-		"name": "保加利亚新列弗"
-	},
 	"KPW": {
 		"name": "北韩圆"
 	},
@@ -147,9 +144,6 @@
 		"name": "格瑞那达元",
 		"symbol": "EC$"
 	},
-	"CUC": {
-		"name": "古巴可转换披索"
-	},
 	"CUP": {
 		"name": "古巴披索"
 	},
@@ -166,9 +160,6 @@
 		"name": "韩圆",
 		"symbol": "￦"
 	},
-	"ANG": {
-		"name": "荷属安地列斯盾"
-	},
 	"HNL": {
 		"name": "洪都拉斯伦皮拉"
 	},
@@ -184,6 +175,10 @@
 	"CAD": {
 		"name": "加币",
 		"symbol": "CA$"
+	},
+	"XCG": {
+		"name": "加勒比盾",
+		"symbol": "Cg."
 	},
 	"GHS": {
 		"name": "迦纳塞地"
@@ -323,11 +318,11 @@
 	},
 	"CNY": {
 		"name": "人民币",
-		"symbol": "￥"
+		"symbol": "CN¥"
 	},
 	"JPY": {
 		"name": "日圆",
-		"symbol": "JP¥"
+		"symbol": "¥"
 	},
 	"SEK": {
 		"name": "瑞典克朗"
@@ -356,7 +351,7 @@
 	"SHP": {
 		"name": "圣赫勒拿镑"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "狮子山利昂"
 	},
 	"SZL": {
@@ -419,8 +414,8 @@
 	"WST": {
 		"name": "西萨摩亚塔拉"
 	},
-	"ZWL": {
-		"name": "辛巴威元 (2009)"
+	"ZWG": {
+		"name": "辛巴威金"
 	},
 	"SGD": {
 		"name": "新加坡币"
@@ -486,14 +481,5 @@
 	},
 	"CLP": {
 		"name": "智利披索"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	}
 }

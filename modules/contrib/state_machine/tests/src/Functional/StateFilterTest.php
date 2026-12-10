@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\state_machine\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\entity_test\Entity\EntityTestWithBundle;
 use Drupal\Tests\BrowserTestBase;
 
@@ -10,6 +12,8 @@ use Drupal\Tests\BrowserTestBase;
  *
  * @group state_machine
  */
+#[Group('state_machine')]
+#[RunTestsInSeparateProcesses]
 class StateFilterTest extends BrowserTestBase {
 
   /**
@@ -71,7 +75,7 @@ class StateFilterTest extends BrowserTestBase {
       'completed' => 'Completed',
       'canceled' => 'Canceled',
     ];
-    $elements = $this->xpath('//select[@name="field_state_value"]/option');
+    $elements = $this->getSession()->getPage()->findAll('xpath', '//select[@name="field_state_value"]/option');
     $found_options = [];
     foreach ($elements as $element) {
       $found_options[$element->getValue()] = $element->getText();

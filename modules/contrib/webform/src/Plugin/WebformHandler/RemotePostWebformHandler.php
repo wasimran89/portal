@@ -3,14 +3,15 @@
 namespace Drupal\webform\Plugin\WebformHandler;
 
 use Drupal\Component\Render\MarkupInterface;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Component\Utility\Html;
+use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Ajax\AjaxResponse;
 use Drupal\Core\Ajax\RedirectCommand;
 use Drupal\Core\EventSubscriber\MainContentViewSubscriber;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\Core\Routing\TrustedRedirectResponse;
-use Drupal\Core\Serialization\Yaml;
-use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 use Drupal\file\Entity\File;
 use Drupal\webform\Element\WebformMessage;
@@ -20,21 +21,24 @@ use Drupal\webform\Plugin\WebformElement\WebformCompositeBase;
 use Drupal\webform\Plugin\WebformElement\WebformManagedFileBase;
 use Drupal\webform\Plugin\WebformElementInterface;
 use Drupal\webform\Plugin\WebformHandlerBase;
+use Drupal\webform\Utility\WebformYaml;
 use Drupal\webform\WebformInterface;
 use Drupal\webform\WebformMessageManagerInterface;
 use Drupal\webform\WebformSubmissionInterface;
 use GuzzleHttp\Exception\RequestException;
+use GuzzleHttp\Exception\TransferException;
+use GuzzleHttp\RequestOptions;
 use Psr\Http\Message\ResponseInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Webform submission remote post handler.
+ * Webform submission remote HTTP operation handler.
  *
  * @WebformHandler(
  *   id = "remote_post",
- *   label = @Translation("Remote post"),
+ *   label = @Translation("Remote HTTP Operations"),
  *   category = @Translation("External"),
- *   description = @Translation("Posts webform submissions to a URL."),
+ *   description = @Translation("Execute HTTP operation <small>(GET, POST, PUT, or PATCH request methods)</small> to a URL, (optionally) including the webform submissions."),
  *   cardinality = \Drupal\webform\Plugin\WebformHandlerInterface::CARDINALITY_UNLIMITED,
  *   results = \Drupal\webform\Plugin\WebformHandlerInterface::RESULTS_PROCESSED,
  *   submission = \Drupal\webform\Plugin\WebformHandlerInterface::SUBMISSION_OPTIONAL,
@@ -42,6 +46,38 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * )
  */
 class RemotePostWebformHandler extends WebformHandlerBase {
+
+  /**
+   * Request options that must never be passed through custom configuration.
+   */
+  protected const BLOCKED_CUSTOM_OPTIONS = [
+    // Writes the response to a local file chosen by the handler configuration.
+    'sink',
+    // Legacy name for sink; block it for compatibility with older handlers.
+    'save_to',
+    // Routes the request through a proxy instead of the configured URL alone.
+    'proxy',
+    // Overrides low-level cURL settings, including request routing and TLS.
+    'curl',
+    // Replaces the HTTP request handler and bypasses its normal controls.
+    'handler',
+    // Overrides PHP stream settings, including proxy and TLS configuration.
+    'stream_context',
+    // Writes cURL's verbose log, including request headers, to the response.
+    'debug',
+    // Invoke PHP callables supplied in the request configuration.
+    'on_headers',
+    'on_stats',
+    'on_trailers',
+    'progress',
+  ];
+
+  /**
+   * The current user.
+   *
+   * @var \Drupal\Core\Session\AccountProxyInterface
+   */
+  protected $currentUser;
 
   /**
    * The module handler.
@@ -102,7 +138,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
   /**
    * List of unsupported webform submission properties.
    *
-   * The below properties will not being included in a remote post.
+   * The below properties will not being included in a remote HTTP operation.
    *
    * @var array
    */
@@ -116,6 +152,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->moduleHandler = $container->get('module_handler');
+    $instance->currentUser = $container->get('current_user');
     $instance->httpClient = $container->get('http_client');
     $instance->tokenManager = $container->get('webform.token_manager');
     $instance->messageManager = $container->get('webform.message_manager');
@@ -166,6 +203,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       'method' => 'POST',
       'type' => 'x-www-form-urlencoded',
       'excluded_data' => $excluded_data,
+      'check_access' => FALSE,
       'custom_data' => '',
       'custom_options' => '',
       'file_data' => TRUE,
@@ -197,6 +235,21 @@ class RemotePostWebformHandler extends WebformHandlerBase {
    */
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     $webform = $this->getWebform();
+    $has_remote_post_urls_access = $this->currentUser->hasPermission('administer webform remote post urls') || $this->currentUser->hasPermission('administer webform');
+
+    if (!$has_remote_post_urls_access) {
+      // Add a message container to ensure the message comes immediately
+      // after the general settings.
+      // @see \Drupal\webform\Utility\WebformFormHelper::buildTabs
+      $form['messages'] = [
+        '#type' => 'container',
+      ];
+      $form['messages']['remote_post_urls_access'] = [
+        '#type' => 'webform_message',
+        '#message_message' => $this->t('You do not have permission to edit remote post URLs. Contact an administrator for access.'),
+        '#message_type' => 'warning',
+      ];
+    }
 
     // States.
     $states = [
@@ -243,7 +296,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       $t_args = [
         '@state' => $state_item['state'],
         '@title' => $state_item['label'],
-        '@url' => 'http://www.mycrm.com/form_' . $state . '_handler.php',
+        '@url' => 'https://www.mycrm.com/form_' . $state . '_handler.php',
       ];
       $form[$state] = [
         '#type' => 'details',
@@ -259,6 +312,13 @@ class RemotePostWebformHandler extends WebformHandlerBase {
         '#required' => ($state === WebformSubmissionInterface::STATE_COMPLETED),
         '#maxlength' => NULL,
         '#default_value' => $this->configuration[$state_url],
+        '#access' => $has_remote_post_urls_access,
+      ];
+      $form[$state][$state_url . '_item'] = [
+        '#type' => 'item',
+        '#title' => $this->t('@title URL', $t_args),
+        '#markup' => Html::escape($this->configuration[$state_url]),
+        '#access' => !$has_remote_post_urls_access,
       ];
       $form[$state][$state_custom_data] = [
         '#type' => 'webform_codemirror',
@@ -323,14 +383,14 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       '#type' => 'checkbox',
       '#title' => $this->t('Cast posted element value and custom data'),
       '#description' => $this->t('If checked, posted element values will be cast to integers, floats, and booleans as needed. Custom data can be cast by placing the desired type in parentheses before the value or token. (i.e. "(int) [webform_submission:value:total]" or "(int) 100")') .
-        '<br/>' .
-        '<br/>' .
-        $this->t('For custom data, the casts allowed are:') .
-        '<ul>' .
-        '<li>' . $this->t('@cast - cast to @type', ['@cast' => '(int), (integer)', '@type' => 'integer']) . '</li>' .
-        '<li>' . $this->t('@cast - cast to @type', ['@cast' => '(float), (double), (real)', '@type' => 'float']) . '</li>' .
-        '<li>' . $this->t('@cast - cast to @type', ['@cast' => '(bool), (boolean)', '@type' => 'boolean']) . '</li>' .
-        '</ul>',
+      '<br/>' .
+      '<br/>' .
+      $this->t('For custom data, the casts allowed are:') .
+      '<ul>' .
+      '<li>' . $this->t('@cast - cast to @type', ['@cast' => '(int)', '@type' => 'integer']) . '</li>' .
+      '<li>' . $this->t('@cast - cast to @type', ['@cast' => '(float)', '@type' => 'float']) . '</li>' .
+      '<li>' . $this->t('@cast - cast to @type', ['@cast' => '(bool)', '@type' => 'boolean']) . '</li>' .
+      '</ul>',
       '#return_value' => TRUE,
       '#default_value' => $this->configuration['cast'],
     ];
@@ -338,15 +398,16 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       '#type' => 'webform_codemirror',
       '#mode' => 'yaml',
       '#title' => $this->t('Custom data'),
-      '#description' => $this->t('Enter custom data that will be included in all remote post requests.'),
+      '#description' => $this->t('Enter custom data that will be included in all remote CRUD requests.'),
       '#default_value' => $this->configuration['custom_data'],
     ];
     $form['additional']['custom_options'] = [
       '#type' => 'webform_codemirror',
       '#mode' => 'yaml',
       '#title' => $this->t('Custom options'),
-      '#description' => $this->t('Enter custom <a href=":href">request options</a> that will be used by the Guzzle HTTP client. Request options can include custom headers.', [':href' => 'http://docs.guzzlephp.org/en/stable/request-options.html']),
+      '#description' => $this->t('Enter custom <a href=":href">request options</a> that will be used by the Guzzle HTTP client. Request options can include custom headers.', [':href' => 'https://docs.guzzlephp.org/en/stable/request-options.html']),
       '#default_value' => $this->configuration['custom_options'],
+      '#access' => $has_remote_post_urls_access,
     ];
     $form['additional']['message'] = [
       '#type' => 'webform_html_editor',
@@ -378,6 +439,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
             '401' => $this->t('401 Unauthorized'),
             '403' => $this->t('403 Forbidden'),
             '404' => $this->t('404 Not Found'),
+            '444' => $this->t('444 No Response'),
             '500' => $this->t('500 Internal Server Error'),
             '502' => $this->t('502 Bad Gateway'),
             '503' => $this->t('503 Service Unavailable'),
@@ -412,6 +474,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       '#description' => $this->t('If checked, posted submissions will be displayed onscreen to all users.'),
       '#return_value' => TRUE,
       '#default_value' => $this->configuration['debug'],
+      '#access' => $has_remote_post_urls_access,
     ];
 
     // Submission data.
@@ -456,10 +519,55 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       '#required' => TRUE,
       '#default_value' => $this->configuration['excluded_data'],
     ];
+    $form['submission_data']['check_access'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Check if an element is displayed'),
+      '#description' => $this->t("If checked, elements with 'Display element' unchecked (i.e., <code>'#access': false</code> will not be included in the request data."),
+      '#default_value' => $this->configuration['check_access'],
+      '#return_value' => TRUE,
+    ];
 
     $this->elementTokenValidate($form);
 
     return $this->setSettingsParents($form);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function validateConfigurationForm(array &$form, FormStateInterface $form_state): void {
+    parent::validateConfigurationForm($form, $form_state);
+
+    $custom_options_element = NestedArray::getValue($form, ['settings', 'additional', 'custom_options']);
+    // Users without access to this field cannot change its stored value.
+    if (isset($custom_options_element['#access']) && $custom_options_element['#access'] === FALSE) {
+      return;
+    }
+    if ($form_state->getError($custom_options_element) !== NULL) {
+      return;
+    }
+
+    // Validate custom options against blocked options and supported Guzzle request options.
+    $value = $form_state->getValue('custom_options');
+    $options = WebformYaml::decode($value);
+
+    $invalid = array_intersect(
+      array_keys($options),
+      self::BLOCKED_CUSTOM_OPTIONS,
+    );
+    // @see https://docs.guzzlephp.org/en/stable/request-options.html
+    $supported = (new \ReflectionClass(RequestOptions::class))->getConstants();
+    $invalid = array_merge(
+      $invalid,
+      array_diff(array_keys($options), $supported),
+    );
+    if (is_array($options['allow_redirects'] ?? NULL) && array_key_exists('on_redirect', $options['allow_redirects'])) {
+      $invalid[] = 'allow_redirects.on_redirect';
+    }
+    $invalid = array_unique($invalid);
+    if ($invalid) {
+      $form_state->setErrorByName('custom_options', $this->t('Unsupported custom options: @options.', ['@options' => implode(', ', $invalid)]));
+    }
   }
 
   /**
@@ -489,7 +597,9 @@ class RemotePostWebformHandler extends WebformHandlerBase {
   }
 
   /**
-   * Execute a remote post.
+   * Execute a remote HTTP operation.
+   *
+   * Executes a remote HTTP operation with the selected request method.
    *
    * @param string $state
    *   The state of the webform submission.
@@ -515,6 +625,8 @@ class RemotePostWebformHandler extends WebformHandlerBase {
     // Get request options with tokens replaced.
     $request_options = (!empty($this->configuration['custom_options'])) ? Yaml::decode($this->configuration['custom_options']) : [];
     $request_options = $this->replaceTokens($request_options, $webform_submission);
+    $request_options = array_diff_key($request_options, array_flip(self::BLOCKED_CUSTOM_OPTIONS));
+    NestedArray::unsetValue($request_options, ['allow_redirects', 'on_redirect']);
 
     try {
       if ($request_method === 'GET') {
@@ -529,8 +641,13 @@ class RemotePostWebformHandler extends WebformHandlerBase {
         $response = $this->httpClient->$method($request_url, $request_options);
       }
     }
-    catch (RequestException $request_exception) {
-      $response = $request_exception->getResponse();
+    catch (TransferException $request_exception) {
+      if ($request_exception instanceof RequestException) {
+        $response = $request_exception->getResponse();
+      }
+      else {
+        $response = NULL;
+      }
 
       // Encode HTML entities to prevent broken markup from breaking the page.
       $message = $request_exception->getMessage();
@@ -542,7 +659,8 @@ class RemotePostWebformHandler extends WebformHandlerBase {
 
     // Display submission exception if response code is not 2xx.
     if ($this->responseHasError($response)) {
-      $message = $this->t('Remote post request return @status_code status code.', ['@status_code' => $response->getStatusCode()]);
+      $t_args = ['@status_code' => $this->getStatusCode($response)];
+      $message = $this->t('Remote CRUD request return @status_code status code.', $t_args);
       $this->handleError($state, $message, $request_url, $request_method, $request_type, $request_options, $response);
       return;
     }
@@ -551,22 +669,72 @@ class RemotePostWebformHandler extends WebformHandlerBase {
     }
 
     // If debugging is enabled, display the request and response.
-    $this->debug($this->t('Remote post successful!'), $state, $request_url, $request_method, $request_type, $request_options, $response, 'warning');
+    $this->debug($this->t('Remote HTTP operation successful!'), $state, $request_url, $request_method, $request_type, $request_options, $response, 'warning');
 
-    // Replace [webform:handler] tokens in submission data.
-    // Data structured for [webform:handler:remote_post:completed:key] tokens.
-    $submission_data = $webform_submission->getData();
-    $submission_has_token = (strpos(print_r($submission_data, TRUE), '[webform:handler:' . $this->getHandlerId() . ':') !== FALSE) ? TRUE : FALSE;
-    if ($submission_has_token) {
-      $response_data = $this->getResponseData($response);
-      $token_data = ['webform_handler' => [$this->getHandlerId() => [$state => $response_data]]];
-      $submission_data = $this->replaceTokens($submission_data, $webform_submission, $token_data);
-      $webform_submission->setData($submission_data);
-      // Resave changes to the submission data without invoking any hooks
-      // or handlers.
-      if ($this->isResultsEnabled()) {
-        $webform_submission->resave();
+    $this->replaceHandlerTokens($state, $response, $webform_submission);
+  }
+
+  /**
+   * Replaces configured handler response tokens in submission values.
+   *
+   * @param string $state
+   *   The state of the webform submission.
+   * @param \Psr\Http\Message\ResponseInterface $response
+   *   The response returned by the remote server.
+   * @param \Drupal\webform\WebformSubmissionInterface $webform_submission
+   *   The webform submission to update.
+   */
+  protected function replaceHandlerTokens(string $state, ResponseInterface $response, WebformSubmissionInterface $webform_submission): void {
+    $handler_prefix = '[webform:handler:' . $this->getHandlerId() . ':';
+    if (!str_contains(print_r($webform_submission->getData(), TRUE), $handler_prefix)) {
+      return;
+    }
+
+    $webform = $webform_submission->getWebform();
+    $token_data = [
+      'webform_handler' => [
+        $this->getHandlerId() => [$state => $this->getResponseData($response)],
+      ],
+    ];
+    $pattern = '/\[webform:handler:' . preg_quote($this->getHandlerId(), '/') . ':[^\[\]]+\]/';
+
+    $changed = FALSE;
+    foreach ($webform->getElementsInitializedAndFlattened() as $key => $element) {
+      $value = $webform_submission->getElementData($key);
+      if (!is_string($value)) {
+        continue;
       }
+
+      foreach (['#value', '#default_value'] as $property) {
+        $configured = $element[$property] ?? NULL;
+        if (!is_string($configured)
+          || !preg_match($pattern, $configured)) {
+          continue;
+        }
+
+        // Other configured tokens have already been resolved during form build.
+        $prepared = $this->replaceTokens($configured, $webform_submission);
+        if ($value !== $prepared) {
+          continue;
+        }
+
+        // Pass only the configured handler tokens to the token manager.
+        $replaced = preg_replace_callback(
+          $pattern,
+          fn (array $match) => $this->replaceTokens($match[0], $webform, $token_data),
+          $prepared,
+        );
+        if ($replaced !== $value) {
+          $webform_submission->setElementData($key, $replaced);
+          $changed = TRUE;
+        }
+        break;
+      }
+    }
+
+    // Resave changes without invoking any hooks or handlers.
+    if ($changed && $this->isResultsEnabled()) {
+      $webform_submission->resave();
     }
   }
 
@@ -605,14 +773,22 @@ class RemotePostWebformHandler extends WebformHandlerBase {
     // Append uploaded file name, uri, and base64 data to data.
     $webform = $this->getWebform();
     foreach ($data as $element_key => $element_value) {
-      // Ignore empty and not equal to zero values.
-      // @see https://stackoverflow.com/questions/732979/php-whats-an-alternative-to-empty-where-string-0-is-not-treated-as-empty
-      if (empty($element_value) && $element_value !== 0 && $element_value !== '0') {
+      $element = $webform->getElement($element_key);
+      if (!$element) {
         continue;
       }
 
-      $element = $webform->getElement($element_key);
-      if (!$element) {
+      // Remove elements with #access set to FALSE.
+      if ($this->configuration['check_access']
+        && isset($element['#access'])
+        && $element['#access'] === FALSE) {
+        unset($data[$element_key]);
+        continue;
+      }
+
+      // Ignore empty and not equal to zero values.
+      // @see https://stackoverflow.com/questions/732979/php-whats-an-alternative-to-empty-where-string-0-is-not-treated-as-empty
+      if (empty($element_value) && $element_value !== 0 && $element_value !== '0') {
         continue;
       }
 
@@ -639,9 +815,6 @@ class RemotePostWebformHandler extends WebformHandlerBase {
         $data[$element_key] = $this->castRequestValues($element, $element_plugin, $element_value);
       }
     }
-
-    // Replace tokens.
-    $data = $this->replaceTokens($data, $webform_submission);
 
     // Append custom data.
     if (!empty($this->configuration['custom_data'])) {
@@ -707,7 +880,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
    */
   protected function castRequestValue(array $element, WebformElementInterface $element_plugin, $value) {
     if ($element_plugin instanceof BooleanBase) {
-      return (boolean) $value;
+      return (bool) $value;
     }
     elseif ($element_plugin instanceof NumericBase) {
       return (float) $value;
@@ -757,7 +930,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
             break;
 
           case 'bool':
-          case 'boolean';
+          case 'boolean':
             $data[$key] = (bool) $type_value;
             break;
 
@@ -888,9 +1061,9 @@ class RemotePostWebformHandler extends WebformHandlerBase {
    * @param string $request_url
    *   The remote URL the request is being posted to.
    * @param string $request_method
-   *   The method of remote post.
+   *   The method of remote HTTP operation.
    * @param string $request_type
-   *   The type of remote post.
+   *   The type of remote HTTP operation.
    * @param string $request_options
    *   The requests options including the submission data.
    * @param \Psr\Http\Message\ResponseInterface|null $response
@@ -898,14 +1071,14 @@ class RemotePostWebformHandler extends WebformHandlerBase {
    * @param string $type
    *   The type of message to be displayed to the end use.
    */
-  protected function debug($message, $state, $request_url, $request_method, $request_type, $request_options, ResponseInterface $response = NULL, $type = 'warning') {
+  protected function debug($message, $state, $request_url, $request_method, $request_type, $request_options, ?ResponseInterface $response = NULL, $type = 'warning') {
     if (empty($this->configuration['debug'])) {
       return;
     }
 
     $build = [
       '#type' => 'details',
-      '#title' => $this->t('Debug: Remote post: @title [@state]', ['@title' => $this->label(), '@state' => $state]),
+      '#title' => $this->t('Debug: Remote HTTP operation: @title [@state]', ['@title' => $this->label(), '@state' => $state]),
     ];
 
     // State.
@@ -1021,7 +1194,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       '#markup' => $message,
     ];
 
-    $this->messenger()->addMessage($this->renderer->renderPlain($build), $type);
+    $this->messenger()->addMessage($this->renderer->renderInIsolation($build), $type);
   }
 
   /**
@@ -1037,9 +1210,9 @@ class RemotePostWebformHandler extends WebformHandlerBase {
    * @param string $request_url
    *   The remote URL the request is being posted to.
    * @param string $request_method
-   *   The method of remote post.
+   *   The method of remote HTTP operation.
    * @param string $request_type
-   *   The type of remote post.
+   *   The type of remote HTTP operation.
    * @param string $request_options
    *   The requests options including the submission data.
    * @param \Psr\Http\Message\ResponseInterface|null $response
@@ -1077,7 +1250,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
     $error_url = $this->replaceTokens($this->configuration['error_url'], $this->getWebformSubmission());
     if ($error_url && PHP_SAPI !== 'cli') {
       // Convert error path to URL.
-      if (strpos($error_url, '/') === 0) {
+      if (str_starts_with($error_url, '/')) {
         $error_url = $base_url . preg_replace('#^' . $base_path . '#', '/', $error_url);
       }
 
@@ -1100,10 +1273,7 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       // Make sure to trigger kernel events.
       $this->kernel->terminate($request, $response);
       $response->send();
-      // Only exit, an Ajax request to prevent headers from being overwritten.
-      if ($is_ajax_request) {
-        exit;
-      }
+      exit;
     }
   }
 
@@ -1119,16 +1289,16 @@ class RemotePostWebformHandler extends WebformHandlerBase {
    *   A custom response message.
    */
   protected function getCustomResponseMessage($response, $default = TRUE) {
-    if (!empty($this->configuration['messages']) && $response instanceof ResponseInterface) {
-      $status_code = $response->getStatusCode();
+    if (!empty($this->configuration['messages'])) {
+      $status_code = $this->getStatusCode($response);
       foreach ($this->configuration['messages'] as $message_item) {
         if ((int) $message_item['code'] === (int) $status_code) {
-          return $this->replaceTokens($message_item['message'], $this->getWebformSubmission());
+          return $message_item['message'];
         }
       }
     }
     return (!empty($this->configuration['message']) && $default)
-      ? $this->replaceTokens($this->configuration['message'], $this->getWebformSubmission())
+      ? $this->configuration['message']
       : '';
   }
 
@@ -1149,15 +1319,20 @@ class RemotePostWebformHandler extends WebformHandlerBase {
       return FALSE;
     }
 
-    $token_data = [
-      'webform_handler' => [
-        $this->getHandlerId() => $this->getResponseData($response),
-      ],
-    ];
+    $token_data = [];
+
+    if ($response instanceof ResponseInterface) {
+      $token_data = [
+        'webform_handler' => [
+          $this->getHandlerId() => $this->getResponseData($response),
+        ],
+      ];
+    }
+
     $build_message = [
-      '#markup' => $this->replaceTokens($custom_response_message, $this->getWebform(), $token_data),
+      '#markup' => $this->replaceTokens($custom_response_message, $this->getWebformSubmission(), $token_data),
     ];
-    $message = \Drupal::service('renderer')->renderPlain($build_message);
+    $message = \Drupal::service('renderer')->renderInIsolation($build_message);
     $type = ($this->responseHasError($response)) ? MessengerInterface::TYPE_ERROR : MessengerInterface::TYPE_STATUS;
     $this->messenger()->addMessage($message, $type);
     return TRUE;
@@ -1173,8 +1348,23 @@ class RemotePostWebformHandler extends WebformHandlerBase {
    *   TRUE if response status code reflects an unsuccessful value.
    */
   protected function responseHasError($response) {
-    $status_code = $response->getStatusCode();
+    $status_code = $this->getStatusCode($response);
     return $status_code < 200 || $status_code >= 300;
+  }
+
+  /**
+   * Gets the response status code.
+   *
+   * @param \Psr\Http\Message\ResponseInterface|null $response
+   *   The response returned by the remote server.
+   *
+   * @return int
+   *   The response status code. Defaults to 444 if there is no response.
+   */
+  protected function getStatusCode($response) {
+    return ($response instanceof ResponseInterface)
+      ? $response->getStatusCode()
+      : 444;
   }
 
   /**

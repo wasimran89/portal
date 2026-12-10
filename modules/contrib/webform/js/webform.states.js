@@ -3,10 +3,7 @@
  * JavaScript behaviors for custom webform #states.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.states = Drupal.webform.states || {};
   Drupal.webform.states.slideDown = Drupal.webform.states.slideDown || {};
@@ -67,41 +64,18 @@
   // Dependents.
   /* ************************************************************************ */
 
-  // Apply solution included in #1962800 patch.
-  // Issue #1962800: Form #states not working with literal integers as
-  // values in IE11.
-  // @see https://www.drupal.org/project/drupal/issues/1962800
-  // @see https://www.drupal.org/files/issues/core-states-not-working-with-integers-ie11_1962800_46.patch
-  //
-  // This issue causes pattern, less than, and greater than support to break.
-  // @see https://www.drupal.org/project/webform/issues/2981724
-  var states = Drupal.states;
-  Drupal.states.Dependent.prototype.compare = function compare(reference, selector, state) {
-    var value = this.values[selector][state.name];
-
-    var name = reference.constructor.name;
-    if (!name) {
-      name = $.type(reference);
-
-      name = name.charAt(0).toUpperCase() + name.slice(1);
+  // Core passes dependee selectors to jQuery, which interprets HTML as markup.
+  // Reject HTML before calling core.
+  const { initializeDependee } = Drupal.states.Dependent.prototype;
+  Drupal.states.Dependent.prototype.initializeDependee = function (
+    selector,
+    dependeeStates,
+  ) {
+    if (selector.trimStart().startsWith('<')) {
+      return;
     }
-    if (name in states.Dependent.comparisons) {
-      return states.Dependent.comparisons[name](reference, value);
-    }
-
-    if (reference.constructor.name in states.Dependent.comparisons) {
-      return states.Dependent.comparisons[reference.constructor.name](reference, value);
-    }
-
-    return _compare2(reference, value);
+    initializeDependee.call(this, selector, dependeeStates);
   };
-  function _compare2(a, b) {
-    if (a === b) {
-      return typeof a === 'undefined' ? a : true;
-    }
-
-    return typeof a === 'undefined' || typeof b === 'undefined';
-  }
 
   // Adds pattern, less than, and greater than support to #state API.
   // @see http://drupalsun.com/julia-evans/2012/03/09/extending-form-api-states-regular-expressions
@@ -228,7 +202,7 @@
       // Fix #required for fieldsets.
       // @see Issue #2977569: Hidden fieldsets that become visible with conditional logic cannot be made required.
       if ($target.is('.js-webform-type-radios, .js-webform-type-checkboxes, fieldset')) {
-        $target.find('legend span.fieldset-legend:not(.visually-hidden)').toggleClass('js-form-required form-required', e.value);
+        $target.find('legend span.fieldset-legend:not(.visually-hidden),legend span.fieldset__label:not(.visually-hidden)').toggleClass('js-form-required form-required', e.value);
       }
 
       // Issue #2986017: Fieldsets shouldn't have required attribute.
@@ -322,9 +296,8 @@
    * @see https://www.drupal.org/project/webform/issues/3068998
    */
   Drupal.behaviors.webformCheckboxesRequired = {
-    attach: function (context) {
-      $('.js-form-type-checkboxes.required, .js-form-type-webform-checkboxes-other.required, .js-webform-type-checkboxes.required, .js-webform-type-webform-checkboxes-other.required, .js-webform-type-webform-radios-other.checkboxes', context)
-        .once('webform-checkboxes-required')
+    attach(context) {
+      $(once('webform-checkboxes-required', '.js-form-type-checkboxes.required, .webform-term-checkboxes.required, .js-form-type-webform-checkboxes-other.required, .js-webform-type-checkboxes.required, .js-webform-type-webform-checkboxes-other.required, .js-webform-type-webform-radios-other.checkboxes', context))
         .each(function () {
           var $element = $(this);
           $element.find('input[type="checkbox"]').on('click', statesCheckboxesRequiredEventHandler);
@@ -341,9 +314,8 @@
    * @see https://www.drupal.org/project/webform/issues/2856795
    */
   Drupal.behaviors.webformRadiosRequired = {
-    attach: function (context) {
-      $('.js-form-type-radios, .js-form-type-webform-radios-other, .js-webform-type-radios, .js-webform-type-webform-radios-other, .js-webform-type-webform-entity-radios, .js-webform-type-webform-scale', context)
-        .once('webform-radios-required')
+    attach(context) {
+      $(once('webform-radios-required', '.js-form-type-radios, .js-form-type-webform-radios-other, .js-webform-type-radios, .js-webform-type-webform-radios-other, .js-webform-type-webform-entity-radios, .js-webform-type-webform-scale', context))
         .each(function () {
           var $element = $(this);
           setTimeout(function () {radiosRequired($element);});
@@ -359,9 +331,8 @@
    * @see https://www.drupal.org/project/webform/issues/2856795
    */
   Drupal.behaviors.webformTableSelectRequired = {
-    attach: function (context) {
-      $('.js-webform-tableselect.required', context)
-        .once('webform-tableselect-required')
+    attach(context) {
+      $(once('webform-tableselect-required','.js-webform-tableselect.required', context))
         .each(function () {
           var $element = $(this);
           var $tbody = $element.find('tbody');
@@ -423,7 +394,7 @@
    * @see https://stackoverflow.com/a/37825072/145846
    */
   function statesCheckboxesRequiredEventHandler() {
-    var $element = $(this).closest('.js-webform-type-checkboxes, .js-webform-type-webform-checkboxes-other');
+    var $element = $(this).closest('.js-webform-type-checkboxes, .js-webform-type-webform-checkboxes-other, .js-webform-type-webform-term-checkboxes, .js-webform-tableselect tbody');
     checkboxesRequired($element);
   }
 
@@ -627,6 +598,9 @@
       else {
         $input.removeAttr('required aria-required');
       }
+      // Clear the validation state for the input.
+      // @see Drupal.behaviors.webformRequiredError
+      $input.each(function () {this.setCustomValidity && this.setCustomValidity('')});
     }
   }
 
@@ -644,4 +618,4 @@
     }
   }
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

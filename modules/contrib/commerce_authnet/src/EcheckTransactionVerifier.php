@@ -4,9 +4,9 @@ namespace Drupal\commerce_authnet;
 
 use Drupal\commerce_authnet\Plugin\Commerce\PaymentGateway\Echeck;
 use Drupal\commerce_payment\Entity\PaymentInterface;
+use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Psr\Log\LoggerInterface;
-use Drupal\Component\Datetime\TimeInterface;
 
 /**
  * Verify echeck transaction states.
@@ -57,6 +57,7 @@ class EcheckTransactionVerifier implements PaymentProcessorInterface {
     $payment_gateway_storage = $this->entityTypeManager->getStorage('commerce_payment_gateway');
     $payment_gateway_ids = $payment_gateway_storage->getQuery()
       ->condition('plugin', 'authorizenet_echeck')
+      ->accessCheck(TRUE)
       ->execute();
     if (empty($payment_gateway_ids)) {
       return [];

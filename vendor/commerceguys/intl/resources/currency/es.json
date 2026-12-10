@@ -1,22 +1,19 @@
 {
 	"AFN": {
-		"name": "afgani"
+		"name": "afgani afgano"
 	},
 	"MGA": {
-		"name": "ariari"
+		"name": "ariari malgache"
 	},
 	"PAB": {
 		"name": "balboa panameño"
 	},
 	"THB": {
-		"name": "bat",
+		"name": "bat tailandés",
 		"symbol": "฿"
 	},
 	"ETB": {
-		"name": "bir"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
+		"name": "bir etíope"
 	},
 	"VES": {
 		"name": "bolívar venezolano"
@@ -25,7 +22,7 @@
 		"name": "boliviano"
 	},
 	"GHS": {
-		"name": "cedi"
+		"name": "cedi ghanés"
 	},
 	"KES": {
 		"name": "chelín keniano"
@@ -64,7 +61,7 @@
 		"name": "corona sueca"
 	},
 	"GMD": {
-		"name": "dalasi"
+		"name": "dalasi gambiano"
 	},
 	"DZD": {
 		"name": "dinar argelino"
@@ -100,7 +97,7 @@
 		"name": "dírham marroquí"
 	},
 	"STN": {
-		"name": "dobra"
+		"name": "dobra santotomense"
 	},
 	"AUD": {
 		"name": "dólar australiano"
@@ -166,31 +163,29 @@
 	"SRD": {
 		"name": "dólar surinamés"
 	},
-	"ZWL": {
-		"name": "dólar zimbabuense"
-	},
 	"VND": {
-		"name": "dong",
+		"name": "dong vietnamita",
 		"symbol": "₫"
 	},
 	"AMD": {
-		"name": "dram"
+		"name": "dram armenio"
 	},
 	"CVE": {
 		"name": "escudo de Cabo Verde"
 	},
 	"PLN": {
-		"name": "esloti"
+		"name": "esloti polaco"
 	},
 	"EUR": {
 		"name": "euro",
 		"symbol": "€"
 	},
-	"ANG": {
-		"name": "florín antillano"
-	},
 	"AWG": {
 		"name": "florín arubeño"
+	},
+	"XCG": {
+		"name": "florín caribeño",
+		"symbol": "Cg."
 	},
 	"HUF": {
 		"name": "forinto húngaro"
@@ -227,25 +222,25 @@
 		"name": "franco yibutiano"
 	},
 	"UAH": {
-		"name": "grivna"
+		"name": "grivna ucraniana"
 	},
 	"PYG": {
 		"name": "guaraní paraguayo"
 	},
 	"BTN": {
-		"name": "gultrum"
+		"name": "gultrum butanés"
 	},
 	"HTG": {
 		"name": "gurde haitiano"
 	},
 	"MMK": {
-		"name": "kiat"
+		"name": "kiat de Myanmar"
 	},
 	"PGK": {
-		"name": "kina"
+		"name": "kina papú"
 	},
 	"LAK": {
-		"name": "kip"
+		"name": "kip laosiano"
 	},
 	"MWK": {
 		"name": "kuacha malauí"
@@ -254,28 +249,25 @@
 		"name": "kuacha zambiano"
 	},
 	"AOA": {
-		"name": "kuanza"
+		"name": "kuanza angoleño"
 	},
 	"GEL": {
-		"name": "lari"
+		"name": "lari georgiano"
 	},
 	"ALL": {
-		"name": "lek"
+		"name": "lek albanés"
 	},
 	"HNL": {
 		"name": "lempira hondureño"
 	},
-	"SLL": {
-		"name": "leona"
+	"SLE": {
+		"name": "leona sierraleonesa"
 	},
 	"MDL": {
 		"name": "leu moldavo"
 	},
 	"RON": {
 		"name": "leu rumano"
-	},
-	"BGN": {
-		"name": "leva búlgara"
 	},
 	"SHP": {
 		"name": "libra de Santa Elena"
@@ -305,7 +297,7 @@
 		"name": "libra sursudanesa"
 	},
 	"SZL": {
-		"name": "lilangeni"
+		"name": "lilangeni esuatiní"
 	},
 	"TRY": {
 		"name": "lira turca"
@@ -323,13 +315,13 @@
 		"name": "marco convertible de Bosnia y Herzegovina"
 	},
 	"MZN": {
-		"name": "metical"
+		"name": "metical mozambiqueño"
 	},
 	"NGN": {
-		"name": "naira"
+		"name": "naira nigeriano"
 	},
 	"ERN": {
-		"name": "nakfa"
+		"name": "nakfa eritreo"
 	},
 	"TWD": {
 		"name": "nuevo dólar taiwanés"
@@ -337,11 +329,14 @@
 	"ILS": {
 		"name": "nuevo séquel israelí"
 	},
+	"ZWG": {
+		"name": "oro zimbabuense"
+	},
 	"TOP": {
-		"name": "paanga"
+		"name": "paanga tongano"
 	},
 	"MOP": {
-		"name": "pataca de Macao"
+		"name": "pataca macaense"
 	},
 	"ARS": {
 		"name": "peso argentino"
@@ -354,9 +349,6 @@
 	},
 	"CUP": {
 		"name": "peso cubano"
-	},
-	"CUC": {
-		"name": "peso cubano convertible"
 	},
 	"DOP": {
 		"name": "peso dominicano"
@@ -371,13 +363,13 @@
 		"name": "peso uruguayo"
 	},
 	"BWP": {
-		"name": "pula"
+		"name": "pula botsuano"
 	},
 	"GTQ": {
 		"name": "quetzal guatemalteco"
 	},
 	"ZAR": {
-		"name": "rand"
+		"name": "rand sudafricano"
 	},
 	"BRL": {
 		"name": "real brasileño"
@@ -398,10 +390,10 @@
 		"name": "rial yemení"
 	},
 	"KHR": {
-		"name": "riel"
+		"name": "riel camboyano"
 	},
 	"MYR": {
-		"name": "ringit"
+		"name": "ringit malasio"
 	},
 	"BYN": {
 		"name": "rublo bielorruso"
@@ -410,7 +402,7 @@
 		"name": "rublo ruso"
 	},
 	"MVR": {
-		"name": "rufiya"
+		"name": "rufiya maldiva"
 	},
 	"LKR": {
 		"name": "rupia esrilanquesa"
@@ -433,41 +425,38 @@
 	"SCR": {
 		"name": "rupia seychellense"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "sol peruano"
 	},
 	"KGS": {
-		"name": "som"
+		"name": "som kirguís"
 	},
 	"TJS": {
 		"name": "somoni tayiko"
 	},
 	"UZS": {
-		"name": "sum"
+		"name": "sum uzbeko"
 	},
 	"BDT": {
-		"name": "taka"
+		"name": "taka bangladesí"
 	},
 	"WST": {
-		"name": "tala"
+		"name": "tala samoano"
 	},
 	"KZT": {
 		"name": "tengue kazajo"
 	},
 	"MNT": {
-		"name": "tugrik"
+		"name": "tugrik mongol"
 	},
 	"MRU": {
-		"name": "uguiya"
+		"name": "uguiya mauritano"
 	},
 	"UYW": {
 		"name": "unidad previsional uruguayo"
 	},
 	"VUV": {
-		"name": "vatu"
+		"name": "vatu vanuatense"
 	},
 	"KPW": {
 		"name": "won norcoreano"
@@ -476,9 +465,9 @@
 		"name": "won surcoreano"
 	},
 	"JPY": {
-		"name": "yen"
+		"name": "yen japonés"
 	},
 	"CNY": {
-		"name": "yuan"
+		"name": "yuan renminbi"
 	}
 }

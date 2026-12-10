@@ -1,14 +1,15 @@
 name: Services
 type: module
 description: A standardized solution of integrating external applications with Drupal.
-core_version_requirement: ^8 || ^9
+core_version_requirement: ^10
+configure: entity.service_endpoint.collection
 package: Services
 dependencies:
   - ctools:ctools
   - drupal:serialization
   - drupal:path_alias
 
-# Information added by Drupal.org packaging script on 2022-12-18
-version: '8.x-4.0-beta7'
+# Information added by Drupal.org packaging script on 2024-06-01
+version: '5.0.0-beta10'
 project: 'services'
-datestamp: 1671398959
+datestamp: 1717273657

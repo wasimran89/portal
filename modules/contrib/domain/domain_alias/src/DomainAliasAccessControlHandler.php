@@ -15,7 +15,7 @@ class DomainAliasAccessControlHandler extends DomainAccessControlHandler {
   /**
    * {@inheritdoc}
    */
-  public function checkAccess(EntityInterface $entity, $operation, AccountInterface $account = NULL) {
+  public function checkAccess(EntityInterface $entity, $operation, ?AccountInterface $account = NULL) {
     // We only care about DomainAlias entities.
     if (!($entity instanceof DomainAliasInterface)) {
       return AccessResult::neutral();

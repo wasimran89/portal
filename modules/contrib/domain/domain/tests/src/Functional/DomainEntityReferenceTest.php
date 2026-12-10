@@ -2,12 +2,20 @@
 
 namespace Drupal\Tests\domain\Functional;
 
+use Drupal\Tests\domain\Traits\DomainFieldTestTrait;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests the domain record entity reference field type.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainEntityReferenceTest extends DomainTestBase {
+
+  use DomainFieldTestTrait;
 
   /**
    * {@inheritdoc}
@@ -34,7 +42,7 @@ class DomainEntityReferenceTest extends DomainTestBase {
     $this->assertSession()->pageTextNotContains('Domain test field');
 
     // Visit the article field display administration page.
-    $this->drupalGet('admin/structure/types/manage/article/display');
+    $this->drupalGet('admin/structure/types/manage/article/display/default');
     $this->assertSession()->statusCodeEquals(200);
 
     // Check for a domain field.
@@ -50,7 +58,7 @@ class DomainEntityReferenceTest extends DomainTestBase {
     $this->assertSession()->pageTextContains('Domain test field');
 
     // Visit the article field display administration page.
-    $this->drupalGet('admin/structure/types/manage/article/display');
+    $this->drupalGet('admin/structure/types/manage/article/display/default');
 
     // Check the new field.
     $this->assertSession()->pageTextContains('Domain test field');
@@ -87,23 +95,25 @@ class DomainEntityReferenceTest extends DomainTestBase {
 
     // We expect to find 5 domain options.
     $one = $two = NULL;
-    $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    $domains = $this->getDomains();
     foreach ($domains as $domain) {
       $string = 'value="' . $domain->id() . '"';
       $this->assertSession()->responseContains($string);
-      if (empty($one)) {
+      if (is_null($one)) {
         $one = $domain->id();
         continue;
       }
-      if (empty($two)) {
+      if (is_null($two)) {
         $two = $domain->id();
       }
     }
 
     // Try to post a node, assigned to the first two domains.
-    $edit['title[0][value]'] = 'Test node';
-    $edit["field_domain[{$one}]"] = TRUE;
-    $edit["field_domain[{$two}]"] = TRUE;
+    $edit = [
+      'title[0][value]' => 'Test node',
+      "field_domain[{$one}]" => TRUE,
+      "field_domain[{$two}]" => TRUE,
+    ];
     $this->drupalGet('node/add/article');
     $this->submitForm($edit, 'Save');
     $this->assertSession()->statusCodeEquals(200);
@@ -121,39 +131,7 @@ class DomainEntityReferenceTest extends DomainTestBase {
    * Note: This code is a model for auto-creation of fields.
    */
   public function domainCreateTestField() {
-    $label = 'domain';
-    $name = 'field_' . $label;
-
-    $storage = [
-      'field_name' => $name,
-      'entity_type' => 'node',
-      'type' => 'entity_reference',
-      'cardinality' => -1,
-      'settings' => [
-        'target_type' => 'domain',
-      ],
-    ];
-    $field_storage_config = \Drupal::entityTypeManager()->getStorage('field_storage_config')->create($storage);
-    $field_storage_config->save();
-
-    $field = [
-      'field_name' => $name,
-      'entity_type' => 'node',
-      'label' => 'Domain test field',
-      'bundle' => 'article',
-      'settings' => [
-        'handler_settings' => [
-          'sort' => ['field' => 'weight', 'direction' => 'ASC'],
-        ],
-      ],
-    ];
-    $field_config = \Drupal::entityTypeManager()->getStorage('field_config')->create($field);
-    $field_config->save();
-
-    // Tell the form system how to behave.
-    if ($display = \Drupal::entityTypeManager()->getStorage('entity_form_display')->load('node.article.default')) {
-      $display->setComponent($name, ['type' => 'options_buttons'])->save();
-    }
+    $this->domainCreateDomainReferenceFieldOnArticle();
   }
 
 }

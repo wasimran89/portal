@@ -2,15 +2,17 @@
 
 namespace Drupal\Tests\commerce_shipping\FunctionalJavascript;
 
+use Drupal\Core\Url;
+use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
 use Drupal\commerce_checkout\Entity\CheckoutFlow;
 use Drupal\commerce_order\Entity\OrderType;
 use Drupal\commerce_payment\Entity\PaymentGateway;
 use Drupal\commerce_price\Price;
 use Drupal\commerce_product\Entity\ProductType;
 use Drupal\commerce_product\Entity\ProductVariationType;
-use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
-use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
+
+// cspell:ignore Sentier sentier
 
 /**
  * Tests the "Shipping information" checkout pane.
@@ -82,6 +84,7 @@ class ProfileFieldCopyTest extends CommerceWebDriverTestBase {
   protected static $modules = [
     'commerce_payment',
     'commerce_payment_example',
+    'commerce_product',
     'commerce_promotion',
     'commerce_tax',
     'commerce_shipping_test',
@@ -658,7 +661,7 @@ class ProfileFieldCopyTest extends CommerceWebDriverTestBase {
       'label' => 'On-site',
       'plugin' => 'example_onsite',
       'configuration' => [
-        'api_key' => '2342fewfsfs',
+        'api_key' => '2342',
         'payment_method_types' => ['credit_card'],
       ],
     ]);

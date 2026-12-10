@@ -41,22 +41,13 @@ function login_history_user_login($account) {
     $user_agent = substr($user_agent, 0, 255);
   }
 
-  $ip_address = $_SERVER['REMOTE_ADDR']; // Default to REMOTE_ADDR
-
-  if (!empty($_SERVER['HTTP_CLIENT_IP'])) {
-      $ip_address = $_SERVER['HTTP_CLIENT_IP'];
-  } elseif (!empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-      // If multiple IPs are in the HTTP_X_FORWARDED_FOR, take the first one.
-      $ip_address = trim(explode(',', $_SERVER['HTTP_X_FORWARDED_FOR'])[0]);
-  }
   // Now save the user's current login timestamp to login_history.
   $uid = $account->id();
   \Drupal::database()->insert('login_history')
     ->fields([
       'uid' => $uid,
       'login' => $account->getLastLoginTime(),
-      //'hostname' => $request->getClientIP(),
-      'hostname' => $ip_address,
+      'hostname' => $request->getClientIP(),
       'one_time' => $one_time,
       'user_agent' => $user_agent,
     ])

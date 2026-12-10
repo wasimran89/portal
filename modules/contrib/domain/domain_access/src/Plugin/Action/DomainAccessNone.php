@@ -2,25 +2,26 @@
 
 namespace Drupal\domain_access\Plugin\Action;
 
+use Drupal\Core\Action\Attribute\Action;
+use Drupal\Core\Field\FieldUpdateActionBase;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\domain_access\DomainAccessManagerInterface;
 
 /**
- * Removes a node to all affiliates..
- *
- * @Action(
- *   id = "domain_access_none_action",
- *   label = @Translation("Remove from all affiliates"),
- *   type = "node"
- * )
+ * Removes a node to all affiliates.
  */
-class DomainAccessNone extends DomainAccessActionBase {
+#[Action(
+  id: 'domain_access_none_action',
+  label: new TranslatableMarkup('Remove from all affiliates'),
+  type: 'node',
+)]
+class DomainAccessNone extends FieldUpdateActionBase {
 
   /**
    * {@inheritdoc}
    */
-  public function execute($entity = NULL) {
-    $entity->set(DomainAccessManagerInterface::DOMAIN_ACCESS_ALL_FIELD, 0);
-    $entity->save();
+  protected function getFieldsToUpdate() {
+    return [DomainAccessManagerInterface::DOMAIN_ACCESS_ALL_FIELD => 0];
   }
 
 }

@@ -49,12 +49,6 @@
 	"BMD": {
 		"name": "Bermuda dollary"
 	},
-	"BGN": {
-		"name": "Bolgar lewi"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Boliwiýa boliwianosy"
 	},
@@ -198,6 +192,10 @@
 		"name": "Kanada dollary",
 		"symbol": "CA$"
 	},
+	"XCG": {
+		"name": "karib guldeni",
+		"symbol": "Kg."
+	},
 	"QAR": {
 		"name": "Katar rialy"
 	},
@@ -229,9 +227,6 @@
 	},
 	"BAM": {
 		"name": "Konwertirlenýän Bosniýa we Gersegowina markasy"
-	},
-	"CUC": {
-		"name": "Konwertirlenýän kuba pesosy"
 	},
 	"CRC": {
 		"name": "Kosta-Rika kolony"
@@ -309,9 +304,6 @@
 	"NPR": {
 		"name": "Nepal rupiýasy"
 	},
-	"ANG": {
-		"name": "Niderland antil guldeni"
-	},
 	"NGN": {
 		"name": "Nigeriýa naýrasy"
 	},
@@ -357,9 +349,6 @@
 	"RUB": {
 		"name": "Rus rubly"
 	},
-	"SVC": {
-		"name": "Salvadoran Colón"
-	},
 	"WST": {
 		"name": "Samoa talasy"
 	},
@@ -374,9 +363,6 @@
 	},
 	"SCR": {
 		"name": "Seýşel rupiýasy"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
 	},
 	"SGD": {
 		"name": "Singapur dollary"
@@ -399,7 +385,7 @@
 	"SZL": {
 		"name": "Swazi lilangeni"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Sýerra-Leone leony"
 	},
 	"LKR": {
@@ -453,9 +439,6 @@
 	"UAH": {
 		"name": "Ukrain griwnasy"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UYU": {
 		"name": "Urugwaý pesosy"
 	},
@@ -491,7 +474,7 @@
 	"ZMW": {
 		"name": "Zambiýa kwaçasy"
 	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
+	"ZWG": {
+		"name": "Zimbabwe altyny"
 	}
 }

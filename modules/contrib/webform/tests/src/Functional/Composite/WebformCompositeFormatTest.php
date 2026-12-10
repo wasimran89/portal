@@ -3,9 +3,10 @@
 namespace Drupal\Tests\webform\Functional\Composite;
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Component\Serialization\Yaml;
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\WebformSubmissionInterface;
 
 /**
@@ -20,7 +21,7 @@ class WebformCompositeFormatTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['filter', 'address', 'webform'];
+  protected static $modules = ['address', 'webform'];
 
   /**
    * Webforms to load.
@@ -32,7 +33,7 @@ class WebformCompositeFormatTest extends WebformBrowserTestBase {
   /**
    * Tests element format.
    */
-  public function testFormat() {
+  public function testFormat(): void {
     /* ********************************************************************** */
     /* Format composite element as HTML and text */
     /* ********************************************************************** */
@@ -44,11 +45,13 @@ class WebformCompositeFormatTest extends WebformBrowserTestBase {
 
     // Check composite elements item formatted as HTML.
     $body = $this->getMessageBody($submission, 'email_html');
+    // cspell:disable
     $elements = [
       'Text format (Plain text)' => '<p>&lt;p&gt;Lorem ipsum dolor sit amet, consectetur adipiscing elit. Negat esse eam, inquit, propter se expetendam. Primum Theophrasti, Strato, physicum se voluit; Id mihi magnum videtur. Itaque mihi non satis videmini considerare quod iter sit naturae quaeque progressio. Quare hoc videndum est, possitne nobis hoc ratio philosophorum dare. Est enim tanti philosophi tamque nobilis audacter sua decreta defendere.&lt;/p&gt;</p>',
       'Likert (Value)' => '<ul><li><b>Please answer question 1?:</b> 1</li><li><b>How about now answering question 2?:</b> 1</li><li><b>Finally, here is question 3?:</b> 1</li></ul>',
       'Likert (Raw value)' => '<ul><li><b>q1:</b> 1</li><li><b>q2:</b> 1</li><li><b>q3:</b> 1</li></ul>',
       'Likert (List)' => '<ul><li><b>Please answer question 1?:</b> 1</li><li><b>How about now answering question 2?:</b> 1</li><li><b>Finally, here is question 3?:</b> 1</li></ul>',
+      'Likert (Average)' => '2.67',
       'Basic address (Value)' => '10 Main Street<br />10 Main Street<br />Springfield, Alabama. 11111<br />Afghanistan<br />',
       'Basic address (Raw value)' => '<ul><li><b>address:</b> 10 Main Street</li><li><b>address_2:</b> 10 Main Street</li><li><b>city:</b> Springfield</li><li><b>state_province:</b> Alabama</li><li><b>postal_code:</b> 11111</li><li><b>country:</b> Afghanistan</li></ul><br /><br />',
       'Basic address (List)' => '<ul><li><b>Address:</b> 10 Main Street</li><li><b>Address 2:</b> 10 Main Street</li><li><b>City/Town:</b> Springfield</li><li><b>State/Province:</b> Alabama</li><li><b>ZIP/Postal Code:</b> 11111</li><li><b>Country:</b> Afghanistan</li></ul><br /><br />',
@@ -61,6 +64,7 @@ class WebformCompositeFormatTest extends WebformBrowserTestBase {
       'Advanced address (List)' => '<ul><li><b>Given name:</b> John</li><li><b>Family name:</b> Smith</li><li><b>Organization:</b> Google Inc.</li><li><b>Address line 1:</b> 1098 Alta Ave</li><li><b>Postal code:</b> 94043</li><li><b>Locality:</b> Mountain View</li><li><b>Administrative area:</b> CA</li><li><b>Country code:</b> US</li><li><b>Language code:</b> en</li></ul>',
       'Link (Value)' => '<a href="http://example.com">Loremipsum</a>',
     ];
+    // cspell:enable
     foreach ($elements as $label => $value) {
       $this->assertStringContainsString('<b>' . $label . '</b><br />' . $value, $body, new FormattableMarkup('Found @label: @value', ['@label' => $label, '@value' => $value]));
     }
@@ -85,6 +89,8 @@ Finally, here is question 3?: 1',
 Please answer question 1?: 1
 How about now answering question 2?: 1
 Finally, here is question 3?: 1',
+      'Likert (Average):
+2.67',
       'Basic address (Value):
 10 Main Street
 10 Main Street
@@ -210,6 +216,87 @@ Afghanistan',
     foreach ($elements as $value) {
       $this->assertStringContainsString($value, $body, new FormattableMarkup('Found @value', ['@value' => $value]));
     }
+
+    /* ********************************************************************** */
+    /* Keep submission values as data in composite custom formats. */
+    /* ********************************************************************** */
+
+    $webform = Webform::create([
+      'id' => 'test_composite_format_token',
+      'title' => 'Test composite format token',
+      'elements' => Yaml::encode([
+        'source' => [
+          '#type' => 'textfield',
+          '#title' => 'Source',
+        ],
+        'control' => [
+          '#type' => 'textfield',
+          '#title' => 'Control',
+          '#format' => 'custom',
+          '#format_html' => 'TOP[webform_submission:values:source:raw]END',
+          '#default_value' => 'control',
+        ],
+        'composite' => [
+          '#type' => 'webform_custom_composite',
+          '#title' => 'Composite',
+          '#element' => [
+            'child' => [
+              '#type' => 'textfield',
+              '#title' => 'Child',
+              '#placeholder' => 'PLACE[webform_submission:values:source:raw]',
+              '#format' => 'custom',
+              '#format_html' => 'PRE[webform_submission:values:source:raw]POST',
+            ],
+          ],
+          '#default_value' => [
+            ['child' => 'composite value'],
+          ],
+        ],
+      ]),
+    ]);
+    $webform->save();
+
+    $value = '{{ 37 * 41 }}';
+    $sid = $this->postSubmission($webform, ['source' => $value]);
+
+    // Check that the anonymous submission was saved.
+    $this->assertGreaterThan(0, $sid);
+
+    // Both composite copies retain templates while replacing other properties.
+    $submission = WebformSubmission::load($sid);
+    $element = $webform->getElementsInitialized()['composite'];
+    $template = '[webform_submission:values:source:raw]';
+    $template_properties = [
+      '#template',
+      '#format_text',
+      '#format_items_html',
+      '#format_items_text',
+    ];
+    foreach (['#element', '#webform_composite_elements'] as $property) {
+      foreach ($template_properties as $template_property) {
+        $element[$property]['child'][$template_property] = $template;
+      }
+    }
+    $plugin = \Drupal::service('plugin.manager.webform.element')->getElementInstance($element);
+    $plugin->replaceTokens($element, $submission);
+
+    // Check that nested templates stay intact while other tokens are replaced.
+    foreach (['#element', '#webform_composite_elements'] as $property) {
+      $child = $element[$property]['child'];
+      $this->assertSame('PLACE' . $value, $child['#placeholder']);
+      $this->assertSame('PRE[webform_submission:values:source:raw]POST', $child['#format_html']);
+      foreach ($template_properties as $template_property) {
+        $this->assertSame($template, $child[$template_property]);
+      }
+    }
+
+    $this->drupalLogin($this->rootUser);
+    $this->drupalGet("/admin/structure/webform/manage/test_composite_format_token/submission/$sid");
+
+    // Check that submitted template syntax is displayed as data.
+    $this->assertSession()->responseContains('TOP' . $value . 'END');
+    $this->assertSession()->responseContains('PRE' . $value . 'POST');
+    $this->assertSession()->responseNotContains('PRE1517POST');
   }
 
   /**

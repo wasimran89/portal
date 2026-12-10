@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\state_machine\Unit\Plugin\Workflow;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\StringTranslation\TranslationInterface;
@@ -15,6 +16,7 @@ use Prophecy\Argument;
  * @coversDefaultClass \Drupal\state_machine\Plugin\Workflow\Workflow
  * @group state_machine
  */
+#[Group('state_machine')]
 class WorkflowTest extends UnitTestCase {
 
   /**

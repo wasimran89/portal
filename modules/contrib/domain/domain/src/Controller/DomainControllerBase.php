@@ -2,10 +2,11 @@
 
 namespace Drupal\domain\Controller;
 
-use Drupal\Core\Controller\ControllerBase;
+use Drupal\Core\DependencyInjection\ContainerInjectionInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Symfony\Component\DependencyInjection\ContainerInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\domain\DomainStorageInterface;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Sets a base class for injecting domain information into controllers.
@@ -13,36 +14,22 @@ use Drupal\domain\DomainStorageInterface;
  * This class is useful in cases where your controller needs to respond to
  * a domain argument. Drupal doesn't do that natively, so we use this base
  * class to allow router arguments to be passed a domain object.
- *
- * @see \Drupal\domain_alias\Controller\DomainAliasController
  */
-class DomainControllerBase extends ControllerBase {
+abstract class DomainControllerBase implements ContainerInjectionInterface {
+
+  use StringTranslationTrait;
 
   /**
-   * The entity storage.
+   * The domain storage.
    *
    * @var \Drupal\domain\DomainStorageInterface
    */
-  protected $domainStorage;
+  protected DomainStorageInterface $domainStorage;
 
-  /**
-   * The entity manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
-   * Constructs a new DomainControllerBase.
-   *
-   * @param \Drupal\domain\DomainStorageInterface $domain_storage
-   *   The storage controller.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity manager.
-   */
-  public function __construct(DomainStorageInterface $domain_storage, EntityTypeManagerInterface $entity_type_manager) {
-    $this->domainStorage = $domain_storage;
-    $this->entityTypeManager = $entity_type_manager;
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+  ) {
+    $this->domainStorage = $this->entityTypeManager->getStorage('domain');
   }
 
   /**
@@ -50,7 +37,6 @@ class DomainControllerBase extends ControllerBase {
    */
   public static function create(ContainerInterface $container) {
     return new static(
-      $container->get('entity_type.manager')->getStorage('domain'),
       $container->get('entity_type.manager')
     );
   }

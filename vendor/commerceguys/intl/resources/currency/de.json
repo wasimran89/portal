@@ -54,9 +54,6 @@
 	"BTN": {
 		"name": "Bhutan-Ngultrum"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Bolivianischer Boliviano"
 	},
@@ -73,9 +70,6 @@
 	},
 	"BND": {
 		"name": "Brunei-Dollar"
-	},
-	"BGN": {
-		"name": "Bulgarischer Lew"
 	},
 	"BIF": {
 		"name": "Burundi-Franc"
@@ -200,6 +194,10 @@
 		"name": "Kanadischer Dollar",
 		"symbol": "CA$"
 	},
+	"XCG": {
+		"name": "Karibischer Gulden",
+		"symbol": "Cg."
+	},
 	"KZT": {
 		"name": "Kasachischer Tenge"
 	},
@@ -226,9 +224,6 @@
 	},
 	"CUP": {
 		"name": "Kubanischer Peso"
-	},
-	"CUC": {
-		"name": "Kubanischer Peso (konvertibel)"
 	},
 	"KWD": {
 		"name": "Kuwait-Dinar"
@@ -311,9 +306,6 @@
 	"NIO": {
 		"name": "Nicaragua-Córdoba"
 	},
-	"ANG": {
-		"name": "Niederländische-Antillen-Gulden"
-	},
 	"NGN": {
 		"name": "Nigerianischer Naira"
 	},
@@ -389,13 +381,10 @@
 		"name": "Seychellen-Rupie"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
 		"name": "Sierra-leonischer Leone"
 	},
-	"ZWL": {
-		"name": "Simbabwe-Dollar (2009)"
+	"ZWG": {
+		"name": "Simbabwe-Gold"
 	},
 	"SGD": {
 		"name": "Singapur-Dollar"
@@ -467,9 +456,6 @@
 	},
 	"HUF": {
 		"name": "Ungarischer Forint"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"UYU": {
 		"name": "Uruguayischer Peso"

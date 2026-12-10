@@ -6,8 +6,7 @@
     "license": "GPL-2.0+",
     "require": {
         "drupal/core": "^9.2 || ^10",
-        "drupal/commerce": "^2.29",
-        "drupal/commerce_order_label": "^1.0@RC"
+        "drupal/commerce": "^2.29 || ^3"
     },
     "minimum-stability": "dev"
 }

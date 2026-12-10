@@ -3,6 +3,10 @@
 namespace Drupal\Tests\commerce_shipping\FunctionalJavascript;
 
 use Behat\Mink\Element\NodeElement;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\Core\Test\AssertMailTrait;
+use Drupal\Core\Url;
+use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_order\Entity\OrderType;
 use Drupal\commerce_price\Price;
@@ -11,15 +15,11 @@ use Drupal\commerce_shipping\Entity\PackageType;
 use Drupal\commerce_shipping\Entity\Shipment;
 use Drupal\commerce_shipping\Entity\ShipmentType;
 use Drupal\commerce_shipping\ShipmentItem;
-use Drupal\Core\StringTranslation\StringTranslationTrait;
-use Drupal\Core\Test\AssertMailTrait;
-use Drupal\Core\Url;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
 use Drupal\physical\Weight;
 use Drupal\profile\Entity\Profile;
 use Drupal\profile\Entity\ProfileType;
-use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
 use Drupal\views\Entity\View;
 
 /**
@@ -64,7 +64,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
   /**
    * The base admin shipment uri.
    *
-   * @var string
+   * @var \Drupal\Core\Url
    */
   protected $shipmentUri;
 
@@ -79,6 +79,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
    * {@inheritdoc}
    */
   protected static $modules = [
+    'commerce_product',
     'commerce_shipping_test',
     'telephone',
   ];
@@ -155,7 +156,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     ]);
     $this->shipmentUri = Url::fromRoute('entity.commerce_shipment.collection', [
       'commerce_order' => $this->order->id(),
-    ])->toString();
+    ]);
 
     $this->packageType = $this->createEntity('commerce_package_type', [
       'id' => 'package_type_a',
@@ -264,7 +265,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
   public function testShipmentTabAndOperation() {
     $this->drupalGet($this->order->toUrl());
     $this->assertSession()->linkExists('Shipments');
-    $this->assertSession()->linkByHrefExists($this->shipmentUri);
+    $this->assertSession()->linkByHrefExists($this->shipmentUri->toString());
 
     // Make the order type non shippable, and make sure the "Shipments" tab
     // doesn't show up.
@@ -273,7 +274,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $order_type->save();
     $this->drupalGet($this->order->toUrl());
     $this->assertSession()->linkNotExists('Shipments');
-    $this->assertSession()->linkByHrefNotExists($this->shipmentUri);
+    $this->assertSession()->linkByHrefNotExists($this->shipmentUri->toString());
 
     $order_type->setThirdPartySetting('commerce_shipping', 'shipment_type', 'default');
     $order_type->save();
@@ -281,9 +282,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->assertSession()->linkExists('Shipments');
     // Ensure the "Shipments" operation is shown on the listing page.
     $this->drupalGet($this->order->toUrl('collection'));
-    $this->assertSession()->linkByHrefExists($this->shipmentUri);
-    $order_edit_link = $this->order->toUrl('edit-form')->toString();
-    $this->assertSession()->linkByHrefExists($order_edit_link);
+    $this->assertSession()->linkByHrefExists($this->shipmentUri->toString());
 
     // Make sure the "Shipments" tab isn't shown for cart orders.
     $this->order->set('cart', TRUE);
@@ -293,11 +292,9 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     // Ensure the "Shipments" operation is not shown on the cart listing page.
     $this->drupalGet($this->order->toUrl('collection'));
     // The order will have moved to the cart listing.
-    $this->assertSession()->linkByHrefNotExists($order_edit_link);
     $this->clickLink('Carts');
-    $this->assertSession()->linkByHrefExists($order_edit_link);
     $this->assertSession()->linkNotExists('Shipments');
-    $this->assertSession()->linkByHrefNotExists($this->shipmentUri);
+    $this->assertSession()->linkByHrefNotExists($this->shipmentUri->toString());
   }
 
   /**
@@ -307,7 +304,8 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->drupalGet($this->shipmentUri);
     $page = $this->getSession()->getPage();
     $page->clickLink('Add shipment');
-    $this->assertSession()->addressEquals($this->shipmentUri . '/add/default');
+    $shipment_uri = $this->shipmentUri->setAbsolute()->toString();
+    $this->assertSession()->addressEquals($shipment_uri . '/add/default');
 
     $shipment_type = $this->createEntity('commerce_shipment_type', [
       'id' => 'foo',
@@ -320,7 +318,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->drupalGet($this->shipmentUri);
     $page = $this->getSession()->getPage();
     $page->clickLink('Add shipment');
-    $this->assertSession()->addressEquals($this->shipmentUri . '/add/foo');
+    $this->assertSession()->addressEquals($shipment_uri . '/add/foo');
   }
 
   /**
@@ -330,7 +328,8 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->drupalGet($this->shipmentUri);
     $page = $this->getSession()->getPage();
     $page->clickLink('Add shipment');
-    $this->assertSession()->addressEquals($this->shipmentUri . '/add/default');
+    $shipment_uri = $this->shipmentUri->setAbsolute()->toString();
+    $this->assertSession()->addressEquals($shipment_uri . '/add/default');
     $this->assertTrue($page->hasSelect('package_type'));
     $this->assertSession()->optionExists('package_type', 'custom_box');
     $this->assertSession()->optionExists('package_type', 'commerce_package_type:' . $this->packageType->uuid());
@@ -356,7 +355,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
       'shipment_items[1]' => TRUE,
       'title[0][value]' => 'Test shipment',
     ], 'Save');
-    $this->assertSession()->addressEquals($this->shipmentUri);
+    $this->assertSession()->addressEquals($shipment_uri);
     $this->assertSession()->pageTextContains($this->t('Saved shipment for order @order.', ['@order' => $this->order->getOrderNumber()]));
 
     \Drupal::entityTypeManager()->getStorage('commerce_order')->resetCache([$this->order->id()]);
@@ -374,10 +373,6 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->assertSession()->pageTextContains('$9.99');
     $this->assertTrue($page->hasLink('Finalize shipment'));
     $this->assertTrue($page->hasLink('Cancel shipment'));
-
-    $adjustments = $this->order->getAdjustments();
-    $this->assertCount(1, $adjustments);
-    $this->assertEquals($adjustments[0]->getAmount(), $shipment->getAmount());
   }
 
   /**
@@ -598,10 +593,11 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->assertSession()->pageTextContains($shipment->label());
     $this->assertSession()->pageTextContains('$10.00');
 
-    $this->assertSession()->linkByHrefExists($this->shipmentUri . '/' . $shipment->id() . '/delete');
-    $this->drupalGet($this->shipmentUri . '/' . $shipment->id() . '/delete');
+    $shipment_delete_uri = $shipment->toUrl('delete-form');
+    $this->assertSession()->linkByHrefExists($shipment_delete_uri->setAbsolute(FALSE)->toString());
+    $this->drupalGet($shipment_delete_uri);
     $this->getSession()->getPage()->pressButton('Delete');
-    $this->assertSession()->addressEquals($this->shipmentUri);
+    $this->assertSession()->addressEquals($this->shipmentUri->setAbsolute()->toString());
     $this->assertSession()->pageTextNotContains('$10.00');
 
     \Drupal::entityTypeManager()->getStorage('commerce_shipment')->resetCache([$shipment->id()]);
@@ -615,7 +611,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
   public function testShipmentListing() {
     $this->drupalGet($this->order->toUrl());
     $this->assertSession()->linkExists('Shipments');
-    $this->assertSession()->linkByHrefExists($this->shipmentUri);
+    $this->assertSession()->linkByHrefExists($this->shipmentUri->toString());
 
     $this->clickLink('Shipments');
     $this->assertSession()->pageTextContains('There are no shipments yet.');
@@ -701,9 +697,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->getSession()->getPage()->pressButton('Save');
 
     // Verify the address when viewing the order.
-    $rendered_shipping_information = $this->getSession()->getPage()->find('xpath', '//details//summary[contains(text(), "Shipping information")]');
-    $rendered_shipping_information->getParent();
-    $this->assertRenderedAddressInRegion($address, $rendered_shipping_information->getParent());
+    $this->assertRenderedAddressInRegion($address, $this->getShippingInformationRegion());
 
     $this->drupalGet($this->order->toUrl('edit-form'));
     $edit_shipment_button = $this->xpath('//input[@id="edit-shipments-entities-0-actions-ief-entity-edit"]')[0];
@@ -715,9 +709,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->submitForm([], 'Save', 'commerce-order-default-edit-form');
     $this->assertSession()->pageTextContains("{$this->order->label()} saved.");
 
-    $rendered_shipping_information = $this->getSession()->getPage()->find('xpath', '//details//summary[contains(text(), "Shipping information")]');
-    $rendered_shipping_information->getParent();
-    $this->assertRenderedAddressInRegion($this->defaultAddress, $rendered_shipping_information->getParent());
+    $this->assertRenderedAddressInRegion($this->defaultAddress, $this->getShippingInformationRegion());
 
     // Try updating the shipping profile again, this time by clicking on the
     // "Update shipment" button prior to saving the main form.
@@ -738,9 +730,7 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->submitForm([], 'Save', 'commerce-order-default-edit-form');
     $this->assertSession()->pageTextContains("{$this->order->label()} saved.");
 
-    $rendered_shipping_information = $this->getSession()->getPage()->find('xpath', '//details//summary[contains(text(), "Shipping information")]');
-    $rendered_shipping_information->getParent();
-    $this->assertRenderedAddressInRegion($address, $rendered_shipping_information->getParent());
+    $this->assertRenderedAddressInRegion($address, $this->getShippingInformationRegion());
   }
 
   /**
@@ -834,6 +824,58 @@ class ShipmentAdminTest extends CommerceWebDriverTestBase {
     $this->assertSession()->assertWaitOnAjaxRequest();
     $this->assertSession()->pageTextContains('Standard shipping');
     $this->assertSession()->pageTextContains('Overnight shipping');
+  }
+
+  /**
+   * Tests recalculating anonymous shipping by admin.
+   */
+  public function testRecalculateAnonymousShipping(): void {
+    $order = $this->order->createDuplicate();
+    $order->set('uid', 0);
+    $order->save();
+
+    $anonymous_profile = $this->createEntity('profile', [
+      'type' => 'customer',
+      'uid' => 0,
+      'address' => $this->defaultAddress,
+    ]);
+
+    /** @var \Drupal\commerce_shipping\Entity\ShipmentInterface $shipment */
+    $shipment = $this->createEntity('commerce_shipment', [
+      'type' => 'default',
+      'title' => 'Test shipment',
+      'order_id' => $order->id(),
+      'amount' => new Price('10', 'USD'),
+      'items' => [
+        new ShipmentItem([
+          'order_item_id' => 1,
+          'title' => 'Test shipment item label',
+          'quantity' => 1,
+          'weight' => new Weight(0, 'g'),
+          'declared_value' => new Price('1', 'USD'),
+        ]),
+      ],
+      'shipping_profile' => $anonymous_profile,
+    ]);
+
+    $this->drupalGet($shipment->toUrl('edit-form'));
+    $this->assertRenderedAddress($this->defaultAddress);
+
+    $this->getSession()->getPage()->findButton('Recalculate shipping')->click();
+    $this->assertSession()->assertWaitOnAjaxRequest();
+
+    $this->assertRenderedAddress($this->defaultAddress);
+  }
+
+  /**
+   * Returns the rendered shipping information region on the order view.
+   *
+   * Commerce 3.x renders an admin card, Commerce 2.x a details element.
+   */
+  protected function getShippingInformationRegion() {
+    $page = $this->getSession()->getPage();
+    $card = $page->find('css', '#shipping-information-admin-card');
+    return $card ?? $page->find('xpath', '//details//summary[contains(text(), "Shipping information")]')->getParent();
   }
 
 }

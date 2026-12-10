@@ -1,21 +1,13 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\admin_toolbar_tools\Controller;
 
-use Drupal\Component\Datetime\TimeInterface;
-use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Controller\ControllerBase;
-use Drupal\Core\CronInterface;
-use Drupal\Core\Menu\ContextualLinkManager;
-use Drupal\Core\Menu\LocalActionManager;
-use Drupal\Core\Menu\LocalTaskManager;
-use Drupal\Core\Menu\MenuLinkManagerInterface;
-use Drupal\Core\Plugin\CachedDiscoveryClearerInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
-use Symfony\Component\HttpFoundation\RequestStack;
-use Drupal\Core\Template\TwigEnvironment;
-use Drupal\Core\Theme\Registry;
 
 /**
  * Controller for AdminToolbar Tools.
@@ -32,11 +24,11 @@ class ToolbarController extends ControllerBase {
   protected $cron;
 
   /**
-   * A menu link manager instance.
+   * The menu link rebuild manager.
    *
-   * @var \Drupal\Core\Menu\MenuLinkManagerInterface
+   * @var \Drupal\admin_toolbar_tools\MenuLinkRebuildManager
    */
-  protected $menuLinkManager;
+  protected $menuLinkRebuildManager;
 
   /**
    * A context link manager instance.
@@ -65,13 +57,6 @@ class ToolbarController extends ControllerBase {
    * @var \Drupal\Core\Cache\CacheBackendInterface
    */
   protected $cacheRender;
-
-  /**
-   * A date time instance.
-   *
-   * @var \Drupal\Component\Datetime\TimeInterface
-   */
-  protected $time;
 
   /**
    * A request stack symfony instance.
@@ -109,85 +94,111 @@ class ToolbarController extends ControllerBase {
   protected $themeRegistry;
 
   /**
-   * Constructs a ToolbarController object.
+   * The cache tags invalidator.
    *
-   * @param \Drupal\Core\CronInterface $cron
-   *   A cron instance.
-   * @param \Drupal\Core\Menu\MenuLinkManagerInterface $menuLinkManager
-   *   A menu link manager instance.
-   * @param \Drupal\Core\Menu\ContextualLinkManager $contextualLinkManager
-   *   A context link manager instance.
-   * @param \Drupal\Core\Menu\LocalTaskManager $localTaskLinkManager
-   *   A local task manager instance.
-   * @param \Drupal\Core\Menu\LocalActionManager $localActionLinkManager
-   *   A local action manager instance.
-   * @param \Drupal\Core\Cache\CacheBackendInterface $cacheRender
-   *   A cache backend interface instance.
-   * @param \Drupal\Component\Datetime\TimeInterface $time
-   *   A date time instance.
-   * @param \Symfony\Component\HttpFoundation\RequestStack $request_stack
-   *   A request stack symfony instance.
-   * @param \Drupal\Core\Plugin\CachedDiscoveryClearerInterface $plugin_cache_clearer
-   *   A plugin cache clear instance.
-   * @param \Drupal\Core\Cache\CacheBackendInterface $cache_menu
-   *   A cache menu instance.
-   * @param \Drupal\Core\Template\TwigEnvironment $twig
-   *   A TwigEnvironment instance.
-   * @param \Drupal\Core\Theme\Registry $theme_registry
-   *   The theme.registry service.
+   * @var \Drupal\Core\Cache\CacheTagsInvalidatorInterface
    */
-  public function __construct(
-    CronInterface $cron,
-    MenuLinkManagerInterface $menuLinkManager,
-    ContextualLinkManager $contextualLinkManager,
-    LocalTaskManager $localTaskLinkManager,
-    LocalActionManager $localActionLinkManager,
-    CacheBackendInterface $cacheRender,
-    TimeInterface $time,
-    RequestStack $request_stack,
-    CachedDiscoveryClearerInterface $plugin_cache_clearer,
-    CacheBackendInterface $cache_menu,
-    TwigEnvironment $twig,
-    Registry $theme_registry
-  ) {
-    $this->cron = $cron;
-    $this->menuLinkManager = $menuLinkManager;
-    $this->contextualLinkManager = $contextualLinkManager;
-    $this->localTaskLinkManager = $localTaskLinkManager;
-    $this->localActionLinkManager = $localActionLinkManager;
-    $this->cacheRender = $cacheRender;
-    $this->time = $time;
-    $this->requestStack = $request_stack;
-    $this->pluginCacheClearer = $plugin_cache_clearer;
-    $this->cacheMenu = $cache_menu;
-    $this->twig = $twig;
-    $this->themeRegistry = $theme_registry;
-  }
+  protected $cacheTagsInvalidator;
+
+  /**
+   * The CSS asset collection optimizer service.
+   *
+   * @var \Drupal\Core\Asset\AssetCollectionOptimizerInterface
+   */
+  protected $cssCollectionOptimizer;
+
+  /**
+   * The JavaScript asset collection optimizer service.
+   *
+   * @var \Drupal\Core\Asset\AssetCollectionOptimizerInterface
+   */
+  protected $jsCollectionOptimizer;
+
+  /**
+   * The asset query string service.
+   *
+   * @var \Drupal\Core\Asset\AssetQueryStringInterface
+   */
+  protected $assetQueryString;
+
+  /**
+   * The memory cache, if the service is available (core:11.5 and above).
+   *
+   * @var \Drupal\Core\Cache\CacheBackendInterface|null
+   */
+  protected $cacheMemory;
+
+  /**
+   * The router builder.
+   *
+   * @var \Drupal\Core\Routing\RouteBuilderInterface
+   */
+  protected $routerBuilder;
+
+  /**
+   * The Views route subscriber, if the Views module is enabled.
+   *
+   * @var \Drupal\views\EventSubscriber\RouteSubscriber|null
+   */
+  protected $viewsRouteSubscriber;
+
+  /**
+   * The block plugin manager, if the Block module is enabled.
+   *
+   * @var \Drupal\Component\Plugin\Discovery\CachedDiscoveryInterface|null
+   */
+  protected $blockManager;
 
   /**
    * {@inheritdoc}
+   *
+   * Do not use autowiring ('AutowireTrait') for this class: some services are
+   * optional ('cache.memory' only exists in core 11.3 and above, Views and
+   * Block may not be installed), but before core 10.5 and 11.2 the autowiring
+   * of 'AutowireTrait::create()' throws an exception on missing services,
+   * even for nullable arguments. This can be revisited once these versions are
+   * no longer supported.
    */
   public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('cron'),
-      $container->get('plugin.manager.menu.link'),
-      $container->get('plugin.manager.menu.contextual_link'),
-      $container->get('plugin.manager.menu.local_task'),
-      $container->get('plugin.manager.menu.local_action'),
-      $container->get('cache.render'),
-      $container->get('datetime.time'),
-      $container->get('request_stack'),
-      $container->get('plugin.cache_clearer'),
-      $container->get('cache.menu'),
-      $container->get('twig'),
-      $container->get('theme.registry')
-    );
+    $instance = parent::create($container);
+    $instance->cron = $container->get('cron');
+    $instance->menuLinkRebuildManager = $container->get('admin_toolbar_tools.menu_link_rebuild_manager');
+    $instance->contextualLinkManager = $container->get('plugin.manager.menu.contextual_link');
+    $instance->localTaskLinkManager = $container->get('plugin.manager.menu.local_task');
+    $instance->localActionLinkManager = $container->get('plugin.manager.menu.local_action');
+    $instance->cacheRender = $container->get('cache.render');
+    $instance->requestStack = $container->get('request_stack');
+    $instance->pluginCacheClearer = $container->get('plugin.cache_clearer');
+    $instance->cacheMenu = $container->get('cache.menu');
+    $instance->twig = $container->get('twig');
+    $instance->themeRegistry = $container->get('theme.registry');
+    $instance->cacheTagsInvalidator = $container->get('cache_tags.invalidator');
+    $instance->cssCollectionOptimizer = $container->get('asset.css.collection_optimizer');
+    $instance->jsCollectionOptimizer = $container->get('asset.js.collection_optimizer');
+    $instance->assetQueryString = $container->get('asset.query_string');
+    $instance->routerBuilder = $container->get('router.builder');
+    // Services that might not exist, depending on the core version or the
+    // enabled modules.
+    $instance->cacheMemory = $container->get('cache.memory', ContainerInterface::NULL_ON_INVALID_REFERENCE);
+    $instance->viewsRouteSubscriber = $container->get('views.route_subscriber', ContainerInterface::NULL_ON_INVALID_REFERENCE);
+    $instance->blockManager = $container->get('plugin.manager.block', ContainerInterface::NULL_ON_INVALID_REFERENCE);
+
+    return $instance;
   }
 
   /**
    * Reload the previous page.
+   *
+   * @return string
+   *   The URL to redirect to.
+   *
+   * @deprecated in admin_toolbar:3.7.0 and is removed from admin_toolbar:4.0.0.
+   *   There is no replacement.
+   *
+   * @see https://www.drupal.org/project/admin_toolbar/issues/3641340
    */
   public function reloadPage() {
+    @trigger_error(__METHOD__ . '() is deprecated in admin_toolbar:3.7.0 and is removed from admin_toolbar:4.0.0. There is no replacement. See https://www.drupal.org/project/admin_toolbar/issues/3641340', E_USER_DEPRECATED);
     $request = $this->requestStack->getCurrentRequest();
     if ($request->server->get('HTTP_REFERER')) {
       return $request->server->get('HTTP_REFERER');
@@ -198,98 +209,180 @@ class ToolbarController extends ControllerBase {
   }
 
   /**
-   * Flushes all caches.
+   * Add a success status message and reload the previous page.
+   *
+   * @param \Drupal\Core\StringTranslation\TranslatableMarkup $success_message
+   *   The success message to display.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function flushAll() {
-    $this->messenger()->addMessage($this->t('All caches cleared.'));
+  private function addMessageAndRedirectResponse(TranslatableMarkup $success_message): RedirectResponse {
+    $this->messenger()->addMessage($success_message);
+
+    // Get the previous page URL to redirect to.
+    $target_page = $this->requestStack->getCurrentRequest()->server->get('HTTP_REFERER') ??
+      base_path();
+    return new RedirectResponse($target_page);
+  }
+
+  /**
+   * Flushes all caches.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
+   */
+  public function flushAll(): RedirectResponse {
     drupal_flush_all_caches();
-    return new RedirectResponse($this->reloadPage());
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('All caches cleared.'));
   }
 
   /**
    * Flushes css and javascript caches.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function flushJsCss() {
-    $this->state()
-      ->set('system.css_js_query_string', base_convert($this->time->getCurrentTime(), 10, 36));
-    $this->messenger()->addMessage($this->t('CSS and JavaScript cache cleared.'));
-    return new RedirectResponse($this->reloadPage());
+  public function flushJsCss(): RedirectResponse {
+    $this->cacheTagsInvalidator->invalidateTags(['library_info']);
+    $this->cssCollectionOptimizer->deleteAll();
+    $this->jsCollectionOptimizer->deleteAll();
+    $this->assetQueryString->reset();
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('CSS and JavaScript cache cleared.'));
   }
 
   /**
    * Flushes plugins caches.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function flushPlugins() {
+  public function flushPlugins(): RedirectResponse {
     $this->pluginCacheClearer->clearCachedDefinitions();
-    $this->messenger()->addMessage($this->t('Plugins cache cleared.'));
-    return new RedirectResponse($this->reloadPage());
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Plugins cache cleared.'));
   }
 
   /**
    * Resets all static caches.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function flushStatic() {
-    drupal_static_reset();
-    $this->messenger()->addMessage($this->t('Static cache cleared.'));
-    return new RedirectResponse($this->reloadPage());
+  public function flushStatic(): RedirectResponse {
+    if (floatval(\Drupal::VERSION) >= 11.5) {
+      $this->cacheMemory?->deleteAll();
+    }
+    else {
+      // Deprecated in core:11.5 and removed in core:13: called as a string
+      // callable so static analysis does not report it on newer versions.
+      \call_user_func('drupal_static_reset');
+    }
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Static cache cleared.'));
   }
 
   /**
    * Clears all cached menu data.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function flushMenu() {
-    $this->cacheMenu->invalidateAll();
-    $this->menuLinkManager->rebuild();
+  public function flushMenu(): RedirectResponse {
+    $this->cacheMenu->deleteAll();
+    $this->menuLinkRebuildManager->rebuildNow();
     $this->contextualLinkManager->clearCachedDefinitions();
     $this->localTaskLinkManager->clearCachedDefinitions();
     $this->localActionLinkManager->clearCachedDefinitions();
-    $this->messenger()->addMessage($this->t('Routing and links cache cleared.'));
-    return new RedirectResponse($this->reloadPage());
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Routing and links cache cleared.'));
   }
 
   /**
    * Clears all cached views data.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function flushViews() {
-    views_invalidate_cache();
-    $this->messenger()->addMessage($this->t('Views cache cleared.'));
-    return new RedirectResponse($this->reloadPage());
+  public function flushViews(): RedirectResponse {
+    if (floatval(\Drupal::VERSION) >= 11.5) {
+      // Same as '\Drupal\views\Views::invalidateCache()', which does not exist
+      // on older versions, then the same as the deprecated function did.
+      $this->cacheTagsInvalidator->invalidateTags(['views_data']);
+      $this->moduleHandler()->invokeAll('views_invalidate_cache');
+      // Require a routes rebuild and reset the Views route subscriber.
+      $this->routerBuilder->setRebuildNeeded();
+      $this->viewsRouteSubscriber?->reset();
+      // Update the block derivatives of the views.
+      $this->blockManager?->clearCachedDefinitions();
+    }
+    else {
+      // Deprecated in core:11.5 and removed in core:13: called as a string
+      // callable so static analysis does not report it on newer versions.
+      \call_user_func('views_invalidate_cache');
+    }
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Views cache cleared.'));
   }
 
   /**
    * Clears the twig cache.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function flushTwig() {
+  public function flushTwig(): RedirectResponse {
     $this->twig->invalidate();
-    $this->messenger()->addMessage($this->t('Twig cache cleared.'));
-    return new RedirectResponse($this->reloadPage());
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Twig cache cleared.'));
   }
 
   /**
    * Run the cron.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function runCron() {
+  public function runCron(): RedirectResponse {
     $this->cron->run();
-    $this->messenger()->addMessage($this->t('Cron ran successfully.'));
-    return new RedirectResponse($this->reloadPage());
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Cron ran successfully.'));
   }
 
   /**
    * Clear the rendered cache.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function cacheRender() {
-    $this->cacheRender->invalidateAll();
-    $this->messenger()->addMessage($this->t('Render cache cleared.'));
-    return new RedirectResponse($this->reloadPage());
+  public function cacheRender(): RedirectResponse {
+    $this->cacheRender->deleteAll();
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Render cache cleared.'));
   }
 
   /**
    * Rebuild the theme registry.
+   *
+   * @return \Symfony\Component\HttpFoundation\RedirectResponse
+   *   A redirect response to the previous page.
    */
-  public function themeRebuild() {
+  public function themeRebuild(): RedirectResponse {
     $this->themeRegistry->reset();
-    $this->messenger()->addMessage($this->t('Theme registry rebuilded.'));
-    return new RedirectResponse($this->reloadPage());
+
+    // Add a success message and redirect to the previous page.
+    return $this->addMessageAndRedirectResponse($this->t('Theme registry rebuilt.'));
   }
 
 }

@@ -2,11 +2,13 @@
 
 namespace Drupal\Tests\profile\Kernel;
 
+use Drupal\field\Entity\FieldConfig;
+use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
 use Drupal\profile\Entity\Profile;
 use Drupal\profile\Entity\ProfileType;
-use Drupal\field\Entity\FieldStorageConfig;
-use Drupal\field\Entity\FieldConfig;
-use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests token resolution for profiles.
@@ -14,6 +16,8 @@ use Drupal\KernelTests\Core\Entity\EntityKernelTestBase;
  * @requires module token
  * @group profile
  */
+#[Group('profile')]
+#[RunTestsInSeparateProcesses]
 class ProfileTokenTest extends EntityKernelTestBase {
 
   /**
@@ -122,7 +126,7 @@ class ProfileTokenTest extends EntityKernelTestBase {
 
     /** @var \Drupal\Core\Render\RendererInterface $renderer */
     $renderer = \Drupal::service('renderer');
-    $rendered_field = $renderer->renderPlain($field_view);
+    $rendered_field = $renderer->renderInIsolation($field_view);
     $rendered_entity = $renderer->renderRoot($entity_view);
 
     // Verify the tokens matches the rendered values.

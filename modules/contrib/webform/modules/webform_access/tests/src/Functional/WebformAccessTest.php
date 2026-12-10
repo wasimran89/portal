@@ -16,12 +16,12 @@ class WebformAccessTest extends WebformAccessBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['field_ui'];
+  protected static $modules = ['field_ui'];
 
   /**
    * Tests webform access.
    */
-  public function testWebformAccess() {
+  public function testWebformAccess(): void {
     $assert_session = $this->assertSession();
 
     $nid = $this->nodes['contact_01']->id();
@@ -91,6 +91,7 @@ class WebformAccessTest extends WebformAccessBrowserTestBase {
       'default_value_input[webform][0][target_id]' => 'contact',
       'default_value_input[webform][0][settings][default_data]' => 'test: test',
       'default_value_input[webform][0][settings][webform_access_group][]' => 'manager',
+      'set_default_value' => TRUE,
     ];
     $this->submitForm($edit, 'Save settings');
     $this->drupalGet('/node/add/webform');
@@ -179,14 +180,14 @@ class WebformAccessTest extends WebformAccessBrowserTestBase {
   /**
    * Tests webform administrator access.
    */
-  public function testWebformAdministratorAccess() {
+  public function testWebformAdministratorAccess(): void {
     $assert_session = $this->assertSession();
 
     // Check root user access to group edit form.
     $this->drupalLogin($this->rootUser);
     $this->drupalGet('/admin/structure/webform/access/group/manage/manager');
     $assert_session->fieldExists('label');
-    $assert_session->fieldExists('description[value]');
+    $assert_session->fieldExists('description[value][value]');
     $assert_session->fieldExists('type');
     $assert_session->fieldExists('admins[]');
     $assert_session->fieldExists('users[]');

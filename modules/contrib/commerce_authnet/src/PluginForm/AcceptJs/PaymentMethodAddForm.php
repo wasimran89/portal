@@ -2,20 +2,13 @@
 
 namespace Drupal\commerce_authnet\PluginForm\AcceptJs;
 
-use Drupal\commerce\InlineFormManager;
 use Drupal\commerce_payment\PluginForm\PaymentMethodAddForm as BasePaymentMethodAddForm;
-use Drupal\commerce_price\Calculator;
-use Drupal\commerce_price\Price;
-use Drupal\commerce_store\CurrentStoreInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Routing\RouteMatchInterface;
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Signer\Hmac\Sha256;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
+/**
+ * Payment method add form class for Accept.js.
+ */
 class PaymentMethodAddForm extends BasePaymentMethodAddForm {
 
   /**
@@ -26,35 +19,20 @@ class PaymentMethodAddForm extends BasePaymentMethodAddForm {
   protected $routeMatch;
 
   /**
-   * Constructs a new PaymentMethodFormBase.
+   * The minor units converter.
    *
-   * @param \Drupal\commerce_store\CurrentStoreInterface $current_store
-   *   The current store.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   * @param \Drupal\commerce\InlineFormManager $inline_form_manager
-   *   The inline form manager.
-   * @param \Psr\Log\LoggerInterface $logger
-   *   The logger.
-   * @param \Drupal\Core\Routing\RouteMatchInterface $route_match
-   *   The route match.
+   * @var \Drupal\commerce_price\MinorUnitsConverterInterface
    */
-  public function __construct(CurrentStoreInterface $current_store, EntityTypeManagerInterface $entity_type_manager, InlineFormManager $inline_form_manager, LoggerInterface $logger, RouteMatchInterface $route_match) {
-    parent::__construct($current_store, $entity_type_manager, $inline_form_manager, $logger);
-    $this->routeMatch = $route_match;
-  }
+  protected $minorUnitsConverter;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container) {
-    return new static(
-      $container->get('commerce_store.current_store'),
-      $container->get('entity_type.manager'),
-      $container->get('plugin.manager.commerce_inline_form'),
-      $container->get('logger.channel.commerce_payment'),
-      $container->get('current_route_match')
-    );
+    $instance = parent::create($container);
+    $instance->routeMatch = $container->get('current_route_match');
+    $instance->minorUnitsConverter = $container->get('commerce_price.minor_units_converter');
+    return $instance;
   }
 
   /**
@@ -234,28 +212,6 @@ class PaymentMethodAddForm extends BasePaymentMethodAddForm {
         'class' => ['accept-js-data-year'],
       ],
     ];
-    /** @var \Drupal\commerce_order\Entity\Order $order */
-    if ($order = $this->routeMatch->getParameter('commerce_order')) {
-      if ($plugin->getConfiguration()['cca_status']) {
-        $element['cca_jwt_token'] = [
-          '#type' => 'hidden',
-          '#attributes' => [
-            'class' => ['accept-js-data-cca-jwt-token'],
-          ],
-          '#value' => $this->generateJwt()->toString(),
-        ];
-        $element['cca_jwt_response_token'] = [
-          '#type' => 'hidden',
-          '#attributes' => [
-            'class' => ['accept-js-data-cca-jwt-response-token'],
-          ],
-        ];
-        $element['#attached']['drupalSettings']['commerceAuthorizeNet']['orderId'] = $order->id();
-        $element['#attached']['drupalSettings']['commerceAuthorizeNet']['orderAmount'] = $this->toMinorUnits($order->getTotalPrice());
-        $element['#attached']['drupalSettings']['commerceAuthorizeNet']['orderCurrency'] = $order->getTotalPrice()->getCurrencyCode();
-        $element['#attached']['drupalSettings']['commerceAuthorizeNet']['ccaStatus'] = 1;
-      }
-    }
 
     return $element;
   }
@@ -283,73 +239,6 @@ class PaymentMethodAddForm extends BasePaymentMethodAddForm {
         'payment_details',
       ], $payment_details);
     }
-  }
-
-  /**
-   * Create JWT token for CCA.
-   *
-   * @return \Lcobucci\JWT\Token
-   *   The JWT token.
-   */
-  protected function generateJwt() {
-    $current_time = time();
-    $expire_time = 3600;
-    /** @var \Drupal\commerce_order\Entity\Order $order */
-    if ($order = $this->routeMatch->getParameter('commerce_order')) {
-      $order_details = [
-        'OrderDetails' => [
-          'OrderNumber' => $order->getOrderNumber(),
-        ],
-      ];
-    }
-
-    /** @var \Drupal\commerce_authnet\Plugin\Commerce\PaymentGateway\AcceptJs $plugin */
-    $plugin = $this->plugin;
-
-    $configuration = Configuration::forSymmetricSigner(
-      new Sha256(),
-      InMemory::plainText($plugin->getCcaApiKey())
-    );
-
-    $token = $configuration->builder()->issuedBy($plugin->getCcaApiId())
-      ->identifiedBy(uniqid('', TRUE))
-      ->issuedAt(new \DateTimeImmutable('@' . $current_time))
-      ->expiresAt(new \DateTimeImmutable('@' . ($current_time + $expire_time)))
-      ->withClaim('OrgUnitId', $plugin->getCcaOrgUnitId())
-      ->withClaim('Payload', $order_details ?? NULL)
-      ->withClaim('ObjectifyPayload', TRUE)
-      ->getToken($configuration->signer(), $configuration->signingKey());
-
-    return $token;
-  }
-
-  /**
-   * Converts the given amount to its minor units.
-   *
-   * This is a copypaste of PaymentGatewayBase::toMinorUnits() until that
-   * method is made public.
-   *
-   * @todo Remove when https://www.drupal.org/project/commerce/issues/2944281
-   * gets fixed.
-   *
-   * @param \Drupal\commerce_price\Price $amount
-   *   The amount.
-   *
-   * @return int
-   *   The amount in minor units, as an integer.
-   */
-  protected function toMinorUnits(Price $amount) {
-    $entity_type_manager = \Drupal::service('entity_type.manager');
-    $currency_storage = $entity_type_manager->getStorage('commerce_currency');
-    /** @var \Drupal\commerce_price\Entity\CurrencyInterface $currency */
-    $currency = $currency_storage->load($amount->getCurrencyCode());
-    $fraction_digits = $currency->getFractionDigits();
-    $number = $amount->getNumber();
-    if ($fraction_digits > 0) {
-      $number = Calculator::multiply($number, 10 ** $fraction_digits);
-    }
-
-    return (int) round($number);
   }
 
 }

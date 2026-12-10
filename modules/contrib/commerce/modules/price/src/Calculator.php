@@ -107,11 +107,11 @@ final class Calculator {
    *   The result.
    */
   public static function ceil(string $number) : string {
-    if (self::compare($number, 0) == 1) {
-      $result = bcadd($number, '1', 0);
-    }
-    else {
-      $result = bcadd($number, '0', 0);
+    self::assertNumberFormat($number);
+    $result = bcadd($number, '0', 0);
+    // Compare at the input's full precision, not the default scale.
+    if (bccomp($number, $result, strlen($number)) == 1) {
+      $result = bcadd($result, '1', 0);
     }
     return $result;
   }
@@ -126,11 +126,11 @@ final class Calculator {
    *   The result.
    */
   public static function floor(string $number) : string {
-    if (self::compare($number, 0) == 1) {
-      $result = bcadd($number, '0', 0);
-    }
-    else {
-      $result = bcadd($number, '-1', 0);
+    self::assertNumberFormat($number);
+    $result = bcadd($number, '0', 0);
+    // Compare at the input's full precision, not the default scale.
+    if (bccomp($number, $result, strlen($number)) == -1) {
+      $result = bcsub($result, '1', 0);
     }
     return $result;
   }

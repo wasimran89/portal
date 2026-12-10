@@ -22,7 +22,7 @@ class WebformSubmissionViewsAccessTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = [
+  protected static $modules = [
     'system',
     'user',
     'views',
@@ -33,7 +33,7 @@ class WebformSubmissionViewsAccessTest extends WebformBrowserTestBase {
   /**
    * Test webform submission entity access in a view query.
    */
-  public function testEntityAccess() {
+  public function testEntityAccess(): void {
     /** @var \Drupal\webform\WebformInterface $webform */
     $webform = Webform::load('contact');
 
@@ -71,7 +71,7 @@ class WebformSubmissionViewsAccessTest extends WebformBrowserTestBase {
   /**
    * Tests webform submission views enforce access per user's permissions.
    */
-  public function testPermissionAccess() {
+  public function testPermissionAccess(): void {
     /** @var \Drupal\webform\WebformInterface $webform */
     $webform = Webform::load('contact');
 

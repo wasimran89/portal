@@ -2,6 +2,9 @@
 
 namespace Drupal\Tests\state_machine\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\Attributes\DataProvider;
 use Drupal\entity_test\Entity\EntityTestWithBundle;
 use Drupal\Tests\field\Kernel\FieldKernelTestBase;
 
@@ -9,6 +12,8 @@ use Drupal\Tests\field\Kernel\FieldKernelTestBase;
  * @coversDefaultClass \Drupal\state_machine\Plugin\Field\FieldType\StateItem
  * @group state_machine
  */
+#[Group('state_machine')]
+#[RunTestsInSeparateProcesses]
 class StateItemTest extends FieldKernelTestBase {
 
   /**
@@ -50,6 +55,7 @@ class StateItemTest extends FieldKernelTestBase {
   /**
    * @dataProvider providerTestField
    */
+  #[DataProvider('providerTestField')]
   public function testField($initial_state, $allowed_transitions, $invalid_new_state, $valid_transition, $expected_new_state) {
     $entity = EntityTestWithBundle::create([
       'name' => 'second',
@@ -108,7 +114,7 @@ class StateItemTest extends FieldKernelTestBase {
    * @return array
    *   A list of testField function arguments.
    */
-  public function providerTestField() {
+  public static function providerTestField() {
     $data = [];
     $data['new->validation'] = ['new', ['create', 'cancel'], 'fulfillment', 'create', 'validation'];
     $data['new->canceled'] = ['new', ['create', 'cancel'], 'completed', 'cancel', 'canceled'];
@@ -125,6 +131,7 @@ class StateItemTest extends FieldKernelTestBase {
   /**
    * @dataProvider providerSettableOptions
    */
+  #[DataProvider('providerSettableOptions')]
   public function testSettableOptions($initial_state, $available_options) {
     $entity = EntityTestWithBundle::create([
       'name' => 'second',
@@ -142,7 +149,7 @@ class StateItemTest extends FieldKernelTestBase {
    * @return array
    *   A list of providerSettableOptions function arguments.
    */
-  public function providerSettableOptions() {
+  public static function providerSettableOptions() {
     $data = [];
     $data['new'] = ['new', ['canceled' => 'Canceled', 'validation' => 'Validation', 'new' => 'New']];
     $data['invalid'] = ['invalid', []];
@@ -157,6 +164,7 @@ class StateItemTest extends FieldKernelTestBase {
     $entity = EntityTestWithBundle::create([
       'name' => 'first',
       'type' => 'first',
+      'field_state' => NULL,
     ]);
     $entity->field_state->generateSampleItems();
     /** @var \Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface $state_item */
@@ -169,6 +177,7 @@ class StateItemTest extends FieldKernelTestBase {
     $entity = EntityTestWithBundle::create([
       'name' => 'second',
       'type' => 'second',
+      'field_state' => NULL,
     ]);
     $entity->field_state->generateSampleItems();
     /** @var \Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface $state_item */
@@ -180,6 +189,7 @@ class StateItemTest extends FieldKernelTestBase {
     $entity = EntityTestWithBundle::create([
       'name' => 'third',
       'type' => 'third',
+      'field_state' => NULL,
     ]);
     $entity->field_state->generateSampleItems();
     /** @var \Drupal\state_machine\Plugin\Field\FieldType\StateItemInterface $state_item */

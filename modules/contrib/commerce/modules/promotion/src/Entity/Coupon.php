@@ -7,8 +7,8 @@ use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\Core\Datetime\DrupalDateTime;
 use Drupal\Core\Entity\EntityChangedTrait;
 use Drupal\Core\Entity\EntityStorageInterface;
-use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
 
 /**
@@ -44,6 +44,9 @@ use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
  *   },
  *   base_table = "commerce_promotion_coupon",
  *   admin_permission = "administer commerce_promotion",
+ *   restricted_fields = {
+ *     "promotion_id"
+ *   },
  *   field_indexes = {
  *     "code"
  *   },
@@ -170,6 +173,8 @@ class Coupon extends CommerceContentEntityBase implements CouponInterface {
     if (!$this->get('start_date')->isEmpty()) {
       return new DrupalDateTime($this->get('start_date')->value, $store_timezone);
     }
+
+    return NULL;
   }
 
   /**
@@ -187,16 +192,20 @@ class Coupon extends CommerceContentEntityBase implements CouponInterface {
     if (!$this->get('end_date')->isEmpty()) {
       return new DrupalDateTime($this->get('end_date')->value, $store_timezone);
     }
+
+    return NULL;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setEndDate(DrupalDateTime $end_date = NULL) {
+  public function setEndDate(?DrupalDateTime $end_date = NULL) {
     $this->get('end_date')->value = NULL;
     if ($end_date) {
       $this->get('end_date')->value = $end_date->format(DateTimeItemInterface::DATETIME_STORAGE_FORMAT);
     }
+
+    return $this;
   }
 
   /**
@@ -304,11 +313,12 @@ class Coupon extends CommerceContentEntityBase implements CouponInterface {
 
     $fields['code'] = BaseFieldDefinition::create('string')
       ->setLabel(t('Coupon code'))
-      ->setDescription(t('The unique, machine-readable identifier for a coupon.'))
+      ->setDescription(t('The unique, machine-readable identifier for a coupon. Coupon code matching is case-insensitive.'))
       ->addConstraint('CouponCode')
       ->setSettings([
         'max_length' => 50,
         'text_processing' => 0,
+        'display_description' => TRUE,
       ])
       ->setDefaultValue('')
       ->setDisplayOptions('view', [

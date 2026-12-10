@@ -2,12 +2,14 @@
 
 namespace Drupal\webform_rest\Plugin\rest\resource;
 
-use Drupal\webform\Entity\Webform;
+use Drupal\Core\Session\AccountProxyInterface;
 use Drupal\rest\Plugin\ResourceBase;
-use Drupal\rest\ModifiedResourceResponse;
+use Drupal\rest\ResourceResponse;
+use Drupal\webform\Entity\Webform;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\BadRequestHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
-use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Creates a resource for retrieving webform elements.
@@ -30,14 +32,21 @@ class WebformFieldsResource extends ResourceBase {
   protected $tokenManager;
 
   /**
+   * The current user.
+   *
+   * @var \Drupal\Core\Session\AccountProxyInterface
+   */
+  protected AccountProxyInterface $currentUser;
+
+  /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->tokenManager = $container->get('webform.token_manager');
+    $instance->currentUser = $container->get('current_user');
     return $instance;
   }
-
 
   /**
    * Responds to GET requests, returns webform elements.
@@ -53,7 +62,7 @@ class WebformFieldsResource extends ResourceBase {
    */
   public function get($webform_id) {
     if (empty($webform_id)) {
-      throw new BadRequestHttpException(t("Webform ID wasn't provided"));
+      throw new BadRequestHttpException("Webform ID wasn't provided");
     }
 
     // Load the webform.
@@ -61,15 +70,25 @@ class WebformFieldsResource extends ResourceBase {
 
     // Basic check to see if something's returned.
     if ($webform) {
+      // Check that the current user is allowed to view the webform's
+      // configuration or submit the webform. Anyone who can fill in a webform
+      // can see its elements, which mirrors Webform's own HTML access check.
+      $access = $webform->access('view', $this->currentUser, TRUE)
+        ->orIf($webform->access('submission_create', $this->currentUser, TRUE));
+      if (!$access->isAllowed()) {
+        throw new AccessDeniedHttpException("Access denied to webform fields.");
+      }
 
       // Return only the form elements.
       $elements = $webform->getElementsInitialized();
       $elements = $this->tokenManager->replace($elements, $webform);
-      return new ModifiedResourceResponse($elements);
+      $response = new ResourceResponse($elements);
+      $response->addCacheableDependency($webform);
+      $response->addCacheableDependency($access);
+      return $response;
     }
 
-    throw new NotFoundHttpException(t("Can't load webform."));
-
+    throw new NotFoundHttpException("Can't load webform.");
   }
 
 }

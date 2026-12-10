@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain\Functional;
 
 use Drupal\Core\Config\ConfigValueException;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests domain record validation.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainValidatorTest extends DomainTestBase {
 
   /**
@@ -18,6 +22,7 @@ class DomainValidatorTest extends DomainTestBase {
     // No domains should exist.
     $this->domainTableIsEmpty();
     $validator = \Drupal::service('domain.validator');
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
     $storage = \Drupal::entityTypeManager()->getStorage('domain');
 
     // Create a domain.
@@ -50,8 +55,9 @@ class DomainValidatorTest extends DomainTestBase {
       'éxample.com' => 0,
     ];
     foreach ($hostnames as $hostname => $valid) {
+      // @phpstan-ignore method.deprecated
       $errors = $validator->validate($hostname);
-      if ($valid) {
+      if ($valid === 1) {
         $this->assertEmpty($errors, 'Validation correct with no errors.');
       }
       else {
@@ -86,6 +92,7 @@ class DomainValidatorTest extends DomainTestBase {
       'éxample.com' => 1,
     ];
     foreach ($hostnames as $hostname => $valid) {
+      // @phpstan-ignore method.deprecated
       $errors = $validator->validate($hostname);
       if ($valid) {
         $this->assertEmpty($errors, 'Validation test correct with no errors.');

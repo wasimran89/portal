@@ -14,7 +14,7 @@ class WebformElementMarkupTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_test_markup'];
+  protected static $modules = ['webform', 'webform_test_markup'];
 
   /**
    * Webforms to load.
@@ -26,7 +26,7 @@ class WebformElementMarkupTest extends WebformElementBrowserTestBase {
   /**
    * Test markup element.
    */
-  public function testMarkup() {
+  public function testMarkup(): void {
     $assert_session = $this->assertSession();
 
     // Check markup display on form.

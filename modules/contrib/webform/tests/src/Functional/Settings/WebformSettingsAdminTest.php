@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\webform\Functional\Settings;
 
+use Drupal\filter\Entity\FilterFormat;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Utility\WebformYaml;
 
@@ -17,7 +18,7 @@ class WebformSettingsAdminTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['block', 'captcha', 'node', 'toolbar', 'views', 'webform', 'webform_ui', 'webform_node'];
+  protected static $modules = ['block', 'captcha', 'node', 'toolbar', 'views', 'webform', 'webform_ui', 'webform_node'];
 
   /**
    * Webforms to load.
@@ -29,7 +30,7 @@ class WebformSettingsAdminTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
     $this->drupalPlaceBlock('local_actions_block');
   }
@@ -37,7 +38,7 @@ class WebformSettingsAdminTest extends WebformBrowserTestBase {
   /**
    * Tests webform admin settings.
    */
-  public function testAdminSettings() {
+  public function testAdminSettings(): void {
     global $base_path;
 
     $assert_session = $this->assertSession();
@@ -141,6 +142,32 @@ class WebformSettingsAdminTest extends WebformBrowserTestBase {
     $assert_session->statusCodeEquals(404);
     $this->drupalGet('/admin/webform/config/advanced');
     $assert_session->statusCodeEquals(200);
+
+    /* Text format settings */
+
+    // Webform administrators cannot change the global text-format list.
+    FilterFormat::create([
+      'format' => 'markdown',
+      'name' => 'Markdown',
+      'filters' => [],
+    ])->save();
+    \Drupal::configFactory()->getEditable('webform.settings')
+      ->set('text_format.allowed_formats', ['plain_text'])
+      ->save();
+
+    $webform_admin = $this->drupalCreateUser(['administer webform']);
+    $this->drupalLogin($webform_admin);
+    $this->drupalGet('/admin/webform/config/elements');
+    $assert_session->pageTextNotContains('Allowed text formats for submissions');
+    $this->submitForm([], 'Save configuration');
+    $this->assertSame(['plain_text'], \Drupal::config('webform.settings')->get('text_format.allowed_formats'));
+
+    // Site administrators can explicitly select a format such as Markdown.
+    $this->drupalLogin($this->rootUser);
+    $this->drupalGet('/admin/webform/config/elements');
+    $assert_session->pageTextContains('Allowed text formats for submissions');
+    $this->submitForm(['text_format[allowed_formats][markdown]' => 'markdown'], 'Save configuration');
+    $this->assertContains('markdown', \Drupal::config('webform.settings')->get('text_format.allowed_formats'));
   }
 
   /**

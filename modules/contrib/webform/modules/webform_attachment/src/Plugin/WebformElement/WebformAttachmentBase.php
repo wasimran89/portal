@@ -8,6 +8,7 @@ use Drupal\webform\Plugin\WebformElement\WebformDisplayOnTrait;
 use Drupal\webform\Plugin\WebformElementAttachmentInterface;
 use Drupal\webform\Plugin\WebformElementBase;
 use Drupal\webform\Plugin\WebformElementDisplayOnInterface;
+use Drupal\webform\Twig\WebformTwigExtension;
 use Drupal\webform\WebformInterface;
 use Drupal\webform\WebformSubmissionInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -18,6 +19,20 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 abstract class WebformAttachmentBase extends WebformElementBase implements WebformElementAttachmentInterface, WebformElementDisplayOnInterface {
 
   use WebformDisplayOnTrait;
+
+  /**
+   * List of mime types that must be downloaded.
+   *
+   * @var array
+   */
+  protected static $downloadMimeTypes = [
+    'application/atom',
+    'application/hta',
+    'application/octet-stream',
+    'application/xml',
+    'text/html',
+    'text/xml',
+  ];
 
   /**
    * The webform submission (server-side) conditions (#states) validator.
@@ -33,6 +48,19 @@ abstract class WebformAttachmentBase extends WebformElementBase implements Webfo
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
     $instance->conditionsValidator = $container->get('webform_submission.conditions_validator');
     return $instance;
+  }
+
+  /**
+   * Determine if a mime type must be downloaded.
+   *
+   * @param string $mime_type
+   *   The mime type.
+   *
+   * @return bool
+   *   TRUE if the mime type must be downloaded.
+   */
+  public static function isDownloadMimeType(string $mime_type): bool {
+    return in_array($mime_type, static::$downloadMimeTypes, TRUE) || str_ends_with($mime_type, '+xml');
   }
 
   /**
@@ -77,6 +105,13 @@ abstract class WebformAttachmentBase extends WebformElementBase implements Webfo
     return array_merge(parent::defineTranslatableProperties(), ['filename', 'link_title']);
   }
 
+  /**
+   * {@inheritdoc}
+   */
+  public function getRelatedTypes(array $element) {
+    return WebformTwigExtension::hasEditTwigAccess() ? parent::getRelatedTypes($element) : [];
+  }
+
   /* ************************************************************************ */
 
   /**
@@ -87,10 +122,10 @@ abstract class WebformAttachmentBase extends WebformElementBase implements Webfo
     $attachment_element = $this->getFormElementClassDefinition();
     $format = $this->getItemFormat($element);
     switch ($format) {
-      case 'name';
+      case 'name':
         return $attachment_element::getFileName($element, $webform_submission);
 
-      case 'url';
+      case 'url':
         return $attachment_element::getFileUrl($element, $webform_submission)->toString();
 
       default:
@@ -108,12 +143,12 @@ abstract class WebformAttachmentBase extends WebformElementBase implements Webfo
 
     $format = $this->getItemFormat($element);
     switch ($format) {
-      case 'name';
+      case 'name':
         return $attachment_element::getFileName($element, $webform_submission);
 
       default:
-      case 'link';
-      case 'url';
+      case 'link':
+      case 'url':
         $fileUrl = $attachment_element::getFileUrl($element, $webform_submission);
         return $fileUrl ? $fileUrl->toString() : '';
     }
@@ -181,7 +216,7 @@ abstract class WebformAttachmentBase extends WebformElementBase implements Webfo
     ];
     $form['attachment']['display_on_message'] = [
       '#type' => 'webform_message',
-      '#message_message' => $this->t("The attachment's link will only be diplayed on the form after the submission is completed."),
+      '#message_message' => $this->t("The attachment's link will only be displayed on the form after the submission is completed."),
       '#message_type' => 'warning',
       '#access' => TRUE,
       '#states' => [
@@ -221,7 +256,7 @@ abstract class WebformAttachmentBase extends WebformElementBase implements Webfo
       '#type' => 'checkbox',
       '#return_value' => TRUE,
       '#title' => $this->t('Force users to download the attachment'),
-      '#description' => $this->t('If checked the attachment will be automatically download.'),
+      '#description' => $this->t('If checked, the attachment will always be downloaded. HTML, XML-based files (including SVG), Atom, and unknown file types are always downloaded.'),
       '#weight' => 10,
     ];
     $form['attachment']['tokens'] = ['#access' => TRUE, '#weight' => 10] + $this->tokenManager->buildTreeElement();

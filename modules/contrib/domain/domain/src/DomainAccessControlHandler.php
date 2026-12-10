@@ -7,9 +7,7 @@ use Drupal\Core\Entity\EntityAccessControlHandler;
 use Drupal\Core\Entity\EntityHandlerInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\domain\DomainInterface;
 use Drupal\user\UserStorageInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -20,44 +18,12 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 class DomainAccessControlHandler extends EntityAccessControlHandler implements EntityHandlerInterface {
 
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
-   * The domain field element manager.
-   *
-   * @var \Drupal\domain\DomainElementManagerInterface
-   */
-  protected $domainElementManager;
-
-  /**
-   * The user storage manager.
-   *
-   * @var \Drupal\user\UserStorageInterface
-   */
-  protected $userStorage;
-
-  /**
-   * Constructs an access control handler instance.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeInterface $entity_type
-   *   The entity type definition.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   * @param \Drupal\domain\DomainElementManagerInterface $domain_element_manager
-   *   The domain field element manager.
-   * @param \Drupal\user\UserStorageInterface $user_storage
-   *   The user storage manager.
-   */
-  public function __construct(EntityTypeInterface $entity_type, EntityTypeManagerInterface $entity_type_manager, DomainElementManagerInterface $domain_element_manager, UserStorageInterface $user_storage) {
+  public function __construct(
+    EntityTypeInterface $entity_type,
+    protected DomainElementManagerInterface $domainElementManager,
+    protected UserStorageInterface $userStorage,
+  ) {
     parent::__construct($entity_type);
-    $this->entityTypeManager = $entity_type_manager;
-    $this->domainElementManager = $domain_element_manager;
-    $this->userStorage = $user_storage;
   }
 
   /**
@@ -66,7 +32,6 @@ class DomainAccessControlHandler extends EntityAccessControlHandler implements E
   public static function createInstance(ContainerInterface $container, EntityTypeInterface $entity_type) {
     return new static(
       $entity_type,
-      $container->get('entity_type.manager'),
       $container->get('domain.element_manager'),
       $container->get('entity_type.manager')->getStorage('user')
     );
@@ -75,28 +40,29 @@ class DomainAccessControlHandler extends EntityAccessControlHandler implements E
   /**
    * {@inheritdoc}
    */
-  public function checkAccess(EntityInterface $entity, $operation, AccountInterface $account = NULL) {
+  public function checkAccess(EntityInterface $entity, $operation, ?AccountInterface $account = NULL) {
     if (!($entity instanceof DomainInterface)) {
       return AccessResult::neutral();
     }
     $account = $this->prepareUser($account);
     // Check the global permission.
     if ($account->hasPermission('administer domains')) {
-      return AccessResult::allowed();
+      return AccessResult::allowed()->cachePerPermissions();
     }
     // For view, we allow admins unless the domain is inactive.
     $is_admin = $this->isDomainAdmin($entity, $account);
-    if ($operation === 'view' && ($entity->status() || $account->hasPermission('access inactive domains')) && ($is_admin || $account->hasPermission('view domain list'))) {
-      return AccessResult::allowed();
+    if ($operation === 'view' && ($entity->status() || $account->hasPermission('access inactive domains')) && ($is_admin || $account->hasPermission('view domain list') ||
+     $account->hasPermission('view domain entity'))) {
+      return AccessResult::allowed()->cachePerPermissions();
     }
     // For other operations, check that the user is a domain admin.
     if ($operation === 'update' && $account->hasPermission('edit assigned domains') && $is_admin) {
-      return AccessResult::allowed();
+      return AccessResult::allowed()->cachePerPermissions();
     }
     if ($operation === 'delete' && $account->hasPermission('delete assigned domains') && $is_admin) {
-      return AccessResult::allowed();
+      return AccessResult::allowed()->cachePerPermissions();
     }
-    return AccessResult::forbidden();
+    return AccessResult::forbidden()->cachePerPermissions();
   }
 
   /**

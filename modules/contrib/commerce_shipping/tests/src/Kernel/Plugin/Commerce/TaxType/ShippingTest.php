@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel\Plugin\Commerce\TaxType;
 
+use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 use Drupal\commerce_order\Adjustment;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_order\Entity\OrderItem;
@@ -11,7 +12,6 @@ use Drupal\commerce_shipping\Entity\ShippingMethod;
 use Drupal\commerce_tax\Entity\TaxType;
 use Drupal\physical\Weight;
 use Drupal\profile\Entity\Profile;
-use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 
 /**
  * Tests the shipping tax type.
@@ -140,7 +140,7 @@ class ShippingTest extends ShippingKernelTestBase {
     /** @var \Drupal\commerce_order\Entity\OrderInterface $order */
     $order = Order::create([
       'type' => 'default',
-      'uid' => $this->createUser(['mail' => $this->randomString() . '@example.com']),
+      'uid' => $this->createUser(),
       'store_id' => $this->store->id(),
       'order_items' => [$first_order_item, $second_order_item, $third_order_item],
     ]);

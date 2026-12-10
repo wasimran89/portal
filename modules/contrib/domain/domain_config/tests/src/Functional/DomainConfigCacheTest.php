@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain_config\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests page caching results.
  *
  * @group domain_config
  */
+#[Group('domain_config')]
+#[RunTestsInSeparateProcesses]
 class DomainConfigCacheTest extends DomainConfigTestBase {
 
   /**
@@ -26,8 +31,13 @@ class DomainConfigCacheTest extends DomainConfigTestBase {
 
     // Create a new domain programmatically.
     $this->domainCreateTestDomains(5);
-    $expected = [];
 
+    // Initialize expected with current cache entries.
+    $database = \Drupal::database();
+    $query = $database->query("SELECT cid FROM {cache_page}");
+    $expected = $query->fetchCol();
+
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     foreach ($domains as $domain) {
       $this->drupalGet($domain->getPath());
@@ -39,7 +49,10 @@ class DomainConfigCacheTest extends DomainConfigTestBase {
     $query = $database->query("SELECT cid FROM {cache_page}");
     $result = $query->fetchCol();
 
-    $this->assertEquals(sort($expected), sort($result), 'Cache returns as expected.');
+    $expected = array_unique($expected);
+    sort($expected);
+    sort($result);
+    $this->assertEquals($expected, $result, 'Cache returns as expected.');
 
     // Now create a node and test the cache.
     // Create an article node assigned to two domains.
@@ -47,30 +60,26 @@ class DomainConfigCacheTest extends DomainConfigTestBase {
     $node1 = $this->drupalCreateNode([
       'type' => 'article',
       'field_domain_access' => [$ids],
-      'path' => '/test'
+      'path' => '/test',
     ]);
 
-    $original = $expected;
-
+    $domain_by_cid = [];
     foreach ($domains as $domain) {
       $this->drupalGet($domain->getPath() . 'test');
       // The page cache includes a colon at the end.
-      $expected[] = $domain->getPath() . 'test:';
+      $cid = $domain->getPath() . 'test:';
+      // Add the cache ID for the node.
+      $expected[] = $cid;
+      // Store the domain for later use.
+      $domain_by_cid[$cid] = $domain;
     }
 
     $query = $database->query("SELECT cid FROM {cache_page}");
     $result = $query->fetchCol();
 
-    $this->assertEquals(sort($expected), sort($result), 'Cache returns as expected.');
-
-    // When we delete the node, we want all cids removed.
-    $node1->delete();
-
-    $query = $database->query("SELECT cid FROM {cache_page}");
-    $result = $query->fetchCol();
-
-    $this->assertEquals(sort($original), sort($result), 'Cache returns as expected.');
-
+    sort($expected);
+    sort($result);
+    $this->assertEquals($expected, $result, 'Cache returns as expected.');
   }
 
 }

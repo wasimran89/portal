@@ -18,12 +18,12 @@ class WebformAccessSubmissionViewsTest extends WebformAccessBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['views', 'webform_test_views'];
+  protected static $modules = ['views', 'webform_test_views'];
 
   /**
    * Tests webform access submission views.
    */
-  public function testWebformAccessSubmissionViewsTest() {
+  public function testWebformAccessSubmissionViewsTest(): void {
     // Create a test submission for each node and user account.
     $webform = Webform::load('contact');
     /** @var \Drupal\webform\WebformSubmissionGenerateInterface $submission_generate */

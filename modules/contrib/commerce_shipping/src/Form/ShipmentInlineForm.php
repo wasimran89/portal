@@ -2,11 +2,11 @@
 
 namespace Drupal\commerce_shipping\Form;
 
+use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\commerce_order\Form\OrderForm;
 use Drupal\commerce_shipping\Entity\ShipmentInterface;
-use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\inline_entity_form\Form\EntityInlineForm;
 
 /**

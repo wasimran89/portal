@@ -3,6 +3,7 @@
 namespace Drupal\webform_node\Access;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Access\AccessResultInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\node\NodeInterface;
 use Drupal\webform\Access\WebformEntityAccess;
@@ -102,6 +103,41 @@ class WebformNodeAccess {
   }
 
   /**
+   * Check whether the user can access a node's webform submission log.
+   *
+   * @param string $operation
+   *   Operation being performed.
+   * @param string $entity_access
+   *   Entity access rule that needs to be checked.
+   * @param \Drupal\node\NodeInterface $node
+   *   A node.
+   * @param \Drupal\webform\WebformSubmissionInterface $webform_submission
+   *   A webform submission.
+   * @param \Drupal\Core\Session\AccountInterface $account
+   *   Run access checks for this account.
+   *
+   * @return \Drupal\Core\Access\AccessResultInterface
+   *   The access result.
+   */
+  public static function checkWebformSubmissionLogAccess(string $operation, string $entity_access, NodeInterface $node, WebformSubmissionInterface $webform_submission, AccountInterface $account): AccessResultInterface {
+    /** @var \Drupal\webform\WebformEntityReferenceManagerInterface $entity_reference_manager */
+    $entity_reference_manager = \Drupal::service('webform.entity_reference_manager');
+    $webforms = $entity_reference_manager->getWebforms($node);
+    $source_entity = $webform_submission->getSourceEntity();
+    $webform = $webform_submission->getWebform();
+    if (!$source_entity instanceof NodeInterface || !$webform || !isset($webforms[$webform->id()])) {
+      return AccessResult::forbidden()->addCacheableDependency($webform_submission);
+    }
+
+    $access_result = static::checkWebformSubmissionAccess($operation, $entity_access, $node, $webform_submission, $account);
+    if (!$access_result->isAllowed()) {
+      return $access_result;
+    }
+
+    return $access_result->andIf(WebformEntityAccess::checkLogAccess($webform, $node));
+  }
+
+  /**
    * Check whether the user can access a node's webform.
    *
    * @param string $operation
@@ -177,7 +213,7 @@ class WebformNodeAccess {
    * @return \Drupal\Core\Access\AccessResultInterface
    *   The access result.
    */
-  public static function checkAccess($operation, $entity_access, NodeInterface $node, WebformSubmissionInterface $webform_submission = NULL, AccountInterface $account = NULL) {
+  public static function checkAccess($operation, $entity_access, NodeInterface $node, ?WebformSubmissionInterface $webform_submission = NULL, ?AccountInterface $account = NULL) {
     /** @var \Drupal\webform\WebformEntityReferenceManagerInterface $entity_reference_manager */
     $entity_reference_manager = \Drupal::service('webform.entity_reference_manager');
 
@@ -190,20 +226,35 @@ class WebformNodeAccess {
     // Check that the webform submission was created via the webform node.
     if ($webform_submission) {
       $source_node = $webform_submission->getSourceEntity();
-      if (!$source_node || $source_node->id() !== $node->id()) {
+      $submission_webform = $webform_submission->getWebform();
+      $webforms = $entity_reference_manager->getWebforms($node);
+      if (!$source_node instanceof NodeInterface ||
+        $source_node->id() !== $node->id() ||
+        !isset($webforms[$submission_webform->id()])) {
         return AccessResult::forbidden();
       }
+      $webform = $submission_webform;
     }
 
     // Determine if this is a group node.
-    $is_group_node = \Drupal::moduleHandler()->moduleExists('webform_group')
-      && \Drupal::entityTypeManager()->getStorage('group_content')->loadByEntity($node);
+    $is_group_node = FALSE;
+    if (\Drupal::moduleHandler()->moduleExists('webform_group')) {
+      if (\Drupal::entityTypeManager()->hasDefinition('group_content')) {
+        $is_group_node = \Drupal::entityTypeManager()->getStorage('group_content')->loadByEntity($node);
+      }
+      elseif (\Drupal::entityTypeManager()->hasDefinition('group_relation')) {
+        $is_group_node = \Drupal::entityTypeManager()->getStorage('group_relation')->loadByEntity($node);
+      }
+      elseif (\Drupal::entityTypeManager()->hasDefinition('group_relationship')) {
+        $is_group_node = \Drupal::entityTypeManager()->getStorage('group_relationship')->loadByEntity($node);
+      }
+    }
 
     // Check the node operation.
     if (!$operation) {
       $result = AccessResult::neutral();
     }
-    elseif ($is_group_node && strpos($operation, 'webform_submission_') === 0) {
+    elseif ($is_group_node && str_starts_with($operation, 'webform_submission_')) {
       // For group nodes, we need to bypass node access checking for
       // 'webform_submission_*' operations which trigger access forbidden.
       // @see group_entity_access()
@@ -218,11 +269,11 @@ class WebformNodeAccess {
     // Check entity access.
     if ($entity_access) {
       // Check entity access for the webform.
-      if (strpos($entity_access, 'webform.') === 0) {
+      if (str_starts_with($entity_access, 'webform.')) {
         $result = $result->orIf($webform->access(str_replace('webform.', '', $entity_access), $account, TRUE));
       }
       // Check entity access for the webform submission.
-      if (strpos($entity_access, 'webform_submission.') === 0) {
+      if (str_starts_with($entity_access, 'webform_submission.')) {
         $result = $result->orIf($webform_submission->access(str_replace('webform_submission.', '', $entity_access), $account, TRUE));
       }
     }

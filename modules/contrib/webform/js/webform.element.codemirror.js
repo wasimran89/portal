@@ -3,10 +3,7 @@
  * JavaScript behaviors for CodeMirror integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once, tabbable) {
   // @see http://codemirror.net/doc/manual.html#config
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.codeMirror = Drupal.webform.codeMirror || {};
@@ -18,13 +15,13 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformCodeMirror = {
-    attach: function (context) {
+    attach(context) {
       if (!window.CodeMirror) {
         return;
       }
 
       // Webform CodeMirror editor.
-      $(context).find('textarea.js-webform-codemirror').once('webform-codemirror').each(function () {
+      $(once('webform-codemirror', 'textarea.js-webform-codemirror', context)).each(function () {
         var $input = $(this);
 
         // Open all closed details, so that editor height is correctly calculated.
@@ -54,7 +51,7 @@
               // its tabindex.
               var textarea = $(cm.getTextArea());
               $(textarea).show().addClass('visually-hidden');
-              var $tabbable = $(':tabbable');
+              var $tabbable = $(tabbable.tabbable(document));
               var tabindex = $tabbable.index(textarea);
               $(textarea).hide().removeClass('visually-hidden');
 
@@ -134,7 +131,7 @@
 
       // Webform CodeMirror syntax coloring.
       if (window.CodeMirror.runMode) {
-        $(context).find('.js-webform-codemirror-runmode').once('webform-codemirror-runmode').each(function () {
+        $(once('webform-codemirror-runmode', '.js-webform-codemirror-runmode', context)).each(function () {
           // Mode Runner - http://codemirror.net/demo/runmode.html
           CodeMirror.runMode($(this).addClass('cm-s-default').text(), $(this).attr('data-webform-codemirror-mode'), this);
         });
@@ -143,4 +140,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once, tabbable);

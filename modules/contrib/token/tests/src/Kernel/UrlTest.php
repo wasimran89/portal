@@ -3,6 +3,8 @@
 namespace Drupal\Tests\token\Kernel;
 
 use Drupal\Core\Url;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -10,7 +12,9 @@ use Symfony\Component\HttpFoundation\Request;
  *
  * @group token
  */
-class UrlTest extends KernelTestBase {
+#[Group('token')]
+#[RunTestsInSeparateProcesses]
+class UrlTest extends TokenKernelTestBase {
 
   /**
    * The token service.
@@ -53,13 +57,13 @@ class UrlTest extends KernelTestBase {
    */
   public function testCurrentRequestUrls() {
     foreach ($this->expectedCurrentRequestUrlResults() as $data_set) {
-      list ($request, $text, $data, $options, $expected_output) = $data_set;
+      [$request, $text, $data, $options, $expected_output] = $data_set;
       // Set the request as the current one.
-      $this->requestStack->pop();
       $this->requestStack->push($request);
       $this->currentRouteMatch->resetRouteMatch();
 
       $this->assertEquals($expected_output, $this->token->replace($text, $data, $options));
+      $this->requestStack->pop();
     }
   }
 

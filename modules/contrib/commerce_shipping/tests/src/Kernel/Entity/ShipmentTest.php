@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel\Entity;
 
+use Drupal\Core\Entity\EntityStorageException;
+use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 use Drupal\commerce_order\Adjustment;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_price\Price;
@@ -10,11 +12,9 @@ use Drupal\commerce_shipping\Entity\ShipmentType;
 use Drupal\commerce_shipping\Entity\ShippingMethod;
 use Drupal\commerce_shipping\ProposedShipment;
 use Drupal\commerce_shipping\ShipmentItem;
-use Drupal\Core\Entity\EntityStorageException;
 use Drupal\physical\Weight;
 use Drupal\profile\Entity\Profile;
 use Drupal\profile\Entity\ProfileType;
-use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
 
 /**
  * Tests the Shipment entity.
@@ -69,7 +69,7 @@ class ShipmentTest extends ShippingKernelTestBase {
    * @covers ::recalculateWeight
    */
   public function testShipment() {
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
     /** @var \Drupal\commerce_order\Entity\OrderInterface $order */
     $order = Order::create([
       'type' => 'default',
@@ -233,8 +233,7 @@ class ShipmentTest extends ShippingKernelTestBase {
     $this->assertCount(4, $order->getAdjustments());
     $this->assertCount(1, $order->get('shipments')->referencedEntities());
     $shipment->delete();
-    $profile = $this->reloadEntity($profile);
-    $this->assertNull($profile);
+    $this->assertNull($this->entityTypeManager->getStorage('profile')->load($profile->id()));
     // The order shipments are cleared on destruct by the shipment subscriber.
     $this->container->get('commerce_shipping.shipment_subscriber')->destruct();
     $order = $this->reloadEntity($order);
@@ -372,7 +371,7 @@ class ShipmentTest extends ShippingKernelTestBase {
    */
   public function testClearRate() {
     $fields = ['amount', 'original_amount', 'shipping_method', 'shipping_service'];
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
     /** @var \Drupal\commerce_order\Entity\OrderInterface $order */
     $order = Order::create([
       'type' => 'default',

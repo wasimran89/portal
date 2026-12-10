@@ -56,8 +56,10 @@ class StateTransitionAccessCheck implements AccessInterface {
       return AccessResult::forbidden()->addCacheableDependency($entity);
     }
 
-    // Now finally check that the current user can update the given entity.
-    return $entity->access('update', $account, TRUE);
+    // Now finally check that the current user can update the given entity,
+    // and edit its state field.
+    return $entity->access('update', $account, TRUE)
+      ->andIf($entity->get($field_name)->access('edit', $account, TRUE));
   }
 
 }

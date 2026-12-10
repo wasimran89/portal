@@ -2,7 +2,7 @@ name: Commerce Shipping
 type: module
 description: 'Provides core shipping functionality.'
 package: Commerce (contrib)
-core_version_requirement: ^9.2 || ^10
+core_version_requirement: ^9.3 || ^10 || ^11
 configure: commerce_shipping.configuration
 dependencies:
   - commerce:commerce
@@ -17,7 +17,7 @@ config_devel:
   optional:
     - commerce_checkout.commerce_checkout_flow.shipping
 
-# Information added by Drupal.org packaging script on 2023-03-10
-version: '8.x-2.6'
+# Information added by Drupal.org packaging script on 2026-10-28
+version: '8.x-2.16'
 project: 'commerce_shipping'
-datestamp: 1678443622
+datestamp: 1793192377

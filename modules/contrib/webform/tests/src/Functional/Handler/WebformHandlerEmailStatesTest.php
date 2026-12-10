@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\Functional\Handler;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for email webform handler email states.
@@ -22,7 +22,7 @@ class WebformHandlerEmailStatesTest extends WebformBrowserTestBase {
   /**
    * Test email states handler.
    */
-  public function testEmailStates() {
+  public function testEmailStates(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('test_handler_email_states');

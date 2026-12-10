@@ -15,9 +15,6 @@
 	"ETB": {
 		"name": "Birr na hAetóipe"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "Bolívar Veiniséala"
 	},
@@ -210,8 +207,9 @@
 	"RWF": {
 		"name": "Franc Ruanda"
 	},
-	"ANG": {
-		"name": "Gildear Aintillí na hÍsiltíre"
+	"XCG": {
+		"name": "gildear Chairib",
+		"symbol": "Cg."
 	},
 	"HTG": {
 		"name": "Gourde Háítí"
@@ -255,7 +253,7 @@
 	"HNL": {
 		"name": "Lempira Hondúras"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Leone Shiarra Leon"
 	},
 	"MDL": {
@@ -263,9 +261,6 @@
 	},
 	"RON": {
 		"name": "Leu na Rómáine"
-	},
-	"BGN": {
-		"name": "Lev na Bulgáire"
 	},
 	"SZL": {
 		"name": "Lilangeni na Suasalainne"
@@ -297,6 +292,9 @@
 	"BTN": {
 		"name": "Ngultrum na Bútáine"
 	},
+	"ZWG": {
+		"name": "ór na Siombáibe"
+	},
 	"MRU": {
 		"name": "Ouguiya na Máratáine"
 	},
@@ -308,9 +306,6 @@
 	},
 	"CUP": {
 		"name": "Peso Chúba"
-	},
-	"CUC": {
-		"name": "Peso Inmhalartaithe Chúba"
 	},
 	"MXN": {
 		"name": "Peso Mheicsiceo",
@@ -444,9 +439,6 @@
 		"name": "Seiceal Nua Iosrael",
 		"symbol": "₪"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "Sol Pheiriú"
 	},
@@ -471,9 +463,6 @@
 	"MNT": {
 		"name": "Tugrik na Mongóile"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "Vatu Vanuatú"
 	},
@@ -491,9 +480,6 @@
 	"CNY": {
 		"name": "Yuan na Síne",
 		"symbol": "CN¥"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
 	},
 	"PLN": {
 		"name": "Zloty na Polainne"

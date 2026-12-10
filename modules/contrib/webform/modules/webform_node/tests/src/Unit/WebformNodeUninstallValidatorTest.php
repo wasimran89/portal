@@ -13,26 +13,23 @@ class WebformNodeUninstallValidatorTest extends UnitTestCase {
   /**
    * A mock webform node uninstall validator.
    *
-   * @var \Drupal\webform_node\WebformNodeUninstallValidator|\PHPUnit_Framework_MockObject_MockObject
+   * @var \Drupal\webform_node\WebformNodeUninstallValidator|\PHPUnit\Framework\MockObject\MockObject
    */
   protected $webformNodeUninstallValidator;
 
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
-    $this->webformNodeUninstallValidator = $this->getMockBuilder('Drupal\webform_node\WebformNodeUninstallValidator')
-      ->disableOriginalConstructor()
-      ->setMethods(['hasWebformNodes'])
-      ->getMock();
+    $this->webformNodeUninstallValidator = $this->createPartialMock('Drupal\webform_node\WebformNodeUninstallValidator', ['hasWebformNodes']);
     $this->webformNodeUninstallValidator->setStringTranslation($this->getStringTranslationStub());
   }
 
   /**
    * @covers ::validate
    */
-  public function testValidateNotWebformNode() {
+  public function testValidateNotWebformNode(): void {
     $this->webformNodeUninstallValidator->expects($this->never())
       ->method('hasWebformNodes');
 
@@ -45,7 +42,7 @@ class WebformNodeUninstallValidatorTest extends UnitTestCase {
   /**
    * @covers ::validate
    */
-  public function testValidateEntityQueryWithoutResults() {
+  public function testValidateEntityQueryWithoutResults(): void {
     $this->webformNodeUninstallValidator->expects($this->once())
       ->method('hasWebformNodes')
       ->willReturn(FALSE);
@@ -59,7 +56,7 @@ class WebformNodeUninstallValidatorTest extends UnitTestCase {
   /**
    * @covers ::validate
    */
-  public function testValidateEntityQueryWithResults() {
+  public function testValidateEntityQueryWithResults(): void {
     $this->webformNodeUninstallValidator->expects($this->once())
       ->method('hasWebformNodes')
       ->willReturn(TRUE);

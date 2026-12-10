@@ -2,12 +2,12 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel;
 
+use Drupal\Component\Serialization\Json;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_price\Price;
 use Drupal\commerce_shipping\Entity\Shipment;
 use Drupal\commerce_shipping\Entity\ShippingMethod;
 use Drupal\commerce_shipping\ShipmentItem;
-use Drupal\Component\Serialization\Json;
 use Drupal\physical\Weight;
 use Drupal\profile\Entity\Profile;
 
@@ -24,6 +24,7 @@ class SerializationTest extends ShippingKernelTestBase {
   protected static $modules = [
     'serialization',
     'jsonapi',
+    'file',
   ];
 
   /**
@@ -32,7 +33,7 @@ class SerializationTest extends ShippingKernelTestBase {
    * @dataProvider formatProvider
    */
   public function testSerialization($format) {
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
     /** @var \Drupal\commerce_order\Entity\OrderInterface $order */
     $order = Order::create([
       'type' => 'default',
@@ -120,7 +121,7 @@ class SerializationTest extends ShippingKernelTestBase {
    * @return \Generator
    *   The test data.
    */
-  public function formatProvider(): \Generator {
+  public static function formatProvider(): \Generator {
     yield ['json'];
     yield ['api_json'];
   }

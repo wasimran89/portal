@@ -10,26 +10,17 @@ use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 class OrderItemSubscriber implements EventSubscriberInterface {
 
   /**
-   * The shipping order manager.
-   *
-   * @var \Drupal\commerce_shipping\ShippingOrderManagerInterface
-   */
-  protected $shippingOrderManager;
-
-  /**
    * Constructs a new OrderSubscriber object.
    *
-   * @param \Drupal\commerce_shipping\ShippingOrderManagerInterface $shipping_order_manager
+   * @param \Drupal\commerce_shipping\ShippingOrderManagerInterface $shippingOrderManager
    *   The shipping order manager.
    */
-  public function __construct(ShippingOrderManagerInterface $shipping_order_manager) {
-    $this->shippingOrderManager = $shipping_order_manager;
-  }
+  public function __construct(protected ShippingOrderManagerInterface $shippingOrderManager) {}
 
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
+  public static function getSubscribedEvents(): array {
     return [
       'commerce_order.commerce_order_item.update' => ['onOrderItemUpdate'],
       'commerce_order.commerce_order_item.delete' => ['onOrderItemDelete'],

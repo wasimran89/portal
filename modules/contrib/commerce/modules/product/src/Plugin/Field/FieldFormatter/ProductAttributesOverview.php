@@ -5,6 +5,7 @@ namespace Drupal\commerce_product\Plugin\Field\FieldFormatter;
 use Drupal\commerce\EntityHelper;
 use Drupal\commerce_product\Entity\ProductAttributeInterface;
 use Drupal\commerce_product\ProductAttributeFieldManagerInterface;
+use Drupal\Core\Cache\CacheableMetadata;
 use Drupal\Core\Entity\EntityDisplayRepositoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Field\FieldDefinitionInterface;
@@ -214,13 +215,24 @@ class ProductAttributesOverview extends FormatterBase implements ContainerFactor
       '#items' => [],
     ];
 
+    $cacheability = new CacheableMetadata();
     $view_builder = $this->entityTypeManager->getViewBuilder('commerce_product_attribute_value');
     /** @var \Drupal\Core\Field\Plugin\Field\FieldType\EntityReferenceItem $variation */
     foreach ($variation_items as $variation) {
+      if (!$variation->entity) {
+        continue;
+      }
+      // Skip unpublished variations and variations the user can't view.
+      $access = $variation->entity->access('view', NULL, TRUE);
+      $cacheability->addCacheableDependency($access);
+      $cacheability->addCacheableDependency($variation->entity);
+      if (!$variation->entity->isPublished() || !$access->isAllowed()) {
+        continue;
+      }
       /** @var \Drupal\commerce_product\Entity\ProductAttributeValueInterface $attribute_value */
       $attribute_value = $variation->entity->getAttributeValue('attribute_' . $attribute->id());
       // If this attribute value has already been added, skip.
-      if (isset($build['#items'][$attribute_value->id()])) {
+      if (!$attribute_value || isset($build['#items'][$attribute_value->id()])) {
         continue;
       }
 
@@ -229,6 +241,7 @@ class ProductAttributesOverview extends FormatterBase implements ContainerFactor
       $attribute_build = Link::fromTextAndUrl($attribute_build, $variation_items->getEntity()->toUrl())->toRenderable();
       $build['#items'][$attribute_value->id()] = $attribute_build;
     }
+    $cacheability->applyTo($build);
 
     return $build;
   }

@@ -1,38 +1,64 @@
 services:
+  _defaults:
+    autoconfigure: true
+    autowire: true
+
   access_check.domain:
     class: Drupal\domain\Access\DomainAccessCheck
     tags:
       - { name: access_check }
-    arguments: ['@domain.negotiator', '@config.factory', '@path.matcher']
+  Drupal\domain\Access\DomainAccessCheckInterface: '@access_check.domain'
   access_check.domain_route:
     class: Drupal\domain\Access\DomainRouteCheck
     tags:
       - { name: access_check, applies_to: _domain }
-    arguments: ['@domain.negotiator']
   domain.current_domain_context:
     class: Drupal\domain\ContextProvider\CurrentDomainContext
-    arguments: ['@domain.negotiator']
     tags:
       - { name: 'context_provider' }
   domain.element_manager:
     class: Drupal\domain\DomainElementManager
-    arguments: ['@entity_type.manager']
+  Drupal\domain\DomainElementManagerInterface: '@domain.element_manager'
+  domain.negotiation_context:
+    class: Drupal\domain\DomainNegotiationContext
+    tags:
+      # Persist across mid-request container rebuilds (e.g.
+      # ModuleInstaller::install() / ::uninstall()) so the active
+      # domain established at kernel.request time remains available
+      # to post-install URL generation and config overrides.
+      - { name: persist }
+  Drupal\domain\DomainNegotiationContext: '@domain.negotiation_context'
   domain.negotiator:
     class: Drupal\domain\DomainNegotiator
-    arguments: ['@request_stack', '@module_handler', '@entity_type.manager', '@config.factory']
+  Drupal\domain\DomainNegotiatorInterface: '@domain.negotiator'
   domain.subscriber:
     class: Drupal\domain\EventSubscriber\DomainSubscriber
-    tags:
-      - { name: event_subscriber }
-    arguments: ['@domain.negotiator', '@entity_type.manager', '@access_check.domain', '@current_user']
   domain.token:
     class: Drupal\domain\DomainToken
-    arguments: ['@entity_type.manager', '@domain.negotiator']
+  Drupal\domain\DomainToken: '@domain.token'
   domain.validator:
     class: Drupal\domain\DomainValidator
-    arguments: ['@module_handler', '@config.factory', '@http_client', '@entity_type.manager']
-  domain.route_provider:
-    class: Drupal\domain\Routing\DomainRouteProvider
-    decorates: router.route_provider
-    decoration_priority: 10
-    arguments: ['@database', '@state', '@path.current', '@cache.data', '@path_processor_manager', '@cache_tags.invalidator', 'router', '@language_manager']
+  Drupal\domain\DomainValidatorInterface: '@domain.validator'
+  cache_context.domain:
+    class: Drupal\domain\Cache\DomainCacheContext
+    tags:
+      - { name: cache.context}
+  Drupal\domain\EventSubscriber\ConfigSubscriber: ~
+
+  domain.path_processor:
+    class: Drupal\domain\HttpKernel\DomainPathProcessor
+    tags:
+      - { name: path_processor_outbound, priority: 80 }
+  Drupal\domain\HttpKernel\DomainPathProcessor: '@domain.path_processor'
+
+  domain.prefix_path_processor:
+    class: Drupal\domain\HttpKernel\DomainPrefixPathProcessor
+    tags:
+      - { name: path_processor_inbound, priority: 350 }
+      - { name: path_processor_outbound, priority: 50 }
+  Drupal\domain\HttpKernel\DomainPrefixPathProcessor: '@domain.prefix_path_processor'
+
+  Drupal\domain\Hook\DomainHooks: ~
+  Drupal\domain\Hook\DomainEntityHooks: ~
+  Drupal\domain\Hook\DomainTokenHooks: ~
+  Drupal\domain\Hook\DomainThemeHooks: ~

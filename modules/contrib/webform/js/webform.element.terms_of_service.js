@@ -3,10 +3,7 @@
  * JavaScript behaviors for terms of service.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see http://api.jqueryui.com/dialog/
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.termsOfServiceModal = Drupal.webform.termsOfServiceModal || {};
@@ -18,8 +15,8 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformTermsOfService = {
-    attach: function (context) {
-      $(context).find('.js-form-type-webform-terms-of-service').once('webform-terms-of-service').each(function () {
+    attach(context) {
+      $(once('webform-terms-of-service', '.js-form-type-webform-terms-of-service', context)).each(function () {
         var $element = $(this);
         var $a = $element.find('label a');
         var $details = $element.find('.webform-terms-of-service-details');
@@ -52,14 +49,17 @@
           });
         }
 
-        // Set event handlers.
-        $a.on('click', openDetails)
-          .on('keydown', function (event) {
-            // Space or Return.
-            if (event.which === 32 || event.which === 13) {
-              openDetails(event);
-            }
-          });
+        // Only add the event handler for none link items.
+        if (type !== 'link') {
+          // Set event handlers.
+          $a.on('click', openDetails)
+            .on('keydown', function (event) {
+              // Space or Return.
+              if (event.which === 32 || event.which === 13) {
+                openDetails(event);
+              }
+            });
+        }
 
         function openDetails(event) {
           if (type === 'modal') {
@@ -80,4 +80,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

@@ -5,12 +5,16 @@ namespace Drupal\Tests\domain\Functional;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Tests\block\Functional\AssertBlockAppearsTrait;
 use Drupal\Tests\block\Traits\BlockCreationTrait;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain block visibility condition.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainBlockVisibilityTest extends DomainTestBase {
 
   use AssertBlockAppearsTrait;
@@ -27,7 +31,7 @@ class DomainBlockVisibilityTest extends DomainTestBase {
   public function testDomainBlockVisibility() {
     // Create four new domains programmatically.
     $this->domainCreateTestDomains(4);
-    $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    $domains = $this->getDomains();
 
     // Place the nav block.
     $block = $this->placeBlock('domain_nav_block');

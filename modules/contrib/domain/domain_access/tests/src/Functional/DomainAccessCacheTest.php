@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain_access\Functional;
 
 use Drupal\Tests\domain\Functional\DomainTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests page caching results.
  *
  * @group domain_access
  */
+#[Group('domain_access')]
+#[RunTestsInSeparateProcesses]
 class DomainAccessCacheTest extends DomainTestBase {
 
   /**
@@ -29,6 +33,7 @@ class DomainAccessCacheTest extends DomainTestBase {
     $this->domainCreateTestDomains(5);
     $expected = [];
 
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     foreach ($domains as $domain) {
       $this->drupalGet($domain->getPath());
@@ -48,7 +53,7 @@ class DomainAccessCacheTest extends DomainTestBase {
     $node1 = $this->drupalCreateNode([
       'type' => 'article',
       'field_domain_access' => [$ids],
-      'path' => '/test'
+      'path' => '/test',
     ]);
 
     $original = $expected;

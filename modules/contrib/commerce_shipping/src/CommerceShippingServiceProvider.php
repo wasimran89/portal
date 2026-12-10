@@ -2,12 +2,13 @@
 
 namespace Drupal\commerce_shipping;
 
-use Drupal\commerce_shipping\EventSubscriber\CartSubscriber;
-use Drupal\commerce_shipping\EventSubscriber\PromotionSubscriber;
-use Drupal\commerce_shipping\EventSubscriber\TaxSubscriber;
-use Drupal\commerce_shipping\Normalizer\ShipmentItemNormalizer;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\DependencyInjection\ServiceProviderBase;
+use Drupal\commerce_shipping\EventSubscriber\CartSubscriber;
+use Drupal\commerce_shipping\EventSubscriber\PromotionSubscriber;
+use Drupal\commerce_shipping\EventSubscriber\ShipmentLogSubscriber;
+use Drupal\commerce_shipping\EventSubscriber\TaxSubscriber;
+use Drupal\commerce_shipping\Normalizer\ShipmentItemNormalizer;
 use Symfony\Component\DependencyInjection\Reference;
 
 /**
@@ -37,6 +38,11 @@ class CommerceShippingServiceProvider extends ServiceProviderBase {
     if (isset($modules['commerce_tax'])) {
       $container->register('commerce_shipping.tax_subscriber', TaxSubscriber::class)
         ->addArgument(new Reference('commerce_shipping.order_manager'))
+        ->addTag('event_subscriber');
+    }
+    if (isset($modules['commerce_log'])) {
+      $container->register('commerce_shipping.shipment_log_subscriber', ShipmentLogSubscriber::class)
+        ->addArgument(new Reference('entity_type.manager'))
         ->addTag('event_subscriber');
     }
     if (isset($modules['serialization'])) {

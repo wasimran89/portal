@@ -2,16 +2,20 @@
 
 namespace Drupal\Tests\captcha\Kernel\Migrate\d7;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\captcha\CaptchaPointInterface;
+use Drupal\captcha\Constants\CaptchaConstants;
 use Drupal\captcha\Entity\CaptchaPoint;
-use Drupal\Tests\migrate_drupal\Kernel\d7\MigrateDrupal7TestBase;
 
 /**
  * Migrates various configuration objects owned by the captcha module.
  *
  * @group captcha
  */
-class MigrateCaptchaPointsTest extends MigrateDrupal7TestBase {
+#[Group('captcha')]
+#[RunTestsInSeparateProcesses]
+class MigrateCaptchaPointsTest extends CaptchaMigrateDrupal7TestBase {
 
   /**
    * {@inheritdoc}
@@ -26,15 +30,20 @@ class MigrateCaptchaPointsTest extends MigrateDrupal7TestBase {
   protected $captchaPoints = [
     [
       'form_id' => 'comment_node_article_form',
-      'captcha_type' => 'captcha/Math',
+      'captcha_type' => CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE,
       'status' => TRUE,
     ],
     [
       'form_id' => 'user_pass',
-      'captcha_type' => 'captcha/Math',
+      'captcha_type' => CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE,
       'status' => TRUE,
     ],
   ];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected $captchaStorage;
 
   /**
    * {@inheritdoc}
@@ -57,9 +66,6 @@ class MigrateCaptchaPointsTest extends MigrateDrupal7TestBase {
       'd7_captcha_points',
     ];
     $this->executeMigrations($migrations);
-
-    $this->captchaStorage = $this->container->get('entity_type.manager')
-      ->getStorage('captcha_point');
   }
 
   /**

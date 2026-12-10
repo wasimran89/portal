@@ -16,7 +16,7 @@ class WebformCompositePluginTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform_test_element'];
+  protected static $modules = ['webform_test_element'];
 
   /**
    * Webforms to load.
@@ -28,7 +28,7 @@ class WebformCompositePluginTest extends WebformBrowserTestBase {
   /**
    * Test composite plugin.
    */
-  public function testPlugin() {
+  public function testPlugin(): void {
     $assert_session = $this->assertSession();
 
     /* Display */

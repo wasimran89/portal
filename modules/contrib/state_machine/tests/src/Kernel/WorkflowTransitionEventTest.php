@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\state_machine\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\entity_test\Entity\EntityTestWithBundle;
 use Drupal\KernelTests\KernelTestBase;
 
@@ -10,6 +12,8 @@ use Drupal\KernelTests\KernelTestBase;
  *
  * @group state_machine
  */
+#[Group('state_machine')]
+#[RunTestsInSeparateProcesses]
 class WorkflowTransitionEventTest extends KernelTestBase {
 
   /**
@@ -126,6 +130,30 @@ class WorkflowTransitionEventTest extends KernelTestBase {
     $this->assertEquals('Test entity (field_state) - Completed at generic pre-transition (workflow: two_transitions, transition: complete2).', (string) $message[1]);
     $this->assertEquals('Test entity (field_state) - Completed at group post-transition (workflow: two_transitions, transition: complete2).', (string) $message[2]);
     $this->assertEquals('Test entity (field_state) - Completed at generic post-transition (workflow: two_transitions, transition: complete2).', (string) $message[3]);
+  }
+
+  /**
+   * Tests the transition event when a state transition occurs to same value.
+   */
+  public function testTransitionEventSameState() {
+    $entity = EntityTestWithBundle::create([
+      'type' => 'fourth',
+      'name' => 'Test entity',
+      'field_state' => 'new',
+    ]);
+    $entity->save();
+
+    // Test that explicitly specifying the transition to same fires event.
+    $entity->get('field_state')->first()->applyTransitionById('same');
+    $entity->save();
+    $messages = \Drupal::messenger()->all();
+    $this->assertCount(4, $messages['status']);
+    \Drupal::messenger()->deleteAll();
+
+    // Test that simply setting the value to same as existing does not dispatch.
+    $entity->get('field_state')->first()->setValue('new');
+    $entity->save();
+    $this->assertEmpty(\Drupal::messenger()->all());
   }
 
 }

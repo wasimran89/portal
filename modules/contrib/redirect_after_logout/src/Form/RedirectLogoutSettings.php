@@ -4,9 +4,9 @@ namespace Drupal\redirect_after_logout\Form;
 
 use Drupal\Component\Utility\UrlHelper;
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Extension\ModuleHandler;
 use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Extension\ModuleHandler;
 use Drupal\Core\Path\PathValidator;
 use Drupal\Core\Routing\RequestContext;
 use Drupal\Core\Utility\Token;
@@ -18,6 +18,9 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @package Drupal\redirect_after_logout\Form
  *
  * @ingroup redirect_after_logout
+ */
+/**
+ * Class RedirectLogoutSettings Description.
  */
 class RedirectLogoutSettings extends ConfigFormBase {
 
@@ -44,6 +47,8 @@ class RedirectLogoutSettings extends ConfigFormBase {
 
   /**
    * The router.request_context service.
+   *
+   * @var \Drupal\Core\Routing\RequestContext
    */
   protected $requestContext;
 
@@ -119,6 +124,17 @@ class RedirectLogoutSettings extends ConfigFormBase {
       '#description' => $this->t('Tokens are allowed.'),
       '#default_value' => $config->get('message'),
     ];
+    $form['redirect_after_message_type'] = [
+      '#title' => $this->t('Message Type'),
+      '#description' => $this->t('Message type'),
+      '#type' => 'select',
+      '#options' => [
+        'status' => $this->t('Status'),
+        'warning' => $this->t('Warning'),
+        'error' => $this->t('Error'),
+      ],
+      '#default_value' => $config->get('message_type'),
+    ];
     if ($this->moduleHandler->moduleExists('token')) {
       // Add the token help to a collapsed fieldset at
       // the end of the configuration page.
@@ -147,6 +163,11 @@ class RedirectLogoutSettings extends ConfigFormBase {
     if ($destination === '<front>') {
       return;
     }
+    if (strlen($destination) > 1 && $destination[0] === '/' && $destination[1] === '[') {
+      // Token with left slash: remove left slash.
+      $destination = substr($destination, 1);
+      $form_state->setValue('redirect_after_logout_destination', $destination);
+    }
     $tokenized_destination = UrlHelper::stripDangerousProtocols($this->tokenService->replace($destination));
     if (UrlHelper::isExternal($tokenized_destination) && !UrlHelper::isValid($tokenized_destination, TRUE)) {
       // Invalid URL.
@@ -157,16 +178,13 @@ class RedirectLogoutSettings extends ConfigFormBase {
       return;
     }
     if (substr($tokenized_destination, 0, strlen($base_url)) == $base_url) {
-      // Remove a string from the beginning of a string. @see https://stackoverflow.com/a/4517270
+      // Remove a string from the beginning of a string.
+      // @see https://stackoverflow.com/a/4517270
       // Remove base URL from tokenized destination.
       $tokenized_destination = substr($tokenized_destination, strlen($base_url));
     }
     if ($tokenized_destination[0] !== '/') {
       $form_state->setErrorByName('redirect_after_logout_destination', $this->t("The path '%path' has to start with a slash.", ['%path' => $destination]));
-    }
-    else {
-      // Remove unnecessary slashes from beginning tokenized destination.
-      $tokenized_destination = '/' . ltrim($tokenized_destination, '/');
     }
     if (UrlHelper::isExternal($tokenized_destination)) {
       $valid = UrlHelper::isValid($tokenized_destination, TRUE);
@@ -187,6 +205,9 @@ class RedirectLogoutSettings extends ConfigFormBase {
     $config = $this->config('redirect_after_logout.settings');
     $config->set('destination', $form_state->getValue('redirect_after_logout_destination'));
     $config->set('message', $form_state->getValue('redirect_after_logout_message'));
+    $config->set('message_type', $form_state->getValue('redirect_after_message_type'));
+
     $config->save();
   }
+
 }

@@ -2,10 +2,10 @@
 
 namespace Drupal\commerce_shipping\Plugin\Commerce\Condition;
 
-use Drupal\commerce\Plugin\Commerce\Condition\ConditionBase;
-use Drupal\commerce_price\Calculator;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\commerce\Plugin\Commerce\Condition\ConditionBase;
+use Drupal\commerce_price\Calculator;
 
 /**
  * Provides the quantity condition for shipments.

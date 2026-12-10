@@ -1,0 +1,6 @@
+configuration:
+  panes:
+    agree_terms:
+      link_text: Geschäftsbedingungen
+      prefix_text: 'Ich stimme den Bedingungen zu.'
+      invalid_text: 'Sie müssen den Nutzungsbedingungen zustimmen, bevor Sie fortfahren können.'

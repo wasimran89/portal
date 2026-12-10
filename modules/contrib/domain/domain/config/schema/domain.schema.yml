@@ -12,41 +12,68 @@ domain.settings:
     login_paths:
       type: text
       label: 'Paths that should be accessible for inactive domains'
+      translatable: false
     css_classes:
-      type: text
-      label: 'Custom css classes to apply to the body tag of each domain'
+      type: label
+      label: 'Custom CSS classes to apply to the body tag of each domain'
+      translatable: false
+    path_prefix:
+      type: boolean
+      label: 'Enable path prefix support'
+    language_negotiation:
+      type: boolean
+      label: 'Respect per-domain language negotiation'
+    allow_destination_domain:
+      type: boolean
+      label: 'Allow destination domain to be set'
 
 domain.record.*:
   type: config_entity
   label: 'Domain record'
   mapping:
     id:
-      type: string
-      label: 'ID'
-    uuid:
-      type: string
+      type: machine_name
       label: 'ID'
     domain_id:
       type: integer
       label: 'Domain ID'
+      constraints:
+        Range:
+          min: 0
     hostname:
       type: string
       label: 'Hostname'
+      constraints:
+        DomainHostname: []
+        DomainUniqueHostname: []
     name:
-      type: label
+      type: required_label
       label: 'Name'
     scheme:
       type: string
       label: 'Scheme'
+      constraints:
+        Choice:
+          choices:
+            - http
+            - https
+            - variable
     status:
       type: boolean
       label: 'Status'
     weight:
-      type: integer
+      type: weight
       label: 'Weight'
     is_default:
       type: boolean
       label: 'Default domain'
+    path_prefix:
+      type: string
+      label: 'Path prefix'
+      constraints:
+        Regex:
+          pattern: '/^([\p{L}\p{N}][\p{L}\p{N}_\-]*)?$/u'
+          message: 'The path prefix may only contain lowercase letters, numbers, hyphens, and underscores, and must start with a letter or number.'
 
 action.configuration.domain_default_action:
   type: action_configuration_default
@@ -81,7 +108,11 @@ condition.plugin.domain:
     domains:
       type: sequence
       sequence:
-        type: string
+        type: machine_name
+
+views.filter.domain_filter:
+  type: views.filter.in_operator
+  label: 'Domain filter'
 
 views.access.domain:
   type: mapping
@@ -91,5 +122,12 @@ views.access.domain:
       type: sequence
       label: 'List of domains'
       sequence:
-        type: string
+        type: machine_name
         label: 'Domain'
+
+# Schema for the entity reference 'domain_admin' selection handler settings.
+# DomainAdminSelection extends DomainSelection (which extends DefaultSelection)
+# and exposes the same handler settings, so reuse the parent's mapping.
+entity_reference_selection.domain_admin:
+  type: entity_reference_selection.default
+  label: 'Domain administrator selection handler settings'

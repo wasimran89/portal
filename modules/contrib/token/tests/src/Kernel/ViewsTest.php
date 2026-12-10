@@ -4,13 +4,17 @@ namespace Drupal\Tests\token\Kernel;
 
 use Drupal\views\Tests\ViewTestData;
 use Drupal\views\Views;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test the views tokens.
  *
  * @group token
  */
-class ViewsTest extends KernelTestBase {
+#[Group('token')]
+#[RunTestsInSeparateProcesses]
+class ViewsTest extends TokenKernelTestBase {
 
   /**
    * {@inheritdoc}

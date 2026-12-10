@@ -3,6 +3,7 @@
 namespace Drupal\Tests\commerce_cart\Functional;
 
 use Drupal\commerce_order\Entity\Order;
+use Drupal\commerce_order\Entity\OrderType;
 use Drupal\commerce_product\Entity\ProductAttribute;
 use Drupal\commerce_product\Entity\ProductVariation;
 use Drupal\commerce_product\Entity\ProductVariationType;
@@ -154,6 +155,40 @@ class AddToCartFormTest extends CartBrowserTestBase {
       'quantity[0][value]' => 0,
     ]);
     $this->assertSession()->pageTextContains('Quantity must be higher than or equal to 1.');
+
+    // Confirm that empty quantity is not allowed.
+    $this->postAddToCart($this->variation->getProduct(), [
+      'quantity[0][value]' => '',
+    ]);
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextContains('The Quantity field is required.');
+  }
+
+  /**
+   * Tests that customers can set the unit price on the add to cart form.
+   */
+  public function testCustomerUnitPrice() {
+    // E.g. for donations.
+    $order_item_form_display = EntityFormDisplay::load('commerce_order_item.default.add_to_cart');
+    $order_item_form_display->setComponent('unit_price', [
+      'type' => 'commerce_unit_price',
+      'settings' => [
+        'require_confirmation' => FALSE,
+      ],
+    ]);
+    $order_item_form_display->save();
+
+    $customer = $this->drupalCreateUser(['access content', 'view commerce_product']);
+    $this->drupalLogin($customer);
+    $this->postAddToCart($this->variation->getProduct(), [
+      'unit_price[0][amount][number]' => '25.00',
+    ]);
+
+    $cart = $this->container->get('commerce_cart.cart_provider')->getCart('default', $this->store, $customer);
+    $order_items = $cart->getItems();
+    $this->assertCount(1, $order_items);
+    $this->assertEquals('25.00', $order_items[0]->getUnitPrice()->getNumber());
+    $this->assertTrue($order_items[0]->isUnitPriceOverridden());
   }
 
   /**
@@ -275,6 +310,27 @@ class AddToCartFormTest extends CartBrowserTestBase {
     $this->drupalGet($product->toUrl());
     $this->assertSession()->fieldExists('purchased_entity[0][attributes][attribute_size]');
     $this->assertSession()->fieldNotExists('purchased_entity[0][attributes][attribute_color]');
+  }
+
+  /**
+   * Tests the add-to-cart message behavior.
+   */
+  public function testAddToCartMessageBehavior() {
+    $this->drupalGet('product/' . $this->variation->getProductId());
+    $this->submitForm([], 'Add to cart');
+    $this->assertSession()->statusCodeEquals(200);
+
+    $product = $this->variation->getProduct();
+    $this->assertSession()->pageTextContains(sprintf('%s added to your cart.', $product->label()));
+
+    $orderType = OrderType::load('default');
+    $orderType->setThirdPartySetting('commerce_cart', 'enable_cart_message', FALSE);
+    $orderType->save();
+
+    $this->drupalGet('product/' . $this->variation->getProductId());
+    $this->submitForm([], 'Add to cart');
+    $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->pageTextNotContains('added to your cart.');
   }
 
 }

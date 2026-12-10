@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain_config\Functional;
 
 use Drupal\Tests\BrowserTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain config system.
  *
  * @group domain_config
  */
+#[Group('domain_config')]
+#[RunTestsInSeparateProcesses]
 class DomainConfigHookTest extends BrowserTestBase {
 
   /**
@@ -25,7 +29,7 @@ class DomainConfigHookTest extends BrowserTestBase {
    *
    * @var string
    */
-  protected $defaultTheme = 'stable';
+  protected $defaultTheme = 'stark';
 
   /**
    * Test to ensure a domain_config_hook_test_user_login() does not run.
@@ -37,6 +41,7 @@ class DomainConfigHookTest extends BrowserTestBase {
   public function testHookRuns() {
     $this->drupalGet('user/login');
     $user = $this->drupalCreateUser([]);
+    // @phpstan-ignore-next-line
     $edit = ['name' => $user->getAccountName(), 'pass' => $user->passRaw];
     $this->submitForm($edit, 'Log in');
 

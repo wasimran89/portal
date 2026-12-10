@@ -2,8 +2,9 @@
 
 namespace Drupal\Tests\physical\Unit;
 
-use Drupal\physical\Length;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
+use Drupal\physical\Length;
 
 /**
  * Tests the length class.
@@ -11,6 +12,7 @@ use Drupal\Tests\UnitTestCase;
  * @coversDefaultClass \Drupal\physical\Length
  * @group physical
  */
+#[Group('physical')]
 class LengthTest extends UnitTestCase {
 
   /**
@@ -18,7 +20,7 @@ class LengthTest extends UnitTestCase {
    *
    * @var \Drupal\physical\Length
    */
-  protected $length;
+  protected Length $length;
 
   /**
    * {@inheritdoc}

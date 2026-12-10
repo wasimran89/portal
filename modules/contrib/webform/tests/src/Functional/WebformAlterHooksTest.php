@@ -16,12 +16,12 @@ class WebformAlterHooksTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform_node', 'webform_test_alter_hooks'];
+  protected static $modules = ['webform_node', 'webform_test_alter_hooks'];
 
   /**
    * Tests webform alter hooks.
    */
-  public function testWebformAlterHooks() {
+  public function testWebformAlterHooks(): void {
     $assert_session = $this->assertSession();
 
     // Check webform alter hooks.

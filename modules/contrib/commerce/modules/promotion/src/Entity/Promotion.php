@@ -3,8 +3,8 @@
 namespace Drupal\commerce_promotion\Entity;
 
 use Drupal\commerce\ConditionGroup;
-use Drupal\commerce\EntityOwnerTrait;
 use Drupal\commerce\Entity\CommerceContentEntityBase;
+use Drupal\commerce\EntityOwnerTrait;
 use Drupal\commerce\Plugin\Commerce\Condition\ConditionInterface;
 use Drupal\commerce\Plugin\Commerce\Condition\ParentEntityAwareInterface;
 use Drupal\commerce_order\Entity\OrderInterface;
@@ -35,7 +35,7 @@ use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
  *   handlers = {
  *     "event" = "Drupal\commerce_promotion\Event\PromotionEvent",
  *     "storage" = "Drupal\commerce_promotion\PromotionStorage",
- *     "access" = "Drupal\entity\EntityAccessControlHandler",
+ *     "access" = "Drupal\commerce_promotion\PromotionAccessControlHandler",
  *     "permission_provider" = "Drupal\entity\EntityPermissionProvider",
  *     "view_builder" = "Drupal\Core\Entity\EntityViewBuilder",
  *     "list_builder" = "Drupal\commerce_promotion\PromotionListBuilder",
@@ -61,6 +61,9 @@ use Drupal\datetime\Plugin\Field\FieldType\DateTimeItemInterface;
  *   base_table = "commerce_promotion",
  *   data_table = "commerce_promotion_field_data",
  *   admin_permission = "administer commerce_promotion",
+ *   restricted_fields = {
+ *     "coupons"
+ *   },
  *   translatable = TRUE,
  *   translation = {
  *     "content_translation" = {
@@ -440,16 +443,20 @@ class Promotion extends CommerceContentEntityBase implements PromotionInterface 
     if (!$this->get('end_date')->isEmpty()) {
       return new DrupalDateTime($this->get('end_date')->value, $store_timezone);
     }
+
+    return NULL;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setEndDate(DrupalDateTime $end_date = NULL) {
+  public function setEndDate(?DrupalDateTime $end_date = NULL) {
     $this->get('end_date')->value = NULL;
     if ($end_date) {
       $this->get('end_date')->value = $end_date->format(DateTimeItemInterface::DATETIME_STORAGE_FORMAT);
     }
+
+    return $this;
   }
 
   /**
@@ -571,7 +578,8 @@ class Promotion extends CommerceContentEntityBase implements PromotionInterface 
       case self::COMPATIBLE_NONE:
         // If there are any existing promotions, then this cannot apply.
         foreach ($order->collectAdjustments() as $adjustment) {
-          if ($adjustment->getType() == 'promotion') {
+          if (($adjustment->getType() == 'promotion') &&
+            ($adjustment->getSourceId() != $this->id())) {
             return FALSE;
           }
         }
@@ -678,10 +686,14 @@ class Promotion extends CommerceContentEntityBase implements PromotionInterface 
    */
   public static function postDelete(EntityStorageInterface $storage, array $entities) {
     // Delete the linked coupons and usage records.
+    // Coupons belonging to other promotions might be referenced (e.g. through
+    // JSON:API), those must not be deleted.
     $coupons = [];
     foreach ($entities as $entity) {
       foreach ($entity->getCoupons() as $coupon) {
-        $coupons[] = $coupon;
+        if ($coupon->getPromotionId() == $entity->id()) {
+          $coupons[] = $coupon;
+        }
       }
     }
     /** @var \Drupal\commerce_promotion\CouponStorageInterface $coupon_storage */

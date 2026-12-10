@@ -3,19 +3,15 @@
  * JavaScript behaviors for excluded elements.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Add excluded element composite element support.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformExcludedElementsComposite = {
-    attach: function (context) {
-      $('.form-type-webform-excluded-elements [data-composite] input:checkbox')
-        .once('webform-excluded-elements')
+    attach(context) {
+      $(once('webform-excluded-elements', '.form-type-webform-excluded-elements [data-composite] input[type="checkbox"]'))
         .on('click', function () {
           var checked = this.checked;
           var compositeKey = this.value;
@@ -36,4 +32,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

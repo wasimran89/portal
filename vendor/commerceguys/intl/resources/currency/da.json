@@ -52,9 +52,6 @@
 	"BTN": {
 		"name": "bhutansk ngultrum"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "boliviansk boliviano"
 	},
@@ -75,9 +72,6 @@
 	"BND": {
 		"name": "bruneisk dollar"
 	},
-	"BGN": {
-		"name": "bulgarsk lev"
-	},
 	"BIF": {
 		"name": "burundisk franc"
 	},
@@ -87,6 +81,10 @@
 	"CAD": {
 		"name": "canadisk dollar",
 		"symbol": "CA$"
+	},
+	"XCG": {
+		"name": "caribiske gylden",
+		"symbol": "Cg."
 	},
 	"KYD": {
 		"name": "caymansk dollar"
@@ -117,9 +115,6 @@
 	},
 	"CRC": {
 		"name": "costaricansk colón"
-	},
-	"CUC": {
-		"name": "cubansk konvertibel peso"
 	},
 	"CUP": {
 		"name": "cubansk peso"
@@ -299,9 +294,6 @@
 	"NAD": {
 		"name": "namibisk dollar"
 	},
-	"ANG": {
-		"name": "Nederlandske Antiller-gylden"
-	},
 	"NPR": {
 		"name": "nepalesisk rupee"
 	},
@@ -390,9 +382,6 @@
 		"name": "seychellisk rupee"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
 		"name": "sierraleonsk leone"
 	},
 	"SGD": {
@@ -466,9 +455,6 @@
 	"HUF": {
 		"name": "ungarsk forint"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UYU": {
 		"name": "uruguayansk peso"
 	},
@@ -491,8 +477,8 @@
 	"ZMW": {
 		"name": "zambisk kwacha"
 	},
-	"ZWL": {
-		"name": "Zimbabwisk dollar (2009)"
+	"ZWG": {
+		"name": "Zimbabwe Gold"
 	},
 	"XCD": {
 		"name": "østkaribisk dollar",

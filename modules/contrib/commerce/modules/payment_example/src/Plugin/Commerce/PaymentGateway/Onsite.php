@@ -100,7 +100,7 @@ class Onsite extends OnsitePaymentGatewayBase implements OnsiteInterface {
       /** @var \Drupal\address\Plugin\Field\FieldType\AddressItem $billing_address */
       $billing_address = $billing_profile->get('address')->first();
       if ($billing_address->getPostalCode() == '53140') {
-        throw new HardDeclineException('The payment was declined');
+        throw HardDeclineException::createForPayment($payment, 'The payment was declined');
       }
     }
 
@@ -126,7 +126,7 @@ class Onsite extends OnsitePaymentGatewayBase implements OnsiteInterface {
   /**
    * {@inheritdoc}
    */
-  public function capturePayment(PaymentInterface $payment, Price $amount = NULL) {
+  public function capturePayment(PaymentInterface $payment, ?Price $amount = NULL) {
     $this->assertPaymentState($payment, ['authorization']);
     // If not specified, capture the entire amount.
     $amount = $amount ?: $payment->getAmount();
@@ -157,7 +157,7 @@ class Onsite extends OnsitePaymentGatewayBase implements OnsiteInterface {
   /**
    * {@inheritdoc}
    */
-  public function refundPayment(PaymentInterface $payment, Price $amount = NULL) {
+  public function refundPayment(PaymentInterface $payment, ?Price $amount = NULL) {
     $this->assertPaymentState($payment, ['completed', 'partially_refunded']);
     // If not specified, refund the entire amount.
     $amount = $amount ?: $payment->getAmount();
@@ -195,6 +195,15 @@ class Onsite extends OnsitePaymentGatewayBase implements OnsiteInterface {
         throw new \InvalidArgumentException(sprintf('$payment_details must contain the %s key.', $required_key));
       }
     }
+
+    // Add details to payment method before declining so that these details are
+    // available to the FailedPaymentEvent.
+    $payment_method->card_type = $payment_details['type'];
+    // Only the last 4 numbers are safe to store.
+    $payment_method->card_number = substr($payment_details['number'], -4);
+    $payment_method->card_exp_month = $payment_details['expiration']['month'];
+    $payment_method->card_exp_year = $payment_details['expiration']['year'];
+
     // Add a built in test for testing decline exceptions.
     // Note: Since requires_billing_information is FALSE, the payment method
     // is not guaranteed to have a billing profile. Confirm tha
@@ -203,13 +212,13 @@ class Onsite extends OnsitePaymentGatewayBase implements OnsiteInterface {
       /** @var \Drupal\address\Plugin\Field\FieldType\AddressItem $billing_address */
       $billing_address = $billing_profile->get('address')->first();
       if ($billing_address->getPostalCode() == '53141') {
-        throw new HardDeclineException('The payment method was declined');
+        throw HardDeclineException::createForPayment($payment_method, 'The payment method was declined');
       }
     }
 
     // If the remote API needs a remote customer to be created.
     $owner = $payment_method->getOwner();
-    if ($owner && $owner->isAuthenticated()) {
+    if ($owner && !$owner->isAnonymous()) {
       $customer_id = $this->getRemoteCustomerId($owner);
       // If $customer_id is empty, create the customer remotely and then do
       // $this->setRemoteCustomerId($owner, $customer_id);
@@ -221,11 +230,6 @@ class Onsite extends OnsitePaymentGatewayBase implements OnsiteInterface {
     // You might need to do different API requests based on whether the
     // payment method is reusable: $payment_method->isReusable().
     // Non-reusable payment methods usually have an expiration timestamp.
-    $payment_method->card_type = $payment_details['type'];
-    // Only the last 4 numbers are safe to store.
-    $payment_method->card_number = substr($payment_details['number'], -4);
-    $payment_method->card_exp_month = $payment_details['expiration']['month'];
-    $payment_method->card_exp_year = $payment_details['expiration']['year'];
     $expires = CreditCard::calculateExpirationTimestamp($payment_details['expiration']['month'], $payment_details['expiration']['year']);
     // The remote ID returned by the request.
     $remote_id = '789';

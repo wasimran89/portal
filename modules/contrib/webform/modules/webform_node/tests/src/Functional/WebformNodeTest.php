@@ -19,7 +19,7 @@ class WebformNodeTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['block', 'webform', 'webform_node'];
+  protected static $modules = ['block', 'webform', 'webform_node'];
 
   /**
    * Webforms to load.
@@ -31,7 +31,7 @@ class WebformNodeTest extends WebformNodeBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
 
     // Place webform test blocks.
@@ -41,7 +41,7 @@ class WebformNodeTest extends WebformNodeBrowserTestBase {
   /**
    * Tests webform node.
    */
-  public function testNode() {
+  public function testNode(): void {
     global $base_path;
 
     $assert_session = $this->assertSession();

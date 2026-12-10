@@ -78,9 +78,6 @@
 	"BND": {
 		"name": "Bruneise dollar"
 	},
-	"BGN": {
-		"name": "Bulgaarse lev"
-	},
 	"BIF": {
 		"name": "Burundese frank"
 	},
@@ -90,6 +87,10 @@
 	"CAD": {
 		"name": "Canadese dollar",
 		"symbol": "C$"
+	},
+	"XCG": {
+		"name": "Caribische gulden",
+		"symbol": "Cg."
 	},
 	"XOF": {
 		"name": "CFA-franc BCEAO",
@@ -120,9 +121,6 @@
 	},
 	"CRC": {
 		"name": "Costa Ricaanse colon"
-	},
-	"CUC": {
-		"name": "Cubaanse convertibele peso"
 	},
 	"CUP": {
 		"name": "Cubaanse peso"
@@ -305,9 +303,6 @@
 	"NAD": {
 		"name": "Namibische dollar"
 	},
-	"ANG": {
-		"name": "Nederlands-Antilliaanse gulden"
-	},
 	"NPR": {
 		"name": "Nepalese roepie"
 	},
@@ -400,10 +395,7 @@
 		"name": "Seychelse roepie"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
-		"name": "Sierraleoonse leone"
+		"name": "Sierra Leoonse leone"
 	},
 	"SGD": {
 		"name": "Singaporese dollar"
@@ -479,8 +471,9 @@
 	"ZMW": {
 		"name": "Zambiaanse kwacha"
 	},
-	"ZWL": {
-		"name": "Zimbabwaanse dollar (2009)"
+	"ZWG": {
+		"name": "Zimbabwe Gold",
+		"symbol": "ZiG"
 	},
 	"ZAR": {
 		"name": "Zuid-Afrikaanse rand"

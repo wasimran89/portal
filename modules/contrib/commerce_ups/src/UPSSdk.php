@@ -4,9 +4,11 @@ namespace Drupal\commerce_ups;
 
 use Drupal\commerce_shipping\Entity\ShipmentInterface;
 use Drupal\commerce_shipping\Entity\ShippingMethodInterface;
+use Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageTypeInterface;
 use Drupal\Component\Serialization\Json;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\physical\LengthUnit;
+use Drupal\physical\Weight;
 use Drupal\physical\WeightUnit;
 use GuzzleHttp\ClientInterface;
 use Psr\Http\Message\ResponseInterface;
@@ -174,7 +176,7 @@ class UPSSdk implements UPSSdkInterface {
     if ($this->logRequest) {
       $this->log('Sending UPS Rate request with params', $params);
     }
-    $response = $this->client->post(self::UPS_API_SHOP_RATE_URL, ['body' => Json::encode($params)]);
+    $response = $this->client->post(self::UPS_API_SHOP_RATE_URL, ['json' => $params]);
     $rates = Json::decode($response->getBody());
     if ($this->logResponse) {
       $this->log('Received UPS rate response', $rates);
@@ -277,42 +279,73 @@ class UPSSdk implements UPSSdkInterface {
    */
   protected function getPackages(string $country_code): array {
     $packages = [];
+    $max_weight = new Weight(150, WeightUnit::POUND);
+
     // Set package type.
     $package_type = $this->shipment->getPackageType()
       ?? $this->shippingMethod->getPlugin()->getDefaultPackageType();
-    $remote_id = $package_type->getRemoteId();
-    $type_code = !empty($remote_id) && $remote_id !== 'custom' ? $remote_id : '00';
 
-    // Set package weight.
+    // Set package weight and main size unite.
     $weight_unit = $country_code === 'US' ? WeightUnit::POUND : WeightUnit::KILOGRAM;
     $weight = $this->shipment->getWeight()?->convert($weight_unit);
+    $length_unit = $country_code === 'US' ? LengthUnit::INCH : LengthUnit::CENTIMETER;
+
+    if ($weight->lessThanOrEqual($max_weight)) {
+      $packages[] = $this->getPackage($weight, $package_type, $length_unit);
+    }
+    else {
+      // Get all items weights to pack them in multiple packages later.
+      $item_weights = [];
+      foreach ($this->shipment->getItems() as $shipment_item) {
+        $quantity = $shipment_item->getQuantity();
+        $item_weight = $shipment_item->getWeight()->divide($quantity);
+        for ($i = 0; $i < $quantity; $i++) {
+          $item_weights[] = $item_weight->convert($weight_unit);
+        }
+      }
+
+      $package_weight = new Weight(0, $weight_unit);
+      foreach ($item_weights as $item_weight) {
+        $package_weight = $package_weight->add($item_weight);
+
+        if ($package_weight->greaterThan($max_weight)) {
+          $package_weight = $package_weight->subtract($item_weight);
+          $packages[] = $this->getPackage($package_weight, $package_type, $length_unit);
+          $package_weight = $item_weight;
+        }
+      }
+
+      // Add package for the rest items that not fit in previous.
+      if ($package_weight->lessThanOrEqual($max_weight)) {
+        $packages[] = $this->getPackage($package_weight, $package_type, $length_unit);
+      }
+    }
+
+    return $packages;
+  }
+
+  /**
+   * Generates array of package properties.
+   *
+   * @param \Drupal\physical\Weight $weight
+   *   The package weight.
+   * @param \Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageTypeInterface $package_type
+   *   The package type.
+   * @param string $length_unit
+   *   The unit fot length measurement.
+   */
+  protected function getPackage(Weight $weight, PackageTypeInterface $package_type, string $length_unit): array {
+    $remote_id = $package_type->getRemoteId();
+    $type_code = !empty($remote_id) && $remote_id !== 'custom' ? $remote_id : '00';
     $weight_unit = match ($weight->getUnit()) {
       'lb' => 'LBS',
       'kg' => 'KGS',
     };
-
-    // UPS API require weight value to be exact 6 symbols long.
-    $weight_number = (string) ceil($weight->getNumber());
-    $weight_number_length = strlen($weight_number);
-    if ($weight_number_length < 6) {
-      for ($i = 0; $i < (6 - $weight_number_length); $i++) {
-        $weight_number = '0' . $weight_number;
-      }
-    }
-
     // Set package dimensions.
-    $length_unit = $country_code === 'US' ? LengthUnit::INCH : LengthUnit::CENTIMETER;
-    $length = ceil($package_type->getLength()
-      ->convert($length_unit)
-      ->getNumber());
-    $height = ceil($package_type->getHeight()
-      ->convert($length_unit)
-      ->getNumber());
-    $width = ceil($package_type->getWidth()
-      ->convert($length_unit)
-      ->getNumber());
-
-    $packages[] = [
+    $length = ceil($package_type->getLength()->convert($length_unit)->getNumber());
+    $height = ceil($package_type->getHeight()->convert($length_unit)->getNumber());
+    $width = ceil($package_type->getWidth()->convert($length_unit)->getNumber());
+    return [
       'PackagingType' => [
         'Code' => $type_code,
       ],
@@ -321,7 +354,7 @@ class UPSSdk implements UPSSdkInterface {
           'Code' => $weight_unit,
           'Description' => $weight->getUnit(),
         ],
-        'Weight' => $weight_number,
+        'Weight' => number_format($weight->getNumber(), 2),
       ],
       'Dimensions' => [
         'UnitOfMeasurement' => [
@@ -333,8 +366,6 @@ class UPSSdk implements UPSSdkInterface {
         'Width' => number_format($width, 2, '.'),
       ],
     ];
-
-    return $packages;
   }
 
   /**

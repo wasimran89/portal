@@ -13,7 +13,7 @@ use Drupal\Core\Session\AccountInterface;
 /**
  * Implements hook_entity_field_access().
  */
-function commerce_cart_api_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL) {
+function commerce_cart_api_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
   $field_access = \Drupal::getContainer()->get('commerce_cart_api.field_access');
   return $field_access->handle($operation, $field_definition, $account, $items);
 }

@@ -1,11 +1,10 @@
 name: Edit in place field
 type: module
-description: Add a edit in place options on each field it's applied
-core: 8.x
-core_version_requirement: ^8 || ^9
+description: Add an edit in place option on each field it is applied to.
+core_version_requirement: ^10.3 || ^11 || ^12
 package: Fields
 
-# Information added by Drupal.org packaging script on 2021-11-03
-version: '2.0.0-beta3'
+# Information added by Drupal.org packaging script on 2026-08-05
+version: '2.1.1'
 project: 'edit_in_place_field'
-datestamp: 1635948010
+datestamp: 1785919040

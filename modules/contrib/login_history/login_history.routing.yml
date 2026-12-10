@@ -9,6 +9,7 @@ login_history.user_report:
   path: '/user/{user}/login-history'
   requirements:
     _permission: 'view own login history'
+    _login_history_user_report_access: 'TRUE'
 
 login_history.settings:
   path: '/admin/config/people/login-history'
@@ -16,6 +17,6 @@ login_history.settings:
     _form: '\Drupal\login_history\Form\AdminSettingsForm'
     _title: 'Login History Settings'
   requirements:
-    _permission: 'administer login_history'
+    _permission: 'administer login history'
   options:
     _admin_route: TRUE

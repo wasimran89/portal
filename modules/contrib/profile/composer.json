@@ -5,10 +5,11 @@
   "homepage": "https://drupal.org/project/profile",
   "license": "GPL-2.0-or-later",
   "require": {
-    "drupal/core": "^9 || ^10",
+    "php": "^8.1",
     "drupal/entity": "^1.0"
   },
   "require-dev": {
-    "drupal/token": "^1.7"
+    "drupal/token": "^1.7",
+    "drupal/search_api": "~1.30"
   }
 }

@@ -6,12 +6,16 @@ use Drupal\Core\Url;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\Tests\domain\Traits\DomainTestTrait;
 use Drupal\domain_access\DomainAccessManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the active_domain default argument.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class ActiveDomainDefaultArgumentTest extends DomainTestBase {
 
   use DomainTestTrait;
@@ -28,7 +32,7 @@ class ActiveDomainDefaultArgumentTest extends DomainTestBase {
     'node',
     'domain',
     'domain_access',
-    'domain_test_views'
+    'domain_test_views',
   ];
 
   /**
@@ -72,6 +76,7 @@ class ActiveDomainDefaultArgumentTest extends DomainTestBase {
     $url = Url::fromRoute('view.test_active_domain_argument.page_1');
 
     foreach ($this->getDomains() as $domain_id => $domain) {
+      // @phpstan-ignore-next-line
       $page_url = $domain->buildUrl($url->toString());
       $this->drupalGet($page_url);
 

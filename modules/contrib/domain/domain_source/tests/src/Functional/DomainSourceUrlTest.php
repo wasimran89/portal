@@ -5,12 +5,16 @@ namespace Drupal\Tests\domain_source\Functional;
 use Drupal\Core\Url;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_source\DomainSourceElementManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the rewriting links using core URL methods.
  *
  * @group domain_source
  */
+#[Group('domain_source')]
+#[RunTestsInSeparateProcesses]
 class DomainSourceUrlTest extends DomainTestBase {
 
   /**
@@ -21,7 +25,7 @@ class DomainSourceUrlTest extends DomainTestBase {
     'domain_source',
     'field',
     'node',
-    'user'
+    'user',
   ];
 
   /**
@@ -31,7 +35,7 @@ class DomainSourceUrlTest extends DomainTestBase {
     parent::setUp();
 
     // Create 2 domains.
-    DomainTestBase::domainCreateTestDomains(2);
+    $this->domainCreateTestDomains(2);
   }
 
   /**
@@ -51,6 +55,7 @@ class DomainSourceUrlTest extends DomainTestBase {
     // Variables for our tests.
     $path = 'node/1';
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    /** @var \Drupal\domain\DomainInterface $source */
     $source = $domains[$id];
     $expected = $source->getPath() . $path;
     $route_name = 'entity.node.canonical';
@@ -61,15 +66,15 @@ class DomainSourceUrlTest extends DomainTestBase {
 
     // Get the link using Url::fromRoute().
     $url = Url::fromRoute($route_name, $route_parameters, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromRoute');
+    $this->assertEquals($expected, $url, 'fromRoute');
 
     // Get the link using Url::fromUserInput()
     $url = Url::fromUserInput($uri_path, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUserInput');
+    $this->assertEquals($expected, $url, 'fromUserInput');
 
     // Get the link using Url::fromUri()
     $url = Url::fromUri($uri, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUri');
+    $this->assertEquals($expected, $url, 'fromUri');
   }
 
 }

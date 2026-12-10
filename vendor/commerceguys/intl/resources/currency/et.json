@@ -54,9 +54,6 @@
 	"BOB": {
 		"name": "Boliivia boliviaano"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BAM": {
 		"name": "Bosnia ja Hertsegoviina konverteeritav mark"
 	},
@@ -69,9 +66,6 @@
 	},
 	"BND": {
 		"name": "Brunei dollar"
-	},
-	"BGN": {
-		"name": "Bulgaaria leev"
 	},
 	"BIF": {
 		"name": "Burundi frank"
@@ -148,9 +142,6 @@
 		"name": "Hiina jüaan",
 		"symbol": "CN¥"
 	},
-	"ANG": {
-		"name": "Hollandi Antillide kulden"
-	},
 	"HNL": {
 		"name": "Hondurase lempiira"
 	},
@@ -205,6 +196,10 @@
 		"name": "Kanada dollar",
 		"symbol": "CA$"
 	},
+	"XCG": {
+		"name": "Kariibi kulden",
+		"symbol": "Cg."
+	},
 	"KZT": {
 		"name": "Kasahstani tenge"
 	},
@@ -223,9 +218,6 @@
 	},
 	"CDF": {
 		"name": "Kongo frank"
-	},
-	"CUC": {
-		"name": "Kuuba konverteeritav peeso"
 	},
 	"CUP": {
 		"name": "Kuuba peeso"
@@ -380,11 +372,8 @@
 	"RSD": {
 		"name": "Serbia dinaar"
 	},
-	"SLL": {
-		"name": "Sierra Leone leoone"
-	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
+		"name": "Sierra Leone leoone"
 	},
 	"SGD": {
 		"name": "Singapuri dollar"
@@ -414,8 +403,8 @@
 	"CHF": {
 		"name": "Šveitsi frank"
 	},
-	"ZWL": {
-		"name": "Zimbabwe dollar (2009)"
+	"ZWG": {
+		"name": "Zimbabwe kuld"
 	},
 	"DKK": {
 		"name": "Taani kroon"
@@ -462,9 +451,6 @@
 	},
 	"UYU": {
 		"name": "Uruguay peeso"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"USD": {
 		"name": "USA dollar",

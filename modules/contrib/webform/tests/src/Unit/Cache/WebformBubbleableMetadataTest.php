@@ -29,12 +29,10 @@ class WebformBubbleableMetadataTest extends UnitTestCase {
    * @dataProvider providerTestAppendTo
    * @see \Drupal\Tests\Core\Cache\CacheableMetadataTest
    */
-  public function testAppendTo(WebformBubbleableMetadata $bubbleable_metadata, array $build, array $expected) {
+  public function testAppendTo(WebformBubbleableMetadata $bubbleable_metadata, array $build, array $expected): void {
     // Mock CacheContextsManager::assertValidTokens.
     // @see \Drupal\Core\Cache\Cache::mergeContexts
-    $cache_contexts_manager = $this->getMockBuilder('Drupal\Core\Cache\Context\CacheContextsManager')
-      ->disableOriginalConstructor()
-      ->getMock();
+    $cache_contexts_manager = $this->createMock('Drupal\Core\Cache\Context\CacheContextsManager');
     $cache_contexts_manager->method('assertValidTokens')->willReturn(TRUE);
     $container = new ContainerBuilder();
     $container->set('cache_contexts_manager', $cache_contexts_manager);
@@ -52,7 +50,7 @@ class WebformBubbleableMetadataTest extends UnitTestCase {
    * @return array
    *   Test data
    */
-  public function providerTestAppendTo() {
+  public static function providerTestAppendTo() {
     return [
       [
         (new WebformBubbleableMetadata())->setCacheContexts(['bar']),

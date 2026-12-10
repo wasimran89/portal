@@ -4,9 +4,6 @@
  */
 
 (function ($, Drupal) {
-
-  'use strict';
-
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.cards = Drupal.webform.cards || {};
   // Autoforward (defaults to 1/4 second delay).
@@ -18,13 +15,13 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformCards = {
-    attach: function (context) {
+    attach(context) {
       // Determine if the form is the context or it is within the context.
       var $forms = $(context).is('form.webform-submission-form')
         ? $(context)
         : $('form.webform-submission-form', context);
 
-      $forms.once('webform-cards').each(function () {
+      $(once('webform-cards', $forms)).each(function () {
         // Form.
         var $form = $(this);
 
@@ -76,7 +73,7 @@
         }
 
         // Server-side validation errors.
-        // @see \Drupal\Core\Render\Element\RenderElement::setAttributes
+        // @see \Drupal\Core\Render\Element\RenderElementBase::setAttributes
         var $invalidCards = $allCards.filter(':has(.form-item--error-message)');
         if ($invalidCards.length) {
           // Hide progress.
@@ -177,9 +174,17 @@
           $(document).on('state:visible state:visible-slide', function stateVisibleEventHandler(e) {
             if ($(e.target).hasClass('webform-card') && $.contains($form[0], e.target)) {
               trackProgress();
+              trackActions();
             }
           });
         }
+
+        // Custom events.
+        // Add support for custom 'webform_cards:set_active_card' event.
+        $allCards.on('webform_cards:set_active_card', function (event) {
+          var $activeCard = $(event.target);
+          setActiveCard($activeCard);
+        });
 
         initialize();
 
@@ -231,25 +236,6 @@
             initialize = true;
           }
 
-          // Set the previous and next labels.
-          setButtonLabel($previousButton, $activeCard.data('prev-button-label') || $previousButton.data('default-label'));
-          setButtonLabel($nextButton, $activeCard.data('next-button-label') || $nextButton.data('default-label'));
-
-          // Show/hide the previous button.
-          var hasPrevCard = !!$activeCard.prevAll('.webform-card:not([style*="display: none"])').length;
-          $previousButton.toggle(hasPrevCard);
-
-          // Hide/show the next button and submit buttons.
-          var hasNextCard = !!$activeCard.nextAll('.webform-card:not([style*="display: none"])').length;
-          $previewButton.toggle(!hasNextCard);
-          $submitButton.toggle(!hasNextCard);
-          $nextButton.toggle(hasNextCard);
-
-          // Hide the next button when auto-forwarding.
-          if (hideAutoForwardNextButton()) {
-            $nextButton.hide();
-          }
-
           // Show the active card.
           if (!initialize) {
             // Show the active card.
@@ -272,6 +258,8 @@
           // Track progress.
           trackProgress();
 
+          // Track actions.
+          trackActions();
         }
 
         /**
@@ -308,6 +296,32 @@
         }
 
         /**
+         * Track actions
+         */
+        function trackActions() {
+          var $activeCard = $allCards.filter('.webform-card--active');
+
+          // Set the previous and next labels.
+          setButtonLabel($previousButton, $activeCard.data('prev-button-label') || $previousButton.data('default-label'));
+          setButtonLabel($nextButton, $activeCard.data('next-button-label') || $nextButton.data('default-label'));
+
+          // Show/hide the previous button.
+          var hasPrevCard = !!$activeCard.prevAll('.webform-card:not([style*="display: none"])').length;
+          $previousButton.toggle(hasPrevCard);
+
+          // Hide/show the next button and submit buttons.
+          var hasNextCard = !!$activeCard.nextAll('.webform-card:not([style*="display: none"])').length;
+          $previewButton.toggle(!hasNextCard);
+          $submitButton.toggle(!hasNextCard);
+          $nextButton.toggle(hasNextCard);
+
+          // Hide the next button when auto-forwarding.
+          if (hideAutoForwardNextButton()) {
+            $nextButton.hide();
+          }
+        }
+
+        /**
          * Track progress.
          *
          * @see webform/templates/webform-progress.html.twig
@@ -339,10 +353,10 @@
             var $cardState = $cardStep.find('[data-webform-progress-state]');
             $cardState.toggle(card.active || card.complete);
             if (card.active) {
-              $cardState.html(Drupal.t('Current'));
+              $cardState.text(Drupal.t('Current'));
             }
             if (card.complete) {
-              $cardState.html(Drupal.t('Complete'));
+              $cardState.text(Drupal.t('Complete'));
             }
 
             // Link card step.
@@ -378,7 +392,7 @@
             if (properties.hasOwnProperty(property)) {
               var attribute = '[data-webform-progress-' + property + ']';
               var value = properties[property];
-              $progress.find(attribute).html(value);
+              $progress.find(attribute).text(value);
             }
           }
 
@@ -394,7 +408,7 @@
          */
         function setToggle() {
           var $toggle = $('<button type="button" class="webform-cards-toggle"></button>')
-            .html(options.toggleShowLabel)
+            .text(options.toggleShowLabel)
             .on('click', toggleEventHandler)
             .wrap('<div class="webform-cards-toggle-wrapper"></div>')
             .parent();
@@ -616,7 +630,7 @@
             $form.removeClass('webform-cards-toggle-show');
             $(this)
               .attr('title', options.toggleShowLabel)
-              .html(options.toggleShowLabel);
+              .text(options.toggleShowLabel);
             var $activeCard = $allCards.filter('.webform-card--active');
             setActiveCard($activeCard);
           }
@@ -624,7 +638,7 @@
             $form.addClass('webform-cards-toggle-show');
             $(this)
               .attr('title', options.toggleHideLabel)
-              .html(options.toggleHideLabel);
+              .text(options.toggleHideLabel);
             var $visibleCards = $allCards.filter(':not([style*="display: none"])');
             applyAjaxEffect($visibleCards);
             $nextButton.hide();
@@ -804,8 +818,8 @@
             return;
           }
 
-          var $firstInput = $activeCard.find(':input:visible').first();
-          if (!inputHasValue($firstInput)) {
+          var $firstInput = $activeCard.find(':input:visible:not([type="submit"])').first();
+          if ($firstInput.length && !inputHasValue($firstInput)) {
             $firstInput.trigger('focus');
           }
         }
@@ -858,7 +872,7 @@
         }
 
         /**
-         * Set button label value or HTML markup.
+         * Set button label as text.
          *
          * @param {jQuery} $button
          *   A jQuery object containing a <button> or <input type="submit">.
@@ -867,7 +881,7 @@
          */
         function setButtonLabel($button, label) {
           if ($button[0].tagName === 'BUTTON') {
-            $button.html(label);
+            $button.text(label);
           }
           else {
             $button.val(label);

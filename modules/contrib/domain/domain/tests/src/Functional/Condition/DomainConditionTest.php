@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain\Functional\Condition;
 
 use Drupal\Tests\domain\Functional\DomainTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain condition.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainConditionTest extends DomainTestBase {
 
   /**
@@ -52,7 +56,7 @@ class DomainConditionTest extends DomainTestBase {
     $this->domainCreateTestDomains(5);
 
     // Get two sample domains.
-    $this->domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    $this->domains = $this->getDomains();
     $this->testDomain = array_shift($this->domains);
     $this->notDomain = array_shift($this->domains);
   }
@@ -81,11 +85,11 @@ class DomainConditionTest extends DomainTestBase {
 
     // Check for the proper summary.
     // Summaries require an extra space due to negate handling in summary().
-    $this->assertEquals($condition->summary(), 'Active domain is ' . $this->testDomain->label());
+    $this->assertEquals('Active domain is ' . $this->testDomain->label(), $condition->summary());
 
     // Check the negated summary.
     $condition->setConfig('negate', TRUE);
-    $this->assertEquals($condition->summary(), 'Active domain is not ' . $this->testDomain->label());
+    $this->assertEquals('Active domain is not ' . $this->testDomain->label(), $condition->summary());
 
     // Check the negated condition.
     $this->assertFalse($condition->execute(), 'Domain request condition fails when condition negated.');

@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\state_machine\Unit\Plugin\WorkflowGroup;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\state_machine\Plugin\Workflow\Workflow;
 use Drupal\state_machine\Plugin\WorkflowGroup\WorkflowGroup;
 use Drupal\Tests\UnitTestCase;
@@ -10,6 +11,7 @@ use Drupal\Tests\UnitTestCase;
  * @coversDefaultClass \Drupal\state_machine\Plugin\WorkflowGroup\WorkflowGroup
  * @group state_machine
  */
+#[Group('state_machine')]
 class WorkflowGroupTest extends UnitTestCase {
 
   /**

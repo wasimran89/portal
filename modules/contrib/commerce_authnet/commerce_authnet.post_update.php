@@ -8,8 +8,7 @@
 use Drupal\commerce_payment\Entity\PaymentGatewayInterface;
 
 /**
- * Separate echeck payment gateways from accept.js and update all affected
- * payment_methods and payments.
+ * Separate echeck payment gateways from accept.js.
  */
 function commerce_authnet_post_update_echeck(&$sandbox) {
   \Drupal::service('plugin.manager.commerce_payment_gateway')->clearCachedDefinitions();
@@ -61,6 +60,7 @@ function commerce_authnet_post_update_echeck(&$sandbox) {
             $sandbox['echeck_payment_methods'] += $payment_method_storage->getQuery()
               ->condition('type', 'authnet_echeck')
               ->condition('payment_gateway', $gateway->id())
+              ->accessCheck(TRUE)
               ->execute();
             unset($new_config['payment_method_types']['credit_card']);
             $new_gateway->setPluginConfiguration($new_config);
@@ -90,6 +90,7 @@ function commerce_authnet_post_update_echeck(&$sandbox) {
 
     $payment_ids = $payment_storage->getQuery()
       ->condition('payment_method', $payment_method->id())
+      ->accessCheck(TRUE)
       ->execute();
     foreach ($payment_ids as $payment_id) {
       $payment = $payment_storage->load($payment_id);
@@ -98,6 +99,7 @@ function commerce_authnet_post_update_echeck(&$sandbox) {
     }
     $order_ids = $order_storage->getQuery()
       ->condition('payment_method', $payment_method->id())
+      ->accessCheck(TRUE)
       ->execute();
     foreach ($order_ids as $order_id) {
       $order = $order_storage->load($order_id);
@@ -118,7 +120,7 @@ function commerce_authnet_post_update_echeck(&$sandbox) {
 }
 
 /**
- * Verify that AcceptJS and eCheck payment gateways have the client_key configured.
+ * Verify that AcceptJS and eCheck gateways have the client_key configured.
  */
 function commerce_authnet_post_update_verify_client_key() {
   $entity_type_manager = \Drupal::entityTypeManager();

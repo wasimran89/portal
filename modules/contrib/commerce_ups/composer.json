@@ -12,7 +12,7 @@
   },
   "require": {
     "php": "^8.0",
-    "drupal/commerce_shipping": "^2.0",
+    "drupal/commerce_shipping": "^2.0 || ^3.0.0",
     "sainsburys/guzzle-oauth2-plugin": "^3.0"
   }
 }

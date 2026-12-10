@@ -87,7 +87,9 @@ class TaxNumberTest extends CommerceWebDriverTestBase {
         'country_code' => 'RS',
         'postal_code' => '11000',
         'locality' => 'Belgrade',
+        // cspell:disable-next-line
         'address_line1' => 'Cetinjska 15',
+        // cspell:disable-next-line
         'given_name' => 'Dusan',
         'family_name' => 'Popov',
       ],
@@ -103,15 +105,17 @@ class TaxNumberTest extends CommerceWebDriverTestBase {
     ]);
     $order_item->save();
 
-    $this->order = Order::create([
+    $order = Order::create([
       'type' => 'default',
+      'order_number' => '1',
       'store_id' => $this->store,
       'uid' => $this->adminUser,
       'billing_profile' => $this->customerProfile,
       'order_items' => [$order_item],
       'state' => 'completed',
     ]);
-    $this->order->save();
+    $order->save();
+    $this->order = $this->reloadEntity($order);
   }
 
   /**
@@ -391,6 +395,43 @@ class TaxNumberTest extends CommerceWebDriverTestBase {
       ]),
     ]));
     $this->assertSession()->pageTextContains('Access Denied');
+  }
+
+  /**
+   * Tests access control for the reverify endpoint.
+   */
+  public function testReverifyEndpointAccess() {
+    $this->customerProfile->set('tax_number', [
+      'type' => 'serbian_vat',
+      'value' => '125',
+      'verification_state' => VerificationResult::STATE_UNKNOWN,
+      'verification_timestamp' => strtotime('2019/08/10'),
+      'verification_result' => ['error' => 'http_429'],
+    ]);
+    $this->customerProfile->save();
+
+    // No CSRF token.
+    $this->drupalGet(Url::fromRoute('commerce_tax.verify', [
+      'tax_number' => '125',
+      'context' => UrlData::encode([
+        'profile', $this->customerProfile->id(), 'tax_number', 'default',
+      ]),
+    ]));
+    $this->assertSession()->pageTextContains('Access Denied');
+
+    // The tax number was changed after the reverify link was rendered.
+    $this->drupalGet($this->order->toUrl('canonical'));
+    $this->customerProfile->set('tax_number', [
+      'type' => 'serbian_vat',
+      'value' => '126',
+      'verification_state' => VerificationResult::STATE_UNKNOWN,
+    ]);
+    $this->customerProfile->save();
+    $this->clickLink('Reverify');
+    $this->assertSession()->pageTextContains('Access Denied');
+    $tax_number = $this->reloadEntity($this->customerProfile)->get('tax_number')->first();
+    $this->assertEquals('126', $tax_number->value);
+    $this->assertEquals(VerificationResult::STATE_UNKNOWN, $tax_number->verification_state);
   }
 
 }

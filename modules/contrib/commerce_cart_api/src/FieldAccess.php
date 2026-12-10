@@ -31,7 +31,7 @@ class FieldAccess implements FieldAccessInterface {
   /**
    * {@inheritdoc}
    */
-  public function handle($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL) {
+  public function handle($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
     $route = $this->routeMatch->getRouteObject();
     // Only check access if this is running on our API routes.
     if (!$route || !$route->hasRequirement('_cart_api')) {
@@ -79,7 +79,7 @@ class FieldAccess implements FieldAccessInterface {
    * @return array
    *   The allowed fields.
    */
-  protected function allowedCommerceOrderFields($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL) {
+  protected function allowedCommerceOrderFields($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
     if ($operation === 'view') {
       return [
         'order_id',
@@ -114,7 +114,7 @@ class FieldAccess implements FieldAccessInterface {
    * @return array
    *   The allowed fields.
    */
-  protected function allowedCommerceOrderItemFields($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL) {
+  protected function allowedCommerceOrderItemFields($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
     if ($operation === 'view') {
       return [
         'order_id',

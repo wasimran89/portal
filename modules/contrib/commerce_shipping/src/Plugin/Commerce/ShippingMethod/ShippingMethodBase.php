@@ -2,15 +2,15 @@
 
 namespace Drupal\commerce_shipping\Plugin\Commerce\ShippingMethod;
 
-use Drupal\commerce_shipping\Entity\ShipmentInterface;
-use Drupal\commerce_shipping\PackageTypeManagerInterface;
-use Drupal\commerce_shipping\ShippingRate;
-use Drupal\commerce_shipping\ShippingService;
 use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
 use Drupal\Core\Plugin\PluginBase;
+use Drupal\commerce_shipping\Entity\ShipmentInterface;
+use Drupal\commerce_shipping\PackageTypeManagerInterface;
+use Drupal\commerce_shipping\ShippingRate;
+use Drupal\commerce_shipping\ShippingService;
 use Drupal\state_machine\WorkflowManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
@@ -250,6 +250,12 @@ abstract class ShippingMethodBase extends PluginBase implements ContainerFactory
     $shipment->setShippingMethodId($rate->getShippingMethodId());
     $shipment->setShippingService($rate->getService()->getId());
     $shipment->setOriginalAmount($rate->getOriginalAmount());
+    if ($pre_promotion_amount = $rate->getPrePromotionAmount()) {
+      $shipment->setData('pre_promotion_amount', $pre_promotion_amount);
+    }
+    elseif ($shipment->getData('pre_promotion_amount')) {
+      $shipment->unsetData('pre_promotion_amount');
+    }
     $shipment->setAmount($rate->getAmount());
   }
 

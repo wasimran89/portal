@@ -1,8 +1,8 @@
 name: Web Service Data Blocks
 type: module
 description: Render the results of a WSCall into a block
-core: 8.x
 package: WSData
+core_version_requirement: ^9 || ^10 || ^11
 dependencies:
   - wsdata:wsdata
 

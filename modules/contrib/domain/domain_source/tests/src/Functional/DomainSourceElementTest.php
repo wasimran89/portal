@@ -5,12 +5,16 @@ namespace Drupal\Tests\domain_source\Functional;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_access\DomainAccessManagerInterface;
 use Drupal\domain_source\DomainSourceElementManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the domain source field element.
  *
  * @group domain_source
  */
+#[Group('domain_source')]
+#[RunTestsInSeparateProcesses]
 class DomainSourceElementTest extends DomainTestBase {
 
   /**
@@ -30,6 +34,10 @@ class DomainSourceElementTest extends DomainTestBase {
    */
   protected function setUp(): void {
     parent::setUp();
+
+    // Rebuild the container to take module weight into account.
+    // See https://www.drupal.org/project/domain/issues/3550142
+    $this->rebuildContainer();
 
     // Create 5 domains.
     $this->domainCreateTestDomains(5);
@@ -67,13 +75,13 @@ class DomainSourceElementTest extends DomainTestBase {
     $this->fillField('title[0][value]', 'Test node');
 
     // We expect to find 5 domain options. We set two as selected.
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
-    $count = 0;
     $ids = ['example_com', 'one_example_com', 'two_example_com'];
     foreach ($domains as $domain) {
       $locator = DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD . '[' . $domain->id() . ']';
       $this->findField($locator);
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->checkField($locator);
       }
     }
@@ -95,8 +103,8 @@ class DomainSourceElementTest extends DomainTestBase {
     $this->assertSession()->statusCodeEquals(200);
 
     // Check the URL.
-    $url = $this->geturl();
-    $this->assertTrue(strpos($url, 'node/' . $nid . '/edit') === FALSE, 'Form submitted.');
+    $url = $this->getUrl();
+    $this->assertStringNotContainsString('node/' . $nid . '/edit', $url, 'Form submitted.');
 
     // Edit the node.
     $this->drupalGet('node/' . $nid . '/edit');
@@ -110,8 +118,8 @@ class DomainSourceElementTest extends DomainTestBase {
     $this->assertSession()->pageTextContains('The source domain must be selected as a publishing option.');
 
     // Check the URL.
-    $url = $this->geturl();
-    $this->assertTrue(strpos($url, 'node/' . $nid . '/edit') > 0, 'Form not submitted.');
+    $url = $this->getUrl();
+    $this->assertStringContainsString('node/' . $nid . '/edit', $url, 'Form not submitted.');
 
     // Set the field properly and save again.
     $this->selectFieldOption($locator, 'one_example_com');
@@ -121,8 +129,8 @@ class DomainSourceElementTest extends DomainTestBase {
     $this->assertSession()->statusCodeEquals(200);
 
     // Check the URL.
-    $url = $this->geturl();
-    $this->assertTrue(strpos($url, 'node/' . $nid . '/edit') === FALSE, 'Form submitted.');
+    $url = $this->getUrl();
+    $this->assertStringNotContainsString('node/' . $nid . '/edit', $url, 'Form submitted.');
 
     // Save with no source.
     // Edit the node.
@@ -137,8 +145,8 @@ class DomainSourceElementTest extends DomainTestBase {
     $this->assertSession()->statusCodeEquals(200);
 
     // Check the URL.
-    $url = $this->geturl();
-    $this->assertTrue(strpos($url, 'node/' . $nid . '/edit') === FALSE, 'Form submitted.');
+    $url = $this->getUrl();
+    $this->assertStringNotContainsString('node/' . $nid . '/edit', $url, 'Form submitted.');
   }
 
   /**
@@ -179,6 +187,15 @@ class DomainSourceElementTest extends DomainTestBase {
     $this->assertSession()->statusCodeEquals(200);
 
     $this->assertSession()->fieldExists($locator);
+
+    // Check that the source element is inside the domain details element.
+    // See https://www.drupal.org/project/domain/issues/3550142
+    $domain_details = $this->assertSession()->elementExists('css', 'details#edit-domain');
+    $this->assertNotNull($domain_details, 'The domain details element exists on page.');
+    $this->assertNotNull(
+      $domain_details->find('css', 'select#edit-field-domain-source'),
+      'The domain source element is inside the domain details group.'
+    );
   }
 
 }

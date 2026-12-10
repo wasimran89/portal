@@ -6,7 +6,9 @@
  */
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Hook\Attribute\LegacyHook;
 use Drupal\Core\Url;
+use Drupal\webform\Hook\WebformAntibotHooks;
 
 /**
  * Flag to indicate that antibot can be set.
@@ -24,6 +26,19 @@ define('WEBFORM_ANTIBOT_DISABLED_WEBFORM', 2);
 define('WEBFORM_ANTIBOT_ENABLED_WEBFORM', 3);
 
 /**
+ * Determine if antibot is enabled for webform submissions.
+ *
+ * @return bool
+ *   TRUE if antibot is enabled for webform submissions.
+ */
+function _webform_antibot_enabled() {
+  /** @var \Drupal\Core\Path\PathMatcherInterface $path_matcher */
+  $path_matcher = \Drupal::service('path.matcher');
+  $form_ids = \Drupal::config('antibot.settings')->get('form_ids') ?? [];
+  return $path_matcher->matchPath('webform_submission_', implode("\n", $form_ids));
+}
+
+/**
  * Alter webform third party settings webforms to include Antibot configuration.
  *
  * @param array $form
@@ -39,6 +54,10 @@ define('WEBFORM_ANTIBOT_ENABLED_WEBFORM', 3);
  *   The label to displayed within the checkbox titles.
  */
 function _webform_antibot_form(array &$form, FormStateInterface $form_state, $antibot, $antibot_state, $label) {
+  if (_webform_antibot_enabled()) {
+    return;
+  }
+
   $t_args = [
     '%label' => $label,
     ':href_antibot' => Url::fromRoute('antibot.settings')->toString(),
@@ -86,81 +105,23 @@ function _webform_antibot_form_validate(&$form, FormStateInterface $form_state) 
 /**
  * Implements hook_webform_admin_third_party_settings_form_alter().
  */
+#[LegacyHook]
 function antibot_webform_admin_third_party_settings_form_alter(&$form, FormStateInterface $form_state) {
-  /** @var \Drupal\webform\WebformThirdPartySettingsManagerInterface $third_party_settings_manager */
-  $third_party_settings_manager = \Drupal::service('webform.third_party_settings_manager');
-
-  $antibot = $third_party_settings_manager->getThirdPartySetting('antibot', 'antibot');
-  $antibot_state = WEBFORM_ANTIBOT_NEUTRAL;
-
-  _webform_antibot_form(
-    $form,
-    $form_state,
-    $antibot,
-    $antibot_state,
-    t('all webforms')
-  );
+  \Drupal::service(WebformAntibotHooks::class)->antibotWebformAdminThirdPartySettingsFormAlter($form, $form_state);
 }
 
 /**
  * Implements hook_webform_third_party_settings_form_alter().
  */
+#[LegacyHook]
 function antibot_webform_third_party_settings_form_alter(&$form, FormStateInterface $form_state) {
-  /** @var \Drupal\webform\WebformThirdPartySettingsManagerInterface $third_party_settings_manager */
-  $third_party_settings_manager = \Drupal::service('webform.third_party_settings_manager');
-
-  /** @var \Drupal\webform\WebformInterface $webform */
-  $webform = $form_state->getFormObject()->getEntity();
-
-  $antibot = $webform->getThirdPartySetting('antibot', 'antibot');
-  if ($third_party_settings_manager->getThirdPartySetting('antibot', 'antibot')) {
-    $antibot_state = WEBFORM_ANTIBOT_ENABLED_WEBFORM;
-  }
-  else {
-    $antibot_state = WEBFORM_ANTIBOT_NEUTRAL;
-  }
-
-  _webform_antibot_form(
-    $form,
-    $form_state,
-    $antibot,
-    $antibot_state,
-    t('@label webform', ['@label' => $webform->label()])
-  );
+  \Drupal::service(WebformAntibotHooks::class)->antibotWebformThirdPartySettingsFormAlter($form, $form_state);
 }
 
 /**
  * Implements hook_webform_submission_form_alter().
  */
+#[LegacyHook]
 function antibot_webform_submission_form_alter(&$form, FormStateInterface $form_state, $form_id) {
-  // Only add an Antibot when a webform is initially load.
-  // After a webform is submitted, via a multi-step webform and/or saving a draft,
-  // we can skip adding an Antibot.
-  if ($form_state->isSubmitted()) {
-    return;
-  }
-
-  /** @var \Drupal\webform\WebformThirdPartySettingsManagerInterface $third_party_settings_manager */
-  $third_party_settings_manager = \Drupal::service('webform.third_party_settings_manager');
-
-  /** @var \Drupal\webform\WebformSubmissionInterface $webform_submission */
-  $webform_submission = $form_state->getFormObject()->getEntity();
-  $webform = $webform_submission->getWebform();
-
-  $antibot = $third_party_settings_manager->getThirdPartySetting('antibot', 'antibot') ?:
-    $webform->getThirdPartySetting('antibot', 'antibot');
-  if ($antibot) {
-    if (function_exists('antibot_protect_form')) {
-      // Applies to antibot-8.x-1.2+
-      // Set #form_id which is needed by antibot_protect_form().
-      $form['#form_id'] = $form_id;
-      antibot_protect_form($form);
-    }
-    else {
-      // Applies to antibot-8.x-1.1 and below.
-      // @todo Remove backward compatibility for antibot-8.x-1.1.
-      $form['#pre_render'][] = 'antibot_form_pre_render';
-    }
-  }
-
+  return \Drupal::service(WebformAntibotHooks::class)->antibotWebformSubmissionFormAlter($form, $form_state, $form_id);
 }

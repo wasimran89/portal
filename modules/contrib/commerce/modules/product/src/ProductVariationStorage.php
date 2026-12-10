@@ -56,7 +56,7 @@ class ProductVariationStorage extends CommerceContentEntityStorage implements Pr
       if (in_array($variation_id, $product->getVariationIds())) {
         /** @var \Drupal\commerce_product\Entity\ProductVariationInterface $variation */
         $variation = $this->load($variation_id);
-        if ($variation->isPublished() && $variation->access('view')) {
+        if ($variation->access('view')) {
           return $variation;
         }
       }
@@ -76,11 +76,14 @@ class ProductVariationStorage extends CommerceContentEntityStorage implements Pr
     foreach ($product->variations as $variation) {
       $ids[$variation->target_id] = $variation->target_id;
     }
+    if (empty($ids)) {
+      $this->enabledVariations[$product->id()] = [];
+      return [];
+    }
     // Speed up loading by filtering out the IDs of disabled variations.
     $query = $this->getQuery()
       ->accessCheck(TRUE)
       ->addTag('entity_access')
-      ->condition('status', TRUE)
       ->condition('variation_id', $ids, 'IN');
     $result = $query->execute();
     if (empty($result)) {

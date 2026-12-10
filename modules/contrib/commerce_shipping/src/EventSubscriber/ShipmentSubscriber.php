@@ -2,29 +2,15 @@
 
 namespace Drupal\commerce_shipping\EventSubscriber;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\commerce_order\Adjustment;
 use Drupal\commerce_shipping\Event\ShipmentEvent;
 use Drupal\commerce_shipping\Event\ShippingEvents;
 use Drupal\commerce_shipping\Mail\ShipmentConfirmationMailInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\state_machine\Event\WorkflowTransitionEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 class ShipmentSubscriber implements EventSubscriberInterface {
-
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
-   * The shipment notification mail service.
-   *
-   * @var \Drupal\commerce_shipping\Mail\ShipmentConfirmationMailInterface
-   */
-  protected $shipmentConfirmationMail;
 
   /**
    * A static cache of shipments to clear on destruct(), keyed by order ID.
@@ -36,20 +22,21 @@ class ShipmentSubscriber implements EventSubscriberInterface {
   /**
    * Constructs a new ShipmentSubscriber object.
    *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
+   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entityTypeManager
    *   The entity type manager.
-   * @param \Drupal\commerce_shipping\Mail\ShipmentConfirmationMailInterface $shipment_confirmation_mail
+   * @param \Drupal\commerce_shipping\Mail\ShipmentConfirmationMailInterface $shipmentConfirmationMail
    *   The shipment confirmation mail service.
    */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, ShipmentConfirmationMailInterface $shipment_confirmation_mail) {
-    $this->entityTypeManager = $entity_type_manager;
-    $this->shipmentConfirmationMail = $shipment_confirmation_mail;
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected ShipmentConfirmationMailInterface $shipmentConfirmationMail,
+  ) {
   }
 
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
+  public static function getSubscribedEvents(): array {
     return [
       'commerce_shipment.ship.post_transition' => ['onShip'],
       ShippingEvents::SHIPMENT_DELETE => ['onShipmentDelete'],
@@ -81,7 +68,7 @@ class ShipmentSubscriber implements EventSubscriberInterface {
    *
    * When a shipment gets deleted, ensure the order no longer references it
    * on destruct(), and make sure the adjustments added by this shipment are
-   * removed. The reason why we're queuing this is to ensure we don't
+   * removed. The reason why we're queueing this is to ensure we don't
    * save the order during an order refresh which potentially causes data loss.
    *
    * @param \Drupal\commerce_shipping\Event\ShipmentEvent $event

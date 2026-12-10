@@ -3,30 +3,30 @@
 namespace Drupal\domain_config;
 
 use Drupal\Core\Asset\LibraryDiscoveryCollector;
-use Drupal\domain\DomainNegotiatorInterface;
+use Drupal\domain\DomainNegotiationContext;
 
 /**
- * Class DomainConfigLibraryDiscoveryCollector.
+ * Reads library information.
  *
  * @package Drupal\domain_config
  */
 class DomainConfigLibraryDiscoveryCollector extends LibraryDiscoveryCollector {
 
   /**
-   * The active domain.
+   * The domain negotiation context.
    *
-   * @var \Drupal\domain\DomainInterface
+   * @var \Drupal\domain\DomainNegotiationContext
    */
-  protected $domain;
+  protected $domainNegotiationContext;
 
   /**
    * Set a domain.
    *
-   * @param \Drupal\domain\DomainNegotiatorInterface $domainNegotiator
+   * @param \Drupal\domain\DomainNegotiationContext $domainNegotiationContext
    *   The domain negotiator.
    */
-  public function setDomainNegotiator(DomainNegotiatorInterface $domainNegotiator) {
-    $this->domain = $domainNegotiator->getActiveDomain();
+  public function setDomainNegotiationContext(DomainNegotiationContext $domainNegotiationContext) {
+    $this->domainNegotiationContext = $domainNegotiationContext;
   }
 
   /**
@@ -34,10 +34,7 @@ class DomainConfigLibraryDiscoveryCollector extends LibraryDiscoveryCollector {
    */
   protected function getCid() {
     if (!isset($this->cid)) {
-      $domain_id = 'null';
-      if (!empty($this->domain)) {
-        $domain_id = $this->domain->id();
-      }
+      $domain_id = $this->domainNegotiationContext->getDomainId('null');
       $this->cid = 'library_info:' . $domain_id . ':' . $this->themeManager->getActiveTheme()->getName();
     }
 

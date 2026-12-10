@@ -2,54 +2,23 @@
 
 namespace Drupal\domain\Access;
 
-use Drupal\Core\Access\AccessCheckInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Path\PathMatcherInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\domain\DomainNegotiatorInterface;
+use Drupal\domain\DomainNegotiationContext;
 use Symfony\Component\Routing\Route;
 
 /**
  * Provides a global access check to ensure inactive domains are restricted.
  */
-class DomainAccessCheck implements AccessCheckInterface {
+class DomainAccessCheck implements DomainAccessCheckInterface {
 
-  /**
-   * The Domain negotiator.
-   *
-   * @var \Drupal\domain\DomainNegotiatorInterface
-   */
-  protected $domainNegotiator;
-
-  /**
-   * The config factory.
-   *
-   * @var \Drupal\Core\Config\ConfigFactoryInterface
-   */
-  protected $configFactory;
-
-  /**
-   * The path matcher service.
-   *
-   * @var \Drupal\Core\Path\PathMatcherInterface
-   */
-  protected $pathMatcher;
-
-  /**
-   * Constructs the object.
-   *
-   * @param \Drupal\domain\DomainNegotiatorInterface $negotiator
-   *   The domain negotiation service.
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The config factory.
-   * @param \Drupal\Core\Path\PathMatcherInterface $path_matcher
-   *   The path matcher service.
-   */
-  public function __construct(DomainNegotiatorInterface $negotiator, ConfigFactoryInterface $config_factory, PathMatcherInterface $path_matcher) {
-    $this->domainNegotiator = $negotiator;
-    $this->configFactory = $config_factory;
-    $this->pathMatcher = $path_matcher;
+  public function __construct(
+    protected DomainNegotiationContext $domainNegotiationContext,
+    protected ConfigFactoryInterface $configFactory,
+    protected PathMatcherInterface $pathMatcher,
+  ) {
   }
 
   /**
@@ -64,7 +33,7 @@ class DomainAccessCheck implements AccessCheckInterface {
    */
   public function checkPath($path) {
     // Do not directly send null value to preg_quote().
-    $allowed_paths = ($this->configFactory->get('domain.settings')->get('login_paths') ?: '');
+    $allowed_paths = $this->configFactory->get('domain.settings')->get('login_paths') ?? '';
     return !$this->pathMatcher->matchPath($path, $allowed_paths);
   }
 
@@ -72,20 +41,20 @@ class DomainAccessCheck implements AccessCheckInterface {
    * {@inheritdoc}
    */
   public function access(AccountInterface $account) {
-    $domain = $this->domainNegotiator->getActiveDomain();
+    $domain = $this->domainNegotiationContext->getDomain();
     // No domain, let it pass.
     if (is_null($domain)) {
-      return AccessResult::allowed()->addCacheTags(['url.site']);
+      return AccessResult::allowed()->addCacheContexts(['domain']);
     }
     // Active domain, let it pass.
     if ($domain->status()) {
-      return AccessResult::allowed()->addCacheTags(['url.site']);
+      return AccessResult::allowed()->addCacheContexts(['domain']);
     }
     // Inactive domain, require permissions.
     else {
       $permissions = ['administer domains', 'access inactive domains'];
       $operator = 'OR';
-      return AccessResult::allowedIfHasPermissions($account, $permissions, $operator)->addCacheTags(['url.site']);
+      return AccessResult::allowedIfHasPermissions($account, $permissions, $operator)->addCacheContexts(['domain']);
     }
   }
 

@@ -44,7 +44,7 @@ abstract class WebformDeleteFormBase extends ConfirmFormBase implements WebformD
       $form['details'] = $details;
     }
     if (!$details && $confirm_input) {
-      $form['hr'] = ['#markup' => '<p><hr/></p>'];
+      $form['hr'] = ['#markup' => '<hr class="webform-hr"/>'];
     }
     if ($confirm_input) {
       $form['confirm'] = $confirm_input;
@@ -70,7 +70,7 @@ abstract class WebformDeleteFormBase extends ConfirmFormBase implements WebformD
       '#type' => 'webform_message',
       '#message_type' => 'warning',
       '#message_message' => $this->t('Are you sure you want to delete this?') . '<br/>' .
-        '<strong>' . $this->t('This action cannot be undone.') . '</strong>',
+      '<strong>' . $this->t('This action cannot be undone.') . '</strong>',
     ];
   }
 

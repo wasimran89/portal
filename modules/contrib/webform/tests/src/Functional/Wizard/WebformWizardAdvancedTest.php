@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\Functional\Wizard;
 
+use Drupal\Component\Serialization\Yaml;
 use Drupal\webform\Entity\Webform;
-use Drupal\Core\Serialization\Yaml;
 use Drupal\webform\WebformInterface;
 
 /**
@@ -23,7 +23,7 @@ class WebformWizardAdvancedTest extends WebformWizardTestBase {
   /**
    * Test webform advanced wizard.
    */
-  public function testAdvancedWizard() {
+  public function testAdvancedWizard(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('test_form_wizard_advanced');
@@ -54,8 +54,8 @@ class WebformWizardAdvancedTest extends WebformWizardTestBase {
     $edit = ['first_name' => 'Jane'];
     $this->submitForm($edit, 'Next >');
     // Check progress bar is set to 'Contact Information'.
-    $assert_session->responseMatches('#<li data-webform-page="information" class="webform-progress-bar__page webform-progress-bar__page--done"><b>Your Information</b><span></span></li>#');
-    $assert_session->responseMatches('#<li data-webform-page="contact" class="webform-progress-bar__page webform-progress-bar__page--current"><b>Contact Information</b></li>#');
+    $assert_session->responseMatches('#<li data-webform-page="information" class="webform-progress-bar__page webform-progress-bar__page--done"><b class="webform-progress-bar__page-title">Your Information</b><span></span></li>#');
+    $assert_session->responseMatches('#<li data-webform-page="contact" class="webform-progress-bar__page webform-progress-bar__page--current"><b class="webform-progress-bar__page-title">Contact Information</b></li>#');
     // Check progress pages.
     $assert_session->responseContains('2 of 5');
     // Check progress percentage.
@@ -75,7 +75,7 @@ class WebformWizardAdvancedTest extends WebformWizardTestBase {
     $edit = ['email' => 'janesmith@example.com'];
     $this->submitForm($edit, '< Previous');
     // Check progress bar is set to 'Your Information'.
-    $assert_session->responseMatches('#<li data-webform-page="information" class="webform-progress-bar__page webform-progress-bar__page--current"><b>Your Information</b><span></span></li>#');
+    $assert_session->responseMatches('#<li data-webform-page="information" class="webform-progress-bar__page webform-progress-bar__page--current"><b class="webform-progress-bar__page-title">Your Information</b><span></span></li>#');
     // Check nosave class.
     $assert_session->responseContains('js-webform-unsaved');
     // Check no nosave attributes.
@@ -155,7 +155,7 @@ class WebformWizardAdvancedTest extends WebformWizardTestBase {
     $assert_session->responseContains('<a href="mailto:janesmith@example.com">janesmith@example.com</a>');
     $assert_session->responseContains('<label>Phone</label>');
     $assert_session->responseContains('<a href="tel:111-111-1111">111-111-1111</a>');
-    $assert_session->responseContains('<div class="webform-element webform-element-type-textarea js-form-item form-item js-form-type-item form-item-comments js-form-item-comments form-no-label" id="test_form_wizard_advanced--comments">');
+    $assert_session->responseContains('<div class="webform-element webform-element-type-textarea js-form-item form-item form-type-item js-form-type-item form-item-comments js-form-item-comments form-no-label" id="test_form_wizard_advanced--comments">');
     $assert_session->responseContains('This is working fine.');
 
     // Submit the webform.
@@ -171,7 +171,7 @@ class WebformWizardAdvancedTest extends WebformWizardTestBase {
 
     $this->drupalLogout();
 
-    // Check global next and previous button labels.
+    // Set global next and previous button labels.
     \Drupal::configFactory()->getEditable('webform.settings')
       ->set('settings.default_wizard_next_button_label', '{global wizard next}')
       ->set('settings.default_wizard_prev_button_label', '{global wizard previous}')
@@ -186,32 +186,47 @@ class WebformWizardAdvancedTest extends WebformWizardTestBase {
     // Check next button.
     $assert_session->buttonExists('{global wizard next}');
 
-    // Add 'webform_actions' element.
-    $webform->setElementProperties('actions', [
-      '#type' => 'webform_actions',
-      '#wizard_next__label' => '{webform wizard next}',
-      '#wizard_prev__label' => '{webform wizard previous}',
-      '#preview_next__label' => '{webform preview next}',
-      '#preview_prev__label' => '{webform preview previous}',
+    // Add webform wizard settings.
+    $webform->setSettings([
+      'wizard_prev_button_label' => '{webform settings wizard prev}',
+      'wizard_next_button_label' => '{webform settings wizard next}',
     ]);
     $webform->save();
 
-    // Check webform next and previous button labels.
+    // Check webform settings  next and previous button labels.
     $this->drupalGet('/webform/test_form_wizard_advanced');
-    $this->submitForm([], '{webform wizard next}');
+    $this->submitForm([], '{webform settings wizard next}');
     // Check previous button.
-    $assert_session->buttonExists('{webform wizard previous}');
+    $assert_session->buttonExists('{webform settings wizard prev}');
     // Check next button.
-    $assert_session->buttonExists('{webform wizard next}');
+    $assert_session->buttonExists('{webform settings wizard next}');
 
-    // Check custom next and previous button labels.
+    // Add 'webform_actions' element.
+    $webform->setElementProperties('actions', [
+      '#type' => 'webform_actions',
+      '#wizard_next__label' => '{webform actions wizard next}',
+      '#wizard_prev__label' => '{webform actions wizard previous}',
+      '#preview_next__label' => '{webform actions preview next}',
+      '#preview_prev__label' => '{webform actions preview previous}',
+    ]);
+    $webform->save();
+
+    // Check webform actions next and previous button labels.
+    $this->drupalGet('/webform/test_form_wizard_advanced');
+    $this->submitForm([], '{webform actions wizard next}');
+    // Check previous button.
+    $assert_session->buttonExists('{webform actions wizard previous}');
+    // Check next button.
+    $assert_session->buttonExists('{webform actions wizard next}');
+
+    // Check wizard page custom next and previous button labels.
     $elements = Yaml::decode($webform->get('elements'));
     $elements['contact']['#next_button_label'] = '{elements wizard next}';
     $elements['contact']['#prev_button_label'] = '{elements wizard previous}';
     $webform->set('elements', Yaml::encode($elements));
     $webform->save();
     $this->drupalGet('/webform/test_form_wizard_advanced');
-    $this->submitForm([], '{webform wizard next}');
+    $this->submitForm([], '{webform actions wizard next}');
 
     // Check previous button.
     $assert_session->buttonExists('{elements wizard previous}');
@@ -267,6 +282,18 @@ class WebformWizardAdvancedTest extends WebformWizardTestBase {
     $assert_session->responseNotContains('{webform complete}');
     $this->drupalGet('/webform/test_form_wizard_advanced/confirmation');
     $assert_session->responseNotContains('class="webform-progress-bar"');
+
+    // Check that a wizard section title tag cannot add heading attributes.
+    $webform->setSetting('wizard_page_title_tag', 'h3');
+    $webform->save();
+    $this->drupalGet('/webform/test_form_wizard_advanced');
+    $assert_session->responseContains('<h3 class="webform-section-title">Your Information</h3>');
+
+    $webform->setSetting('wizard_page_title_tag', 'h2 data-wizard-title-marker=unsafe');
+    $webform->save();
+    $this->drupalGet('/webform/test_form_wizard_advanced');
+    $assert_session->responseNotContains('data-wizard-title-marker=unsafe');
+    $assert_session->responseContains('<h2 class="webform-section-title">Your Information</h2>');
   }
 
   /**

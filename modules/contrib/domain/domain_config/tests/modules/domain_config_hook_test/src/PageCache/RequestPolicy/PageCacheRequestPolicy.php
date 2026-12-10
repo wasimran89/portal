@@ -2,9 +2,8 @@
 
 namespace Drupal\domain_config_hook_test\PageCache\RequestPolicy;
 
-use Drupal\Core\Config\ConfigFactory;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\PageCache\RequestPolicyInterface;
-use Drupal\Core\Session\SessionConfigurationInterface;
 use Symfony\Component\HttpFoundation\Request;
 
 /**
@@ -16,21 +15,7 @@ use Symfony\Component\HttpFoundation\Request;
  */
 class PageCacheRequestPolicy implements RequestPolicyInterface {
 
-  /**
-   * Drupal config factory.
-   *
-   * @var \Drupal\Core\Config\ConfigFactory
-   */
-  protected $configFactory;
-
-  /**
-   * Constructor.
-   *
-   * @param \Drupal\Core\Config\ConfigFactory $config_factory
-   *   Drupal config factory.
-   */
-  public function __construct(ConfigFactory $config_factory) {
-    $this->configFactory = $config_factory;
+  public function __construct(protected ConfigFactoryInterface $configFactory) {
   }
 
   /**

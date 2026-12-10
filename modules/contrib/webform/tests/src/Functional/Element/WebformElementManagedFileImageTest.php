@@ -19,7 +19,7 @@ class WebformElementManagedFileImageTest extends WebformElementManagedFileTestBa
    *
    * @var array
    */
-  public static $modules = ['file', 'image', 'webform'];
+  protected static $modules = ['file', 'image', 'webform'];
 
   /**
    * Webforms to load.
@@ -31,7 +31,7 @@ class WebformElementManagedFileImageTest extends WebformElementManagedFileTestBa
   /**
    * Test image file upload.
    */
-  public function testImageFileUpload() {
+  public function testImageFileUpload(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalLogin($this->rootUser);

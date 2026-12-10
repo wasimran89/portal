@@ -180,7 +180,7 @@ class WebformSubmissionLimitBlock extends BlockBase implements ContainerFactoryP
       '#open' => $this->configuration['webform_id'] || $this->configuration['entity_type'],
     ];
     $form['advanced']['webform_id'] = [
-      '#title' => $this->t('Webform'),
+      '#title' => $this->t('Webform', [], ['context' => 'form']),
       '#type' => 'entity_autocomplete',
       '#target_type' => 'webform',
       '#default_value' => ($this->configuration['webform_id']) ? $this->entityTypeManager->getStorage('webform')->load($this->configuration['webform_id']) : NULL,
@@ -321,22 +321,22 @@ class WebformSubmissionLimitBlock extends BlockBase implements ContainerFactoryP
    */
   protected function replaceTokens($text) {
     // Replace [total] token.
-    if (strpos($text, '[total]') !== FALSE) {
+    if (str_contains($text, '[total]')) {
       $text = str_replace('[total]', $this->getTotal(), $text);
     }
 
     // Replace [limit] token.
-    if (strpos($text, '[limit]') !== FALSE) {
+    if (str_contains($text, '[limit]')) {
       $text = str_replace('[limit]', $this->getLimit(), $text);
     }
 
     // Replace [remaining] token.
-    if (strpos($text, '[remaining]') !== FALSE) {
+    if (str_contains($text, '[remaining]')) {
       $text = str_replace('[remaining]', $this->getLimit() - $this->getTotal(), $text);
     }
 
     // Replace [interval] token.
-    if (strpos($text, '[interval]') !== FALSE) {
+    if (str_contains($text, '[interval]')) {
       $text = str_replace('[interval]', $this->getIntervalText(), $text);
     }
 
@@ -518,7 +518,7 @@ class WebformSubmissionLimitBlock extends BlockBase implements ContainerFactoryP
     $token_manager = \Drupal::service('webform.token_manager');
 
     // Get token name and descriptions.
-    \Drupal::moduleHandler()->loadInclude('webform', 'tokens.inc');
+    \Drupal::moduleHandler()->loadInclude('webform', 'tokens.inc', 'includes/webform');
     $token_info = webform_token_info();
     $tokens = $token_info['tokens']['webform_submission'];
 

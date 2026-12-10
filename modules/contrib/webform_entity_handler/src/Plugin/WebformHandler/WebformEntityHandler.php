@@ -6,17 +6,15 @@ use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Ajax\AjaxResponse;
 use Drupal\Core\Ajax\ReplaceCommand;
 use Drupal\Core\Entity\ContentEntityTypeInterface;
-use Drupal\Core\Entity\EntityFieldManager;
-use Drupal\Core\Entity\EntityTypeBundleInfoInterface;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Serialization\Yaml;
+use Drupal\Core\Utility\Error;
 use Drupal\webform\Element\WebformSelectOther;
 use Drupal\webform\Plugin\WebformElement\WebformCompositeBase;
-use Drupal\webform\Plugin\WebformElementManagerInterface;
 use Drupal\webform\Plugin\WebformHandlerBase;
 use Drupal\webform\WebformSubmissionInterface;
-use Drupal\webform\WebformTokenManagerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -43,7 +41,7 @@ class WebformEntityHandler extends WebformHandlerBase {
   /**
    * The entity field manager.
    *
-   * @var \Drupal\Core\Entity\EntityFieldManager|null
+   * @var \Drupal\Core\Entity\EntityFieldManagerInterface
    */
   protected $entityFieldManager;
 
@@ -55,38 +53,21 @@ class WebformEntityHandler extends WebformHandlerBase {
   protected $entityTypeBundleInfo;
 
   /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
    * The webform element manager.
    *
    * @var \Drupal\webform\Plugin\WebformElementManagerInterface
    */
   protected $webformElementManager;
 
-  /**
-   * The webform token manager.
-   *
-   * @var \Drupal\webform\WebformTokenManagerInterface
-   */
-  protected $webformTokenManager;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
     $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
-
-    $instance->setEntityFieldManager($container->get('entity_field.manager'));
-    $instance->setEntityTypeBundleInfo($container->get('entity_type.bundle.info'));
-    $instance->setEntityTypeManager($container->get('entity_type.manager'));
-    $instance->setWebformElementManager($container->get('plugin.manager.webform.element'));
-    $instance->setWebformTokenManager($container->get('webform.token_manager'));
-
+    $instance->entityFieldManager = $container->get('entity_field.manager');
+    $instance->entityTypeBundleInfo = $container->get('entity_type.bundle.info');
+    $instance->webformElementManager = $container->get('plugin.manager.webform.element');
     return $instance;
   }
 
@@ -96,6 +77,8 @@ class WebformEntityHandler extends WebformHandlerBase {
   public function defaultConfiguration() {
     return [
       'operation' => self::DEFAULT_VALUE,
+      'skip_if_exists' => NULL,
+      'entity_properties' => '',
       'entity_type_id' => NULL,
       'entity_values' => [],
       'entity_revision' => FALSE,
@@ -110,9 +93,9 @@ class WebformEntityHandler extends WebformHandlerBase {
     $configuration = $this->getConfiguration();
     $settings = $configuration['settings'];
 
-    // Get state labels.
     $states = [
-      WebformSubmissionInterface::STATE_DRAFT => $this->t('Draft Saved'),
+      WebformSubmissionInterface::STATE_DRAFT_CREATED => $this->t('Draft created'),
+      WebformSubmissionInterface::STATE_DRAFT_UPDATED => $this->t('Draft updated'),
       WebformSubmissionInterface::STATE_CONVERTED => $this->t('Converted'),
       WebformSubmissionInterface::STATE_COMPLETED => $this->t('Completed'),
       WebformSubmissionInterface::STATE_UPDATED => $this->t('Updated'),
@@ -155,6 +138,27 @@ class WebformEntityHandler extends WebformHandlerBase {
       '#parents' => [
         'settings',
         'operation',
+      ],
+    ];
+    $form['entity_settings']['skip_if_exists'] = [
+      '#type' => 'checkbox',
+      '#title' => $this->t('Skip the execution of this handler if the entity already exists'),
+      '#default_value' => $this->configuration['skip_if_exists'],
+      '#parents' => [
+        'settings',
+        'skip_if_exists',
+      ],
+    ];
+    $form['entity_settings']['entity_properties'] = [
+      '#type' => 'webform_codemirror',
+      '#mode' => 'yaml',
+      '#title' => $this->t('Load by properties'),
+      '#description' => $this->t('If you do not know the entity ID, but would like to update it if it exists, you could try to load it by properties. Add here the properties with the values you want to use to load the entity, tokens are supported.'),
+      '#default_value' => $this->configuration['entity_properties'],
+      '#attributes' => ['style' => 'min-height: 150px'],
+      '#parents' => [
+        'settings',
+        'entity_properties',
       ],
     ];
     $form['entity_settings']['entity_type_id'] = [
@@ -204,7 +208,7 @@ class WebformEntityHandler extends WebformHandlerBase {
       $form['entity_settings']['entity_revision']['#access'] = $this->entityTypeManager->getDefinition($type)->isRevisionable();
     }
 
-    $form['token_tree_link'] = $this->webformTokenManager->buildTreeLink();
+    $form['token_tree_link'] = $this->tokenManager->buildTreeLink();
 
     // Additional.
     $results_disabled = $this->getWebform()->getSetting('results_disabled');
@@ -217,7 +221,8 @@ class WebformEntityHandler extends WebformHandlerBase {
       '#type' => 'checkboxes',
       '#title' => $this->t('Execute'),
       '#options' => [
-        WebformSubmissionInterface::STATE_DRAFT => $this->t('…when <b>draft</b> is saved.'),
+        WebformSubmissionInterface::STATE_DRAFT_CREATED => $this->t('…when <b>draft</b> is created.'),
+        WebformSubmissionInterface::STATE_DRAFT_UPDATED => $this->t('…when <b>draft</b> is updated.'),
         WebformSubmissionInterface::STATE_CONVERTED => $this->t('…when anonymous submission is <b>converted</b> to authenticated.'),
         WebformSubmissionInterface::STATE_COMPLETED => $this->t('…when submission is <b>completed</b>.'),
         WebformSubmissionInterface::STATE_UPDATED => $this->t('…when submission is <b>updated</b>.'),
@@ -333,12 +338,29 @@ class WebformEntityHandler extends WebformHandlerBase {
             $entity_id = $this->configuration['operation'];
           }
 
-          $entity_id = $this->webformTokenManager->replace($entity_id, $webform_submission);
+          $entity_id = $this->tokenManager->replace($entity_id, $webform_submission);
         }
 
-        if (!empty($entity_id)) {
-          // Load the entity and update the values.
-          if (($entity = $this->entityTypeManager->getStorage($type)->load($entity_id)) !== NULL) {
+        if (!empty($entity_id) || !empty($this->configuration['entity_properties'])) {
+          // Load the entity, first try with the entity ID.
+          if (!empty($entity_id)) {
+            $entity = $this->entityTypeManager->getStorage($type)->load($entity_id);
+          }
+          if (empty($entity)) {
+            // If the entity ID is empty or the entity does not exist, try to
+            // load it by properties.
+            $entity_properties = $this->tokenManager->replace($this->configuration['entity_properties'], $webform_submission);
+            $entity_properties = Yaml::decode($entity_properties);
+            $entity = $this->entityTypeManager->getStorage($type)->loadByProperties($entity_properties);
+            $entity = reset($entity);
+          }
+
+          // Update the values.
+          if (!empty($entity)) {
+            if (!empty($this->configuration['skip_if_exists'])) {
+              return;
+            }
+
             // If the new values change the bundle we need to remove it first.
             if ($this->entityTypeManager->getDefinition($type)->hasKey('bundle') && $bundle != $entity->bundle()) {
               /** @var \Drupal\Core\Entity\EntityInterface $previous_entity */
@@ -434,7 +456,12 @@ class WebformEntityHandler extends WebformHandlerBase {
         }
       }
       catch (\Exception $exception) {
-        watchdog_exception('webform_entity_handler', $exception);
+        if (method_exists(Error::class, 'logException')) {
+          Error::logException($this->getLogger('webform_entity_handler'), $exception);
+        }
+        else {
+          \Drupal\Component\Utility\DeprecationHelper::backwardsCompatibleCall(\Drupal::VERSION, '10.1.0', fn() => \Drupal\Core\Utility\Error::logException(\Drupal::logger('webform_entity_handler'), $exception), fn() => watchdog_exception('webform_entity_handler', $exception));
+        }
         $this->messenger()->addError($this->t('There was a problem processing your request. Please, try again.'));
       }
     }
@@ -617,76 +644,6 @@ class WebformEntityHandler extends WebformHandlerBase {
     }
 
     return $form;
-  }
-
-  /**
-   * Sets the entity field manager for this handler.
-   *
-   * @param \Drupal\Core\Entity\EntityFieldManager $entity_field_manager
-   *   The new entity field manager.
-   *
-   * @return $this
-   */
-  public function setEntityFieldManager(EntityFieldManager $entity_field_manager) {
-    $this->entityFieldManager = $entity_field_manager;
-
-    return $this;
-  }
-
-  /**
-   * Sets the entity type bundle info for this handler.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeBundleInfoInterface $entity_type_bundle_info
-   *   The entity type bundle info.
-   *
-   * @return $this
-   */
-  public function setEntityTypeBundleInfo(EntityTypeBundleInfoInterface $entity_type_bundle_info) {
-    $this->entityTypeBundleInfo = $entity_type_bundle_info;
-
-    return $this;
-  }
-
-  /**
-   * Sets the entity type manager for this handler.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   *
-   * @return $this
-   */
-  protected function setEntityTypeManager(EntityTypeManagerInterface $entity_type_manager) {
-    $this->entityTypeManager = $entity_type_manager;
-
-    return $this;
-  }
-
-  /**
-   * Sets the webform element manager for this handler.
-   *
-   * @param \Drupal\webform\Plugin\WebformElementManagerInterface $webform_element_manager
-   *   The webform element manager.
-   *
-   * @return $this
-   */
-  protected function setWebformElementManager(WebformElementManagerInterface $webform_element_manager) {
-    $this->webformElementManager = $webform_element_manager;
-
-    return $this;
-  }
-
-  /**
-   * Sets the webform token manager for this handler.
-   *
-   * @param \Drupal\webform\WebformTokenManagerInterface $webform_token_manager
-   *   The webform element manager.
-   *
-   * @return $this
-   */
-  protected function setWebformTokenManager(WebformTokenManagerInterface $webform_token_manager) {
-    $this->webformTokenManager = $webform_token_manager;
-
-    return $this;
   }
 
 }

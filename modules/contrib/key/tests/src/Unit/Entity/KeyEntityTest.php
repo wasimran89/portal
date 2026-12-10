@@ -2,6 +2,7 @@
 
 namespace Drupal\Tests\key\Unit\Entity;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\key\Entity\Key;
 use Drupal\key\Plugin\KeyProvider\ConfigKeyProvider;
 use Drupal\key\Plugin\KeyType\AuthenticationKeyType;
@@ -12,6 +13,7 @@ use Drupal\Tests\key\Unit\KeyTestBase;
  * @coversDefaultClass \Drupal\key\Entity\Key
  * @group key
  */
+#[Group('key')]
 class KeyEntityTest extends KeyTestBase {
 
   /**
@@ -41,7 +43,7 @@ class KeyEntityTest extends KeyTestBase {
    * @var array
    *   Key type settings to use for Authentication key type.
    */
-  protected $key_type_settings;
+  protected $keyTypeSettings;
 
   /**
    * Key provider settings.
@@ -49,7 +51,7 @@ class KeyEntityTest extends KeyTestBase {
    * @var array
    *   Key provider settings to use for Configuration key provider.
    */
-  protected $key_provider_settings;
+  protected $keyProviderSettings;
 
   /**
    * Key input settings.
@@ -57,7 +59,7 @@ class KeyEntityTest extends KeyTestBase {
    * @var array
    *   Key input settings to use for None key input.
    */
-  protected $key_input_settings;
+  protected $keyInputSettings;
 
   /**
    * Assert that key entity getters work.
@@ -67,7 +69,7 @@ class KeyEntityTest extends KeyTestBase {
     $values = [
       'key_id' => $this->getRandomGenerator()->word(15),
       'key_provider' => 'config',
-      'key_provider_settings' => $this->key_provider_settings,
+      'key_provider_settings' => $this->keyProviderSettings,
     ];
     $key = new Key($values, 'key');
 
@@ -86,47 +88,47 @@ class KeyEntityTest extends KeyTestBase {
       'id' => 'authentication',
       'label' => 'Authentication',
     ];
-    $this->key_type_settings = [];
-    $plugin = new AuthenticationKeyType($this->key_type_settings, 'authentication', $definition);
+    $this->keyTypeSettings = [];
+    $plugin = new AuthenticationKeyType($this->keyTypeSettings, 'authentication', $definition);
 
     // Mock the KeyTypeManager service.
     $this->keyTypeManager = $this->createMock('\Drupal\key\Plugin\KeyPluginManager');
 
-    $this->keyTypeManager->expects($this->any())
+    $this->keyTypeManager
       ->method('getDefinitions')
       ->willReturn([
         ['id' => 'authentication', 'label' => 'Authentication'],
       ]);
-    $this->keyTypeManager->expects($this->any())
+    $this->keyTypeManager
       ->method('createInstance')
-      ->with('authentication', $this->key_type_settings)
+      ->with('authentication', $this->keyTypeSettings)
       ->willReturn($plugin);
     $this->container->set('plugin.manager.key.key_type', $this->keyTypeManager);
 
     $definition = [
       'id' => 'config',
       'label' => 'Configuration',
-      'storage_method' => 'config',
+      'tags' => ['config'],
     ];
-    $this->key_provider_settings = ['key_value' => $this->createToken(), 'base64_encoded' => FALSE];
-    $plugin = new ConfigKeyProvider($this->key_provider_settings, 'config', $definition);
+    $this->keyProviderSettings = ['key_value' => $this->createToken(), 'base64_encoded' => FALSE];
+    $plugin = new ConfigKeyProvider($this->keyProviderSettings, 'config', $definition);
 
     // Mock the KeyProviderManager service.
     $this->keyProviderManager = $this->createMock('\Drupal\key\Plugin\KeyPluginManager');
 
-    $this->keyProviderManager->expects($this->any())
+    $this->keyProviderManager
       ->method('getDefinitions')
       ->willReturn([
-        ['id' => 'file', 'label' => 'File', 'storage_method' => 'file'],
+        ['id' => 'file', 'label' => 'File', 'tags' => ['file']],
         [
           'id' => 'config',
           'label' => 'Configuration',
-          'storage_method' => 'config',
+          'tags' => ['config'],
         ],
       ]);
-    $this->keyProviderManager->expects($this->any())
+    $this->keyProviderManager
       ->method('createInstance')
-      ->with('config', $this->key_provider_settings)
+      ->with('config', $this->keyProviderSettings)
       ->willReturn($plugin);
     $this->container->set('plugin.manager.key.key_provider', $this->keyProviderManager);
 
@@ -134,20 +136,20 @@ class KeyEntityTest extends KeyTestBase {
       'id' => 'none',
       'label' => 'None',
     ];
-    $this->key_input_settings = [];
-    $plugin = new NoneKeyInput($this->key_input_settings, 'none', $definition);
+    $this->keyInputSettings = [];
+    $plugin = new NoneKeyInput($this->keyInputSettings, 'none', $definition);
 
     // Mock the KeyInputManager service.
     $this->keyInputManager = $this->createMock('\Drupal\key\Plugin\KeyPluginManager');
 
-    $this->keyInputManager->expects($this->any())
+    $this->keyInputManager
       ->method('getDefinitions')
       ->willReturn([
         ['id' => 'none', 'label' => 'None'],
       ]);
-    $this->keyInputManager->expects($this->any())
+    $this->keyInputManager
       ->method('createInstance')
-      ->with('none', $this->key_input_settings)
+      ->with('none', $this->keyInputSettings)
       ->willReturn($plugin);
     $this->container->set('plugin.manager.key.key_input', $this->keyInputManager);
 

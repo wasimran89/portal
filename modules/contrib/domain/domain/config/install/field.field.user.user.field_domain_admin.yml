@@ -13,12 +13,14 @@ label: 'Domain administrator'
 description: 'Select the domains this user may administer.'
 required: false
 translatable: false
-default_value: {  }
+default_value: {}
 default_value_callback: ''
 settings:
-  handler: 'domain:domain'
-  target_bundles: null
-  sort:
-    field: weight
-    direction: ASC
+  handler: 'domain_admin'
+  handler_settings:
+    target_bundles: null
+    auto_create: false
+    sort:
+      field: weight
+      direction: ASC
 field_type: entity_reference

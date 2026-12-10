@@ -2,9 +2,9 @@
 
 namespace Drupal\Tests\webform\Functional\Settings;
 
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\Tests\webform_node\Traits\WebformNodeBrowserTestTrait;
 use Drupal\webform\Entity\Webform;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for webform submission form ajax.
@@ -20,12 +20,12 @@ class WebformSettingsAjaxTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_node'];
+  protected static $modules = ['webform', 'webform_node'];
 
   /**
    * Test webform submission form Ajax setting.
    */
-  public function testAjax() {
+  public function testAjax(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('contact');

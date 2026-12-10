@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\FunctionalJavascript\Wizard;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\FunctionalJavascript\WebformWebDriverTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for webform basic wizard.
@@ -22,7 +22,7 @@ class WebformWizardBasicJavaScriptTest extends WebformWebDriverTestBase {
   /**
    * Test webform basic wizard.
    */
-  public function testBasicWizard() {
+  public function testBasicWizard(): void {
     $session = $this->getSession();
     $page = $session->getPage();
     $assert_session = $this->assertSession();

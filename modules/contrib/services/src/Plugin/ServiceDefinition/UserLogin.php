@@ -17,6 +17,7 @@ use Symfony\Component\HttpKernel\Exception\HttpException;
 use Symfony\Component\Routing\Route;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\SerializerInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
 
 /**
  * @ServiceDefinition(
@@ -31,8 +32,43 @@ use Symfony\Component\Serializer\SerializerInterface;
  * )
  */
 class UserLogin extends ServiceDefinitionBase implements ContainerFactoryPluginInterface {
-
   use MessengerTrait;
+  use StringTranslationTrait;
+
+  /**
+   * Config Factory Service Object.
+   *
+   * @var \Drupal\Core\Config\ConfigFactoryInterface
+   */
+  protected $configFactory;
+
+  /**
+   * The user auth service.
+   *
+   * @var \Drupal\user\UserAuthInterface
+   */
+  protected $userAuth;
+
+  /**
+   * The flood service.
+   *
+   * @var \Drupal\Core\Flood\FloodInterface
+   */
+  protected $flood;
+
+  /**
+   * Entity type manager.
+   *
+   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   */
+  protected $entityManager;
+
+  /**
+   * The session.
+   *
+   * @var \Symfony\Component\HttpFoundation\Session\Session
+   */
+  protected $session;
 
   /**
    * Constructs a HTTP basic authentication provider object.
@@ -84,7 +120,7 @@ class UserLogin extends ServiceDefinitionBase implements ContainerFactoryPluginI
    */
   public function processRequest(Request $request, RouteMatchInterface $route_match, SerializerInterface $serializer) {
     if ($serializer instanceof DecoderInterface) {
-      $content = $serializer->decode($request->getContent(), $request->getContentType());
+      $content = $serializer->decode($request->getContent(), $request->getContentTypeFormat());
     }
     else {
       throw new HttpException(500, 'The appropriate DecoderInterface was not found.');
@@ -125,7 +161,7 @@ class UserLogin extends ServiceDefinitionBase implements ContainerFactoryPluginI
             $this->flood->clear('services.failed_login_user', $identifier);
             $this->session->start();
             user_login_finalize($account);
-            $this->messenger()->addMessage(t('User successfully logged in'), 'status', FALSE);
+            $this->messenger()->addMessage($this->t('User successfully logged in'), 'status', FALSE);
 
             return [
               'id' => $this->session->getId(),

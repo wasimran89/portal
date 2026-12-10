@@ -51,27 +51,9 @@ include:
 variables:
   _PHPUNIT_CONCURRENT: "1"
   _PHPUNIT_EXTRA: --suppress-deprecations
-
-################
-# Drupal 9 tests
-################
-phpunit-d9:
-  dependencies: [ ]
-  variables:
-    _TARGET_PHP: "8.0"
-    _TARGET_CORE: "9.5.x-dev"
-  extends:
-    - .phpunit-base
-  # Copied from composer.base
-  before_script:
-    - curl -OL https://git.drupalcode.org/$_GITLAB_TEMPLATES_REPO/-/raw/$_GITLAB_TEMPLATES_REF/scripts/expand_composer_json.php
-    - php expand_composer_json.php
-    - composer install
-    - curl -OL https://git.drupalcode.org/$_GITLAB_TEMPLATES_REPO/-/raw/$_GITLAB_TEMPLATES_REF/scripts/symlink_project.php
-    - php symlink_project.php
-    # For Nightwatch et al.
-    - yarn --cwd $_WEB_ROOT/core install
-    - touch $_WEB_ROOT/core/.env
+  OPT_IN_TEST_NEXT_MAJOR: 1
+  OPT_IN_TEST_NEXT_MINOR: 1
+  OPT_IN_TEST_PREVIOUS_MAJOR: 1 
 
 ###################################################################################
 #

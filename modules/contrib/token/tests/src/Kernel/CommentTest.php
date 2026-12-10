@@ -4,16 +4,20 @@ namespace Drupal\Tests\token\Kernel;
 
 use Drupal\comment\Entity\Comment;
 use Drupal\comment\Tests\CommentTestTrait;
+use Drupal\Core\Url;
 use Drupal\node\Entity\Node;
 use Drupal\node\Entity\NodeType;
-use Drupal\Core\Url;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests comment tokens.
  *
  * @group token
  */
-class CommentTest extends KernelTestBase {
+#[Group('token')]
+#[RunTestsInSeparateProcesses]
+class CommentTest extends TokenKernelTestBase {
 
   use CommentTestTrait;
 
@@ -46,10 +50,13 @@ class CommentTest extends KernelTestBase {
     $this->addDefaultCommentField('node', 'page');
   }
 
-  function testCommentTokens() {
+  /**
+   *
+   */
+  public function testCommentTokens() {
     $node = Node::create([
       'type' => 'page',
-      'title' => $this->randomMachineName()
+      'title' => $this->randomMachineName(),
     ]);
     $node->save();
 

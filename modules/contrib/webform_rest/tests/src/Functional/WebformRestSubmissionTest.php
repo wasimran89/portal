@@ -2,19 +2,20 @@
 
 namespace Drupal\Tests\webform_rest\Functional;
 
+use Behat\Mink\Driver\BrowserKitDriver;
+use Drupal\Component\Serialization\Json;
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
-use Drupal\Component\Serialization\Json;
 use GuzzleHttp\RequestOptions;
-use GuzzleHttp\Client;
-use Behat\Mink\Driver\BrowserKitDriver;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Test the webform rest endpoints for submissions.
- *
- * @group webform_rest
  */
+#[Group('webform_rest')]
+#[RunTestsInSeparateProcesses]
 class WebformRestSubmissionTest extends WebformBrowserTestBase {
 
   /**
@@ -40,7 +41,11 @@ class WebformRestSubmissionTest extends WebformBrowserTestBase {
    */
   public function testWebformRestGetSubmission() {
     $webform = Webform::load('webform_rest_test');
-    $this->drupalLogin($this->rootUser);
+    $account = $this->drupalCreateUser([
+      'restful get webform_rest_submission',
+      'view own webform submission',
+    ]);
+    $this->drupalLogin($account);
     $sid = $this->postSubmission($webform, [
       'first_name' => 'John',
       'last_name' => 'Smith',
@@ -49,8 +54,9 @@ class WebformRestSubmissionTest extends WebformBrowserTestBase {
     $uuid = $webform_submission->uuid();
 
     // Get webform submission.
-    $result = $this->drupalGet("/webform_rest/webform_rest_test/submission/$uuid", ['query' => ['_format' => 'hal_json']]);
+    $this->drupalGet("/webform_rest/webform_rest_test/submission/$uuid", ['query' => ['_format' => 'hal_json']]);
     $this->assertSession()->statusCodeEquals(200);
+    $this->assertSession()->responseHeaderNotContains('X-Drupal-Dynamic-Cache', 'UNCACHEABLE');
     $this->assertSession()->responseContains('"data":{"first_name":"John","last_name":"Smith"}');
   }
 
@@ -58,15 +64,14 @@ class WebformRestSubmissionTest extends WebformBrowserTestBase {
    * Test method POST submission resource.
    */
   public function testWebformRestPostSubmission() {
-    $webform = Webform::load('webform_rest_test');
-    $this->drupalLogin($this->rootUser);
+    $account = $this->drupalCreateUser(['restful post webform_rest_submit']);
+    $this->drupalLogin($account);
     $body = [
       'webform_id' => 'webform_rest_test',
       'first_name' => 'John',
       'last_name' => 'Smith',
     ];
 
-    $client = new Client();
     $token = $this->drupalGet("/session/token", ['query' => ['_format' => 'hal_json']]);
     $response = $this->request('POST', $this->baseUrl . '/webform_rest/submit?_format=json', [
       'body' => Json::encode($body),
@@ -87,8 +92,14 @@ class WebformRestSubmissionTest extends WebformBrowserTestBase {
    */
   public function testWebformRestPatchSubmission() {
     $webform = Webform::load('webform_rest_test');
-    $this->drupalLogin($this->rootUser);
-    $sid = $this->postSubmissionTest($webform, ['first_name' => 'John', 'last_name' => 'Smith']);
+    $account = $this->drupalCreateUser([
+      'restful get webform_rest_submission',
+      'restful patch webform_rest_submission',
+      'view own webform submission',
+      'edit own webform submission',
+    ]);
+    $this->drupalLogin($account);
+    $sid = $this->postSubmission($webform, ['first_name' => 'John', 'last_name' => 'Smith']);
 
     // Get webform submission.
     $webform_submission = WebformSubmission::load($sid);
@@ -100,7 +111,6 @@ class WebformRestSubmissionTest extends WebformBrowserTestBase {
       'last_name' => 'Hopkins',
     ];
 
-    $client = new Client();
     $token = $this->drupalGet("/session/token", ['query' => ['_format' => 'hal_json']]);
     $response = $this->request('PATCH', $this->baseUrl . "/webform_rest/webform_rest_test/submission/$uuid?_format=json", [
       'body' => Json::encode($body),
@@ -116,7 +126,7 @@ class WebformRestSubmissionTest extends WebformBrowserTestBase {
     $this->assertNotEmpty($created_response['sid']);
     $uuid = $created_response['sid'];
     // Get webform submission.
-    $result = $this->drupalGet("/webform_rest/webform_rest_test/submission/$uuid", ['query' => ['_format' => 'hal_json']]);
+    $this->drupalGet("/webform_rest/webform_rest_test/submission/$uuid", ['query' => ['_format' => 'hal_json']]);
     $this->assertSession()->statusCodeEquals(200);
     $this->assertSession()->responseContains('"data":{"first_name":"Daniel","last_name":"Hopkins"}');
   }

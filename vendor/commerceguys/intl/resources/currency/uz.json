@@ -53,12 +53,6 @@
 	"AED": {
 		"name": "Birlashgan Arab Amirliklari dirhami"
 	},
-	"BGN": {
-		"name": "Bolgariya levi"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Boliviya bolivianosi"
 	},
@@ -186,6 +180,10 @@
 		"name": "Kanada dollari",
 		"symbol": "CA$"
 	},
+	"XCG": {
+		"name": "Karib guldeni",
+		"symbol": "Cg."
+	},
 	"KYD": {
 		"name": "Kayman orollari dollari"
 	},
@@ -203,9 +201,6 @@
 	},
 	"CRC": {
 		"name": "Kosta-Rika koloni"
-	},
-	"CUC": {
-		"name": "Kuba ayirboshlash pesosi"
 	},
 	"CUP": {
 		"name": "Kuba pesosi"
@@ -287,9 +282,6 @@
 	"NPR": {
 		"name": "Nepal rupiyasi"
 	},
-	"ANG": {
-		"name": "Niderlandiya antil guldeni"
-	},
 	"NGN": {
 		"name": "Nigeriya nayrasi"
 	},
@@ -338,9 +330,6 @@
 	"RON": {
 		"name": "Ruminiya leyi"
 	},
-	"SVC": {
-		"name": "Salvadoran Colón"
-	},
 	"WST": {
 		"name": "Samoa talasi"
 	},
@@ -355,9 +344,6 @@
 	},
 	"SCR": {
 		"name": "Seyshel rupiyasi"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
 	},
 	"SGD": {
 		"name": "Singapur dollari"
@@ -380,7 +366,7 @@
 	"SZL": {
 		"name": "Svazilend lilangenisi"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Syerra-Leone leonesi"
 	},
 	"THB": {
@@ -415,9 +401,6 @@
 	},
 	"OMR": {
 		"name": "Ummon riyoli"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"UYU": {
 		"name": "Urugvay pesosi"
@@ -464,8 +447,8 @@
 	"ZMW": {
 		"name": "Zambiya kvachasi"
 	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
+	"ZWG": {
+		"name": "Zimbabve oltini"
 	},
 	"UZS": {
 		"name": "O‘zbekiston so‘mi",

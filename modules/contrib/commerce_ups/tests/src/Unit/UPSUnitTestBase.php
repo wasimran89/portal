@@ -4,9 +4,11 @@ namespace Drupal\Tests\commerce_ups\Unit;
 
 use CommerceGuys\Addressing\Address;
 use Drupal\commerce_order\Entity\OrderInterface;
+use Drupal\commerce_price\Price;
 use Drupal\commerce_shipping\Entity\ShipmentInterface;
 use Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageTypeInterface;
 use Drupal\commerce_shipping\Plugin\Commerce\ShippingMethod\ShippingMethodInterface;
+use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\commerce_store\Entity\StoreInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\physical\Length;
@@ -68,8 +70,10 @@ abstract class UPSUnitTestBase extends UnitTestCase {
    *   Length measurement unit.
    * @param bool $send_form_usa
    *   Whether the shipment should be sent from the USA.
+   * @param bool $overweight
+   *   Shipment is heavier that 150 LBS.
    */
-  public function mockShipment(string $weight_unit = 'lb', string $length_unit = 'in', bool $send_form_usa = TRUE): ShipmentInterface {
+  public function mockShipment(string $weight_unit = 'lb', string $length_unit = 'in', bool $send_form_usa = TRUE, bool $overweight = FALSE): ShipmentInterface {
     // Mock a Drupal Commerce Order and associated objects.
     $order = $this->prophesize(OrderInterface::class);
     $store = $this->prophesize(StoreInterface::class);
@@ -105,7 +109,26 @@ abstract class UPSUnitTestBase extends UnitTestCase {
     $package_type->getRemoteId()->willReturn('00');
 
     // Mock the shipment weight and package type.
-    $shipment->getWeight()->willReturn((new Weight(10, 'lb'))->convert($weight_unit));
+    if ($overweight) {
+      $shipment_weight = new Weight(0, 'lb');
+      for ($i = 0; $i < 5; $i++) {
+        $quantity = rand(1, 3);
+        $weight = new Weight(rand(40, 50) * $quantity, 'lb');
+        $items[] = new ShipmentItem([
+          'order_item_id' => $i + 1,
+          'title' => sprintf('Item %d', $i),
+          'quantity' => rand(1, 2),
+          'weight' => $weight,
+          'declared_value' => new Price(rand(10, 55), $send_form_usa ? 'USD' : 'EUR'),
+        ]);
+        $shipment_weight = $shipment_weight->add($weight);
+      }
+      $shipment->getWeight()->willReturn($shipment_weight->convert($weight_unit));
+      $shipment->getItems()->willReturn($items);
+    }
+    else {
+      $shipment->getWeight()->willReturn((new Weight(10, 'lb'))->convert($weight_unit));
+    }
     $shipment->getPackageType()->willReturn($package_type->reveal());
 
     // Return the mocked shipment object.

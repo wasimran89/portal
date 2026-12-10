@@ -23,12 +23,12 @@ class WebformElementManagedFilePublicTest extends WebformElementBrowserTestBase 
    *
    * @var array
    */
-  public static $modules = ['file', 'webform', 'webform_ui'];
+  protected static $modules = ['file', 'webform', 'webform_ui'];
 
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
 
     // Set public file upload support for testing.
@@ -40,7 +40,7 @@ class WebformElementManagedFilePublicTest extends WebformElementBrowserTestBase 
   /**
    * Test public upload protection.
    */
-  public function testPublicUpload() {
+  public function testPublicUpload(): void {
     $assert_session = $this->assertSession();
 
     // Check status report private file system warning.

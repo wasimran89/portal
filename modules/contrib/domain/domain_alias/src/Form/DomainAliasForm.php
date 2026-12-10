@@ -3,10 +3,12 @@
 namespace Drupal\domain_alias\Form;
 
 use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Entity\EntityForm;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\domain_alias\DomainAliasValidatorInterface;
+use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Render\RendererInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -15,32 +17,11 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 class DomainAliasForm extends EntityForm {
 
   /**
-   * The domain alias validator.
-   *
-   * @var \Drupal\domain_alias\DomainAliasValidatorInterface
-   */
-  protected $validator;
-
-  /**
-   * The configuration factory service.
-   *
-   * @var \Drupal\Core\Config\ConfigFactoryInterface
-   */
-  protected $config;
-
-  /**
    * The domain entity access control handler.
    *
    * @var \Drupal\domain\DomainAccessControlHandler
    */
   protected $accessHandler;
-
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
 
   /**
    * The domain storage manager.
@@ -57,23 +38,25 @@ class DomainAliasForm extends EntityForm {
   protected $aliasStorage;
 
   /**
-   * Constructs a DomainAliasForm object.
+   * The messenger.
    *
-   * @param \Drupal\domain_alias\DomainAliasValidatorInterface $validator
-   *   The domain alias validator.
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config
-   *   The configuration factory service.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
+   * @var \Drupal\Core\Messenger\MessengerInterface
    */
-  public function __construct(DomainAliasValidatorInterface $validator, ConfigFactoryInterface $config, EntityTypeManagerInterface $entity_type_manager) {
-    $this->validator = $validator;
-    $this->config = $config;
-    $this->entityTypeManager = $entity_type_manager;
-    $this->aliasStorage = $entity_type_manager->getStorage('domain_alias');
-    $this->domainStorage = $entity_type_manager->getStorage('domain');
+  protected $messenger;
+
+  public function __construct(
+    protected TypedConfigManagerInterface $typedConfigManager,
+    protected ConfigFactoryInterface $config,
+    EntityTypeManagerInterface $entityTypeManager,
+    protected RendererInterface $renderer,
+    MessengerInterface $messenger,
+  ) {
+    $this->entityTypeManager = $entityTypeManager;
+    $this->aliasStorage = $entityTypeManager->getStorage('domain_alias');
+    $this->domainStorage = $entityTypeManager->getStorage('domain');
     // Not loaded directly since it is not an interface.
     $this->accessHandler = $this->entityTypeManager->getAccessControlHandler('domain');
+    $this->messenger = $messenger;
   }
 
   /**
@@ -81,9 +64,11 @@ class DomainAliasForm extends EntityForm {
    */
   public static function create(ContainerInterface $container) {
     return new static(
-      $container->get('domain_alias.validator'),
+      $container->get('config.typed'),
       $container->get('config.factory'),
-      $container->get('entity_type.manager')
+      $container->get('entity_type.manager'),
+      $container->get('renderer'),
+      $container->get('messenger')
     );
   }
 
@@ -98,6 +83,19 @@ class DomainAliasForm extends EntityForm {
       '#type' => 'value',
       '#value' => $alias->getDomainId(),
     ];
+    // Show a hint when adding an alias to a prefixed domain.
+    $parent_domain = $this->domainStorage->load($alias->getDomainId());
+    if ($parent_domain && $parent_domain->getPathPrefix() !== '') {
+      $form['prefix_notice'] = [
+        '#type' => 'container',
+        '#attributes' => ['class' => ['messages', 'messages--warning']],
+        'message' => [
+          '#markup' => $this->t('This domain uses the path prefix %prefix. Aliases resolve hostnames only — path prefix negotiation happens automatically afterward. If another domain shares the same hostname without a prefix, add aliases there instead.', [
+            '%prefix' => $parent_domain->getPathPrefix(),
+          ]),
+        ],
+      ];
+    }
     $form['pattern'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Pattern'),
@@ -117,6 +115,7 @@ class DomainAliasForm extends EntityForm {
     ];
     $form['redirect'] = [
       '#type' => 'select',
+      '#title' => $this->t('Redirect'),
       '#options' => $this->redirectOptions(),
       '#default_value' => $alias->getRedirect(),
       '#description' => $this->t('Set an optional redirect directive when this alias is invoked.'),
@@ -124,6 +123,7 @@ class DomainAliasForm extends EntityForm {
     $environments = $this->environmentOptions();
     $form['environment'] = [
       '#type' => 'select',
+      '#title' => $this->t('Environment'),
       '#options' => $environments,
       '#default_value' => $alias->getEnvironment(),
       '#description' => $this->t('Map the alias to a development environment.'),
@@ -159,7 +159,7 @@ class DomainAliasForm extends EntityForm {
           '#items' => $match_output,
           '#theme' => 'item_list',
         ];
-        $row[] = \Drupal::service('renderer')->render($output);
+        $row[] = $this->renderer->render($output);
       }
       $rows[] = $row;
     }
@@ -188,7 +188,7 @@ class DomainAliasForm extends EntityForm {
   }
 
   /**
-   * Returns a list of valid environement options for the form.
+   * Returns a list of valid environment options for the form.
    *
    * @return array
    *   A list of valid environment options.
@@ -206,9 +206,35 @@ class DomainAliasForm extends EntityForm {
    * {@inheritdoc}
    */
   public function validateForm(array &$form, FormStateInterface $form_state) {
-    $errors = $this->validator->validate($this->entity);
-    if (!empty($errors)) {
-      $form_state->setErrorByName('pattern', $errors);
+    // Trim whitespace from pattern to prevent hard-to-debug issues where
+    // invisible leading/trailing spaces cause alias matching to fail.
+    $pattern = trim($form_state->getValue('pattern'));
+    $form_state->setValue('pattern', $pattern);
+
+    // HTML selects submit strings; cast redirect to the integer
+    // the schema Choice constraint expects.
+    $form_state->setValue('redirect', (int) $form_state->getValue('redirect'));
+
+    // Rebuild entity with the corrected form values.
+    $entity = $this->buildEntity($form, $form_state);
+
+    // Validate via config schema constraints.
+    $violations = $this->typedConfigManager
+      ->createFromNameAndData(
+        $entity->getConfigDependencyName(),
+        $entity->toArray()
+      )
+      ->validate();
+
+    // Map violations to form elements by property path.
+    foreach ($violations as $violation) {
+      $property_path = $violation->getPropertyPath();
+      if (isset($form[$property_path])) {
+        $form_state->setErrorByName(
+          $property_path,
+          $violation->getMessage()
+        );
+      }
     }
   }
 
@@ -221,21 +247,45 @@ class DomainAliasForm extends EntityForm {
     $edit_link = $alias->toLink($this->t('Edit'), 'edit-form')->toString();
     $result = $alias->save();
     if ($result === SAVED_NEW) {
-      \Drupal::messenger()->addMessage($this->t('Created new domain alias.'));
+      $this->messenger->addMessage($this->t('Created new domain alias.'));
       $this->logger('domain_alias')->notice('Created new domain alias %name.', [
         '%name' => $alias->label(),
-        'link' => $edit_link
+        'link' => $edit_link,
       ]);
     }
     else {
-      \Drupal::messenger()->addMessage($this->t('Updated domain alias.'));
+      $this->messenger->addMessage($this->t('Updated domain alias.'));
       $this->logger('domain_alias')->notice('Updated domain alias %name.', [
         '%name' => $alias->label(),
-        'link' => $edit_link
+        'link' => $edit_link,
       ]);
     }
+    // Warn when a wildcard alias with a non-default environment
+    // matches a registered domain's canonical hostname. The exact
+    // hostname match short-circuits alias negotiation, so the
+    // alias environment would never apply for that hostname.
+    $pattern = $alias->getPattern();
+    if ($alias->getEnvironment() !== 'default'
+      && (str_contains($pattern, '*') || str_contains($pattern, '?'))
+    ) {
+      $hostname_pattern = explode(':', $pattern)[0];
+      $regex = '/^' . str_replace(
+        ['\*', '\?'],
+        ['[^.:]+', '[^.:]'],
+        preg_quote($hostname_pattern, '/')
+      ) . '$/';
+      foreach ($this->domainStorage->loadMultiple() as $domain) {
+        if (preg_match($regex, $domain->getCanonical())) {
+          $this->messenger->addWarning($this->t(
+            'The pattern matches the canonical hostname %hostname. The alias environment will not apply to that hostname.',
+            ['%hostname' => $domain->getCanonical()]
+          ));
+        }
+      }
+    }
+
     $form_state->setRedirect('domain_alias.admin', [
-      'domain' => $alias->getDomainId()
+      'domain' => $alias->getDomainId(),
     ]);
 
     return $result;

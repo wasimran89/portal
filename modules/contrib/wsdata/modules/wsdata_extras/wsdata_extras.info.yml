@@ -1,7 +1,7 @@
 name: Web Service Data Extras
 type: module
 description: Collection of extra encoder and decoder plugins
-core: 8.x
+core_version_requirement: ^9 || ^10 || ^11
 package: WSData
 
 # Information added by Drupal.org packaging script on 2020-10-15

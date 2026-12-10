@@ -36,12 +36,6 @@ services:
 
   # Services.
 
-  webform.addons_manager:
-    class: Drupal\webform\WebformAddonsManager
-
-  webform.cli_service:
-    class: Drupal\webform\Commands\WebformCliService
-
   webform.conditions_manager:
     class: Drupal\webform\WebformEntityConditionsManager
     arguments: ['@plugin.manager.webform.element']
@@ -52,7 +46,7 @@ services:
 
   webform.email_provider:
     class: Drupal\webform\WebformEmailProvider
-    arguments: ['@config.factory', '@module_handler', '@plugin.manager.mail']
+    arguments: ['@config.factory', '@module_handler', '@plugin.manager.mail', '@extension.list.module']
 
   webform.entity_reference_manager:
     class: Drupal\webform\WebformEntityReferenceManager
@@ -60,7 +54,7 @@ services:
 
   webform.help_manager:
     class: Drupal\webform\WebformHelpManager
-    arguments: ['@current_user', '@config.factory', '@module_handler', '@state', '@path.matcher', '@webform.addons_manager', '@webform.libraries_manager', '@plugin.manager.webform.element']
+    arguments: ['@current_user', '@config.factory', '@module_handler', '@state', '@path.matcher', '@webform.libraries_manager', '@plugin.manager.webform.element']
 
   webform.libraries_manager:
     class: Drupal\webform\WebformLibrariesManager
@@ -69,6 +63,10 @@ services:
   webform.message_manager:
     class: Drupal\webform\WebformMessageManager
     arguments: ['@current_user', '@config.factory', '@entity_type.manager', '@logger.channel.webform', '@renderer', '@messenger', '@webform.request', '@webform.token_manager']
+
+  webform.path_alias_manager:
+    class: Drupal\webform\WebformPathAliasManager
+    arguments: ['@module_handler', '@config.factory', '@entity_type.manager', '@database', '@router.route_provider']
 
   webform.translation_manager:
     class: Drupal\webform\WebformTranslationManager
@@ -92,11 +90,11 @@ services:
 
   webform_submission.exporter:
     class: Drupal\webform\WebformSubmissionExporter
-    arguments: ['@config.factory', '@file_system', '@entity_type.manager', '@stream_wrapper_manager', '@plugin.manager.archiver', '@plugin.manager.webform.element', '@plugin.manager.webform.exporter']
+    arguments: ['@config.factory', '@file_system', '@entity_type.manager', '@stream_wrapper_manager', '@plugin.manager.archiver', '@plugin.manager.webform.element', '@plugin.manager.webform.exporter', '@language_manager']
 
   webform.third_party_settings_manager:
     class: Drupal\webform\WebformThirdPartySettingsManager
-    arguments: ['@config.factory', '@module_handler', '@path.validator', '@webform.addons_manager']
+    arguments: ['@config.factory', '@module_handler', '@path.validator']
 
   webform.token_manager:
     class: Drupal\webform\WebformTokenManager
@@ -125,8 +123,14 @@ services:
   # Event subscriber.
 
   webform.exception_html_subscriber:
-    class: Drupal\webform\EventSubscriber\WebformExceptionHtmlSubscriber
+    class: Drupal\webform\EventSubscriber\WebformDefaultExceptionHtmlSubscriber
     arguments: ['@http_kernel', '@logger.channel.php', '@redirect.destination', '@router.no_access_checks', '@current_user', '@config.factory', '@renderer', '@messenger', '@webform.token_manager']
+    tags:
+      - { name: event_subscriber }
+
+  webform.filter_format_subscriber:
+    class: Drupal\webform\EventSubscriber\WebformFilterFormatSubscriber
+    arguments: ['@current_route_match']
     tags:
       - { name: event_subscriber }
 
@@ -137,6 +141,7 @@ services:
     arguments: ['@module_handler', '@config.factory']
     tags:
       - { name: event_subscriber }
+
 
   # Route context.
 
@@ -166,3 +171,51 @@ services:
     class: Drupal\webform\Twig\WebformTwigExtension
     tags:
       - { name: twig.extension }
+
+  Drupal\webform\Hook\WebformEditorHooks:
+    class: Drupal\webform\Hook\WebformEditorHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformFormAlterHooks:
+    class: Drupal\webform\Hook\WebformFormAlterHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformLibrariesHooks:
+    class: Drupal\webform\Hook\WebformLibrariesHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformQueryHooks:
+    class: Drupal\webform\Hook\WebformQueryHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformThemeHooks:
+    class: Drupal\webform\Hook\WebformThemeHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformTokensHooks:
+    class: Drupal\webform\Hook\WebformTokensHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformTranslationHooks:
+    class: Drupal\webform\Hook\WebformTranslationHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformAntibotHooks:
+    class: Drupal\webform\Hook\WebformAntibotHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformCaptchaHooks:
+    class: Drupal\webform\Hook\WebformCaptchaHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformHoneypotHooks:
+    class: Drupal\webform\Hook\WebformHoneypotHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformMaillogHooks:
+    class: Drupal\webform\Hook\WebformMaillogHooks
+    autowire: true
+
+  Drupal\webform\Hook\WebformHooks:
+    class: Drupal\webform\Hook\WebformHooks
+    autowire: true

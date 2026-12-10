@@ -2,29 +2,15 @@
 
 namespace Drupal\domain;
 
-use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * {@inheritdoc}
  */
 class DomainNegotiator implements DomainNegotiatorInterface {
-
-  /**
-   * The HTTP_HOST value of the request.
-   *
-   * @var string
-   */
-  protected $httpHost;
-
-  /**
-   * The domain record returned by the lookup request.
-   *
-   * @var \Drupal\domain\DomainInterface
-   */
-  protected $domain;
 
   /**
    * The domain storage class.
@@ -34,68 +20,45 @@ class DomainNegotiator implements DomainNegotiatorInterface {
   protected $domainStorage;
 
   /**
-   * The entity type manager.
+   * The HTTP_HOST value of the request.
    *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
+   * @var string
    */
-  protected $entityTypeManager;
+  protected $httpHost;
 
-  /**
-   * The request stack object.
-   *
-   * @var \Symfony\Component\HttpFoundation\RequestStack
-   */
-  protected $requestStack;
-
-
-  /**
-   * The module handler.
-   *
-   * @var \Drupal\Core\Extension\ModuleHandlerInterface
-   */
-  protected $moduleHandler;
-
-  /**
-   * The config factory.
-   *
-   * @var \Drupal\Core\Config\ConfigFactoryInterface
-   */
-  protected $configFactory;
-
-  /**
-   * Constructs a DomainNegotiator object.
-   *
-   * @param \Symfony\Component\HttpFoundation\RequestStack $requestStack
-   *   The request stack object.
-   * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
-   *   The module handler.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The config factory.
-   */
-  public function __construct(RequestStack $requestStack, ModuleHandlerInterface $module_handler, EntityTypeManagerInterface $entity_type_manager, ConfigFactoryInterface $config_factory) {
-    $this->requestStack = $requestStack;
-    $this->moduleHandler = $module_handler;
-    $this->entityTypeManager = $entity_type_manager;
-    $this->configFactory = $config_factory;
-  }
+  public function __construct(
+    protected RequestStack $requestStack,
+    protected ModuleHandlerInterface $moduleHandler,
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected DomainNegotiationContext $context,
+    #[Autowire(param: 'domain.path_prefix')]
+    protected bool $pathPrefixEnabled = FALSE,
+  ) {}
 
   /**
    * {@inheritdoc}
    */
-  public function setRequestDomain($httpHost, $reset = FALSE) {
-    // @TODO: Investigate caching methods.
-    $this->setHttpHost($httpHost);
-    // Try to load a direct match.
-    if ($domain = $this->domainStorage()->loadByHostname($httpHost)) {
-      // If the load worked, set an exact match flag for the hook.
+  public function setRequestDomain($hostname, $reset = FALSE) {
+    $this->setHttpHost($hostname);
+    if ($hostname === NULL) {
+      $domain = NULL;
+    }
+    elseif ($this->pathPrefixEnabled) {
+      // Load all domains sharing this hostname and disambiguate
+      // by path prefix.
+      $candidates = $this->domainStorage()->loadMultipleByHostname($hostname);
+      $domain = $this->negotiateByPathPrefix($candidates);
+    }
+    else {
+      $domain = $this->domainStorage()->loadByHostname($hostname);
+    }
+    if ($domain instanceof DomainInterface) {
       $domain->setMatchType(DomainNegotiatorInterface::DOMAIN_MATCHED_EXACT);
     }
-    // If a straight load fails, create a base domain for checking. This data
+    // If no match, create a base domain for checking. This data
     // is required for hook_domain_request_alter().
     else {
-      $values = ['hostname' => $httpHost];
+      $values = ['hostname' => $hostname];
       /** @var \Drupal\domain\DomainInterface $domain */
       $domain = $this->domainStorage()->create($values);
       $domain->setMatchType(DomainNegotiatorInterface::DOMAIN_MATCHED_NONE);
@@ -106,15 +69,92 @@ class DomainNegotiator implements DomainNegotiatorInterface {
     $this->moduleHandler->alter('domain_request', $domain);
 
     // We must have registered a valid id, else the request made no match.
-    if (!empty($domain->id())) {
+    if (!is_null($domain->id())) {
       $this->setActiveDomain($domain);
     }
-    // Fallback to default domain if no match.
-    elseif ($domain = $this->domainStorage()->loadDefaultDomain()) {
-      $this->moduleHandler->alter('domain_request', $domain);
-      $domain->setMatchType(DomainNegotiatorInterface::DOMAIN_MATCHED_NONE);
-      if (!empty($domain->id())) {
-        $this->setActiveDomain($domain);
+    // Fallback to the default domain if no match.
+    else {
+      $domain = $this->domainStorage()->loadDefaultDomain();
+      if ($domain instanceof DomainInterface) {
+        $this->moduleHandler->alter('domain_request', $domain);
+        $domain->setMatchType(DomainNegotiatorInterface::DOMAIN_MATCHED_NONE);
+        if (!is_null($domain->id())) {
+          $this->setActiveDomain($domain);
+        }
+      }
+    }
+  }
+
+  /**
+   * Disambiguates domains sharing a hostname by path prefix.
+   *
+   * When multiple domains share the same hostname, this method
+   * matches the request path against each domain's path prefix.
+   * The longest matching prefix wins. If no prefix matches, the
+   * domain without a prefix is used as fallback. Returns NULL
+   * when no candidate matches the request path at all.
+   *
+   * @param \Drupal\domain\DomainInterface[] $candidates
+   *   All domains sharing the negotiated hostname.
+   *
+   * @return \Drupal\domain\DomainInterface|null
+   *   The matching domain, or NULL if no prefix matches.
+   */
+  public function negotiateByPathPrefix(array $candidates): ?DomainInterface {
+    if (count($candidates) === 0) {
+      return NULL;
+    }
+    if (count($candidates) === 1) {
+      return reset($candidates);
+    }
+
+    $request = $this->requestStack->getCurrentRequest();
+    if ($request === NULL) {
+      return NULL;
+    }
+    $path = $request->getPathInfo();
+
+    // Sort by prefix length descending (longest first).
+    usort($candidates, function ($a, $b) {
+      return strlen($b->getPathPrefix()) - strlen($a->getPathPrefix());
+    });
+
+    foreach ($candidates as $candidate) {
+      if ($candidate->getPathPrefix() === '') {
+        // Empty prefix is the fallback.
+        return $candidate;
+      }
+      if ($candidate->matchPathPrefix($path) !== FALSE) {
+        return $candidate;
+      }
+    }
+
+    return NULL;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function setActiveDomain(DomainInterface $domain) {
+    $this->context->setDomain($domain);
+  }
+
+  /**
+   * Determine the active domain.
+   */
+  protected function negotiateActiveDomain() {
+    // Reset the negotiated state.
+    $this->context->setNegotiated(FALSE);
+    // Required to avoid reentrancy issues with config overrides.
+    if (!$this->context->isNegotiating()) {
+      $this->context->setNegotiating(TRUE);
+      try {
+        $hostname = $this->negotiateActiveHostname();
+        $this->setRequestDomain($hostname);
+        $this->context->setNegotiated(TRUE);
+      }
+      finally {
+        $this->context->setNegotiating(FALSE);
       }
     }
   }
@@ -122,63 +162,54 @@ class DomainNegotiator implements DomainNegotiatorInterface {
   /**
    * {@inheritdoc}
    */
-  public function setActiveDomain(DomainInterface $domain) {
-    // @TODO: caching
-    $this->domain = $domain;
-  }
-
-  /**
-   * Determine the active domain.
-   */
-  protected function negotiateActiveDomain() {
-    $httpHost = $this->negotiateActiveHostname();
-    $this->setRequestDomain($httpHost);
-    return $this->domain;
+  public function getActiveDomain($reset = FALSE) {
+    if ($reset || !$this->isNegotiated()) {
+      $this->negotiateActiveDomain();
+    }
+    return $this->context->getDomain();
   }
 
   /**
    * {@inheritdoc}
    */
-  public function getActiveDomain($reset = FALSE) {
-    if ($reset) {
-      $this->negotiateActiveDomain();
-    }
-    return $this->domain;
+  public function isNegotiating() {
+    return $this->context->isNegotiating();
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function isNegotiated() {
+    return $this->context->isNegotiated();
   }
 
   /**
    * {@inheritdoc}
    */
   public function getActiveId() {
-    return $this->domain->id();
+    return $this->context->getDomainId('');
   }
 
   /**
    * {@inheritdoc}
    */
   public function negotiateActiveHostname() {
-    if ($request = $this->requestStack->getCurrentRequest()) {
-      $httpHost = $request->getHttpHost();
-    }
-    else {
-      $httpHost = $_SERVER['HTTP_HOST'] ?? NULL;
-    }
-    $hostname = !empty($httpHost) ? $httpHost : 'localhost';
-    return $this->domainStorage()->prepareHostname($hostname);
+    return $this->domainStorage()->createHostname();
   }
 
   /**
    * {@inheritdoc}
    */
-  public function setHttpHost($httpHost) {
-    $this->httpHost = $httpHost;
+  public function setHttpHost($hostname) {
+    $this->httpHost = $hostname;
+    $this->context->setHostname($hostname);
   }
 
   /**
    * {@inheritdoc}
    */
   public function getHttpHost() {
-    return $this->httpHost;
+    return $this->context->getHostname();
   }
 
   /**
@@ -186,7 +217,8 @@ class DomainNegotiator implements DomainNegotiatorInterface {
    */
   public function isRegisteredDomain($hostname) {
     // Direct hostname match always passes.
-    if ($domain = $this->domainStorage()->loadByHostname($hostname)) {
+    $domain = $this->domainStorage()->loadByHostname($hostname);
+    if ($domain instanceof DomainInterface) {
       return TRUE;
     }
     // Check for registered alias matches.
@@ -200,7 +232,7 @@ class DomainNegotiator implements DomainNegotiatorInterface {
     $this->moduleHandler->alter('domain_request', $domain);
 
     // We must have registered a valid id, else the request made no match.
-    if (!empty($domain->id())) {
+    if (!is_null($domain->id())) {
       return TRUE;
     }
     return FALSE;
@@ -213,7 +245,7 @@ class DomainNegotiator implements DomainNegotiatorInterface {
    *   The domain storage handler.
    */
   protected function domainStorage() {
-    if (!$this->domainStorage) {
+    if (is_null($this->domainStorage)) {
       $this->domainStorage = $this->entityTypeManager->getStorage('domain');
     }
     return $this->domainStorage;

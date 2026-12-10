@@ -4,12 +4,16 @@ namespace Drupal\Tests\domain\Functional;
 
 use Drupal\domain\DomainInterface;
 use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the domain admin field element.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainAdminElementTest extends DomainTestBase {
 
   /**
@@ -49,13 +53,13 @@ class DomainAdminElementTest extends DomainTestBase {
     $this->fillField('pass[pass2]', 'test');
 
     // We expect to find 5 domain options. We set two as selected.
-    $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
+    $domains = $this->getDomains();
 
     $ids = ['example_com', 'one_example_com', 'two_example_com'];
     foreach ($domains as $domain) {
       $locator = DomainInterface::DOMAIN_ADMIN_FIELD . '[' . $domain->id() . ']';
       $this->findField($locator);
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->checkField($locator);
       }
     }
@@ -69,7 +73,7 @@ class DomainAdminElementTest extends DomainTestBase {
     // Check that two values are set.
     $manager = \Drupal::service('domain.element_manager');
     $values = $manager->getFieldValues($user, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 3, 'User saved with three domain records.');
+    $this->assertCount(3, $values, 'User saved with three domain records.');
 
     // Now login as a user with limited rights.
     $account = $this->drupalCreateUser([
@@ -80,7 +84,7 @@ class DomainAdminElementTest extends DomainTestBase {
     $this->addDomainsToEntity('user', $account->id(), $ids, DomainInterface::DOMAIN_ADMIN_FIELD);
     $tester = $storage->load($account->id());
     $values = $manager->getFieldValues($tester, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain records.');
+    $this->assertCount(2, $values, 'User saved with two domain records.');
     $storage->resetCache([$account->id()]);
     $this->drupalLogin($account);
 
@@ -110,7 +114,7 @@ class DomainAdminElementTest extends DomainTestBase {
     $user = $storage->load($user->id());
     // Check that two values are set.
     $values = $manager->getFieldValues($user, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain records.');
+    $this->assertCount(2, $values, 'User saved with two domain records.');
 
     // Test the case presented in https://www.drupal.org/node/2841962.
     $config = \Drupal::configFactory()->getEditable('user.settings');
@@ -129,7 +133,7 @@ class DomainAdminElementTest extends DomainTestBase {
     $this->fillField('name', 'testuser2');
     $this->fillField('mail', 'test2@example.com');
     // In 8.3, this field is not present?
-    if (!empty($this->findField('pass[pass1]'))) {
+    if (!is_null($this->findField('pass[pass1]'))) {
       $this->fillField('pass[pass1]', 'test');
       $this->fillField('pass[pass2]', 'test');
     }

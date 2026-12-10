@@ -16,12 +16,12 @@ class WebformEntityTranslationApiTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform_test_translation'];
+  protected static $modules = ['webform_test_translation'];
 
   /**
    * Tests webform translation API.
    */
-  public function testTranslationApu() {
+  public function testTranslationApu(): void {
 
     /* ********************************************************************** */
     // Untranslated (English) webform.

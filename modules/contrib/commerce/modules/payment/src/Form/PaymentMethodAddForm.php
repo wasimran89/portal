@@ -67,7 +67,7 @@ class PaymentMethodAddForm extends FormBase implements ContainerInjectionInterfa
   /**
    * {@inheritdoc}
    */
-  public function buildForm(array $form, FormStateInterface $form_state, UserInterface $user = NULL) {
+  public function buildForm(array $form, FormStateInterface $form_state, ?UserInterface $user = NULL) {
     /** @var \Drupal\commerce_payment\PaymentOption[] $payment_options */
     $payment_options = $form_state->get('payment_options');
     if (!$payment_options) {

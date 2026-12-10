@@ -22,6 +22,7 @@
   "license": "GPL-2.0-or-later",
   "minimum-stability": "dev",
   "require-dev": {
+    "drupal/masquerade": "^2.0@beta",
     "drupal/token": "^1.10"
   }
 }

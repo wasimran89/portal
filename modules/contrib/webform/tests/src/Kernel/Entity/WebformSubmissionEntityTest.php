@@ -19,12 +19,12 @@ class WebformSubmissionEntityTest extends KernelTestBase {
    *
    * @var array
    */
-  public static $modules = ['system', 'webform', 'user', 'field'];
+  protected static $modules = ['system', 'webform', 'user', 'field'];
 
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
 
     $this->installSchema('webform', ['webform']);
@@ -36,7 +36,7 @@ class WebformSubmissionEntityTest extends KernelTestBase {
   /**
    * Tests some of the methods.
    */
-  public function testWebformMethods() {
+  public function testWebformMethods(): void {
     /** @var \Drupal\webform\WebformInterface $webform */
     $webform = Webform::create(['id' => 'webform_test', 'title' => 'Test']);
     $elements = [

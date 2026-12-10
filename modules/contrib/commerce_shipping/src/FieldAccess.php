@@ -13,26 +13,17 @@ use Drupal\jsonapi\Routing\Routes;
 class FieldAccess implements FieldAccessInterface {
 
   /**
-   * The route match.
-   *
-   * @var \Drupal\Core\Routing\RouteMatchInterface
-   */
-  protected $routeMatch;
-
-  /**
    * Constructs a new FieldAccess object.
    *
-   * @param \Drupal\Core\Routing\RouteMatchInterface $route_match
+   * @param \Drupal\Core\Routing\RouteMatchInterface $routeMatch
    *   The route match.
    */
-  public function __construct(RouteMatchInterface $route_match) {
-    $this->routeMatch = $route_match;
-  }
+  public function __construct(protected RouteMatchInterface $routeMatch) {}
 
   /**
    * {@inheritdoc}
    */
-  public function handle(string $operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL): AccessResultInterface {
+  public function handle(string $operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL): AccessResultInterface {
     $route = $this->routeMatch->getRouteObject();
     // Only check access if this is running on JSON API routes.
     if (!$route || !$route->hasDefault(Routes::JSON_API_ROUTE_FLAG_KEY)) {

@@ -19,7 +19,7 @@ interface FieldAccessInterface {
    *   The field definition.
    * @param \Drupal\Core\Session\AccountInterface $account
    *   The user account to check.
-   * @param \Drupal\Core\Field\FieldItemListInterface $items
+   * @param \Drupal\Core\Field\FieldItemListInterface|null $items
    *   (optional) The entity field object for which to check access, or NULL if
    *   access is checked for the field definition, without any specific value
    *   available. Defaults to NULL.
@@ -27,6 +27,6 @@ interface FieldAccessInterface {
    * @return \Drupal\Core\Access\AccessResultInterface
    *   The access result.
    */
-  public function handle($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL);
+  public function handle($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL);
 
 }

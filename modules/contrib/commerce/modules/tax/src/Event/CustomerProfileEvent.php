@@ -30,12 +30,12 @@ class CustomerProfileEvent extends EventBase {
   /**
    * Constructs a new CustomerProfileEvent.
    *
-   * @param \Drupal\profile\Entity\ProfileInterface $customer_profile
-   *   The initially selected customer profile.
+   * @param \Drupal\profile\Entity\ProfileInterface|null $customer_profile
+   *   The initially selected customer profile, NULL if not yet known.
    * @param \Drupal\commerce_order\Entity\OrderItemInterface $order_item
    *   The order item.
    */
-  public function __construct(ProfileInterface $customer_profile = NULL, OrderItemInterface $order_item) {
+  public function __construct(?ProfileInterface $customer_profile, OrderItemInterface $order_item) {
     $this->customerProfile = $customer_profile;
     $this->orderItem = $order_item;
   }

@@ -22,7 +22,7 @@ class WebformFormPropertiesTest extends WebformBrowserTestBase {
   /**
    * Test form properties.
    */
-  public function testProperties() {
+  public function testProperties(): void {
     global $base_path;
 
     $assert_session = $this->assertSession();
@@ -47,7 +47,6 @@ class WebformFormPropertiesTest extends WebformBrowserTestBase {
     $assert_session->responseNotContains('Unable to display this webform. Please contact the site administrator.');
     $assert_session->responseContains('This webform has no elements added to it.');
     $this->drupalLogout();
-
 
     // Check element's root properties moved to the webform's properties.
     $this->drupalGet('/webform/test_form_properties');

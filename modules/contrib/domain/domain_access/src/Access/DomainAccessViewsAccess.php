@@ -6,11 +6,12 @@ use Drupal\Core\Access\AccessCheckInterface;
 use Drupal\Core\Access\AccessResult;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Session\AccountInterface;
-use Symfony\Component\Routing\Route;
+use Drupal\domain\DomainInterface;
 use Drupal\domain_access\DomainAccessManagerInterface;
+use Symfony\Component\Routing\Route;
 
 /**
- * Class DomainAccessViewsAccess.
+ * Sets access to routes based on domain access rules.
  *
  * @package Drupal\domain_access\Access
  */
@@ -22,13 +23,6 @@ class DomainAccessViewsAccess implements AccessCheckInterface {
    * @var string
    */
   protected $requirementsKey = '_domain_access_views';
-
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
 
   /**
    * The Domain storage handler.
@@ -44,26 +38,12 @@ class DomainAccessViewsAccess implements AccessCheckInterface {
    */
   protected $userStorage;
 
-  /**
-   * The Domain access manager.
-   *
-   * @var \Drupal\domain_access\DomainAccessManagerInterface
-   */
-  protected $manager;
-
-  /**
-   * Constructs a DomainToken object.
-   *
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   * @param \Drupal\domain_access\DomainAccessManagerInterface $manager
-   *   The domain access manager.
-   */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, DomainAccessManagerInterface $manager) {
-    $this->entityTypeManager = $entity_type_manager;
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected DomainAccessManagerInterface $manager,
+  ) {
     $this->domainStorage = $this->entityTypeManager->getStorage('domain');
     $this->userStorage = $this->entityTypeManager->getStorage('user');
-    $this->manager = $manager;
   }
 
   /**
@@ -82,12 +62,13 @@ class DomainAccessViewsAccess implements AccessCheckInterface {
 
     // Load the domain from the passed argument. In testing, this passed NULL
     // in some instances.
+    $domain = NULL;
     if (!is_null($arg_0)) {
       $domain = $this->domainStorage->load($arg_0);
     }
 
     // Domain found, check user permissions.
-    if (!empty($domain)) {
+    if ($domain instanceof DomainInterface) {
       if ($this->manager->hasDomainPermissions($account, $domain, [$permission])) {
         return AccessResult::allowed();
       }

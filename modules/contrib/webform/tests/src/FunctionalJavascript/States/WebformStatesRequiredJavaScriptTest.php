@@ -1,5 +1,4 @@
 <?php
-// phpcs:ignoreFile
 
 namespace Drupal\Tests\webform\FunctionalJavascript\States;
 
@@ -17,7 +16,7 @@ class WebformStatesRequiredJavaScriptTest extends WebformWebDriverTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_clientside_validation', 'file'];
+  protected static $modules = ['webform', 'webform_clientside_validation', 'file'];
 
   /**
    * Webforms to load.
@@ -31,10 +30,7 @@ class WebformStatesRequiredJavaScriptTest extends WebformWebDriverTestBase {
   /**
    * Tests webform (custom) #states required logic.
    */
-  public function testRequiredState() {
-    // @todo Fix broken test on Drupal.org that working as expected locally.
-    $this->assertTrue(TRUE);
-    return;
+  public function testRequiredState(): void {
 
     $session = $this->getSession();
     $page = $session->getPage();

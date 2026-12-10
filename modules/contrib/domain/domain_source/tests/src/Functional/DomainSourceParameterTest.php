@@ -5,12 +5,16 @@ namespace Drupal\Tests\domain_source\Functional;
 use Drupal\Core\Url;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_source\DomainSourceElementManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for URLs that include query parameters.
  *
  * @group domain_source
  */
+#[Group('domain_source')]
+#[RunTestsInSeparateProcesses]
 class DomainSourceParameterTest extends DomainTestBase {
 
   /**
@@ -22,7 +26,7 @@ class DomainSourceParameterTest extends DomainTestBase {
     'domain_source_test',
     'field',
     'node',
-    'user'
+    'user',
   ];
 
   /**
@@ -32,7 +36,7 @@ class DomainSourceParameterTest extends DomainTestBase {
     parent::setUp();
 
     // Create 3 domains.
-    DomainTestBase::domainCreateTestDomains(3);
+    $this->domainCreateTestDomains(3);
   }
 
   /**
@@ -45,12 +49,13 @@ class DomainSourceParameterTest extends DomainTestBase {
     $node = $this->createNode([
       'type' => 'page',
       'title' => 'foo',
-      DomainSourceElementManagerInterface::DOMAIN_SOURCE_FIELD => $id
+      DomainSourceElementManagerInterface::DOMAIN_SOURCE_FIELD => $id,
     ]);
 
     // Variables for our tests.
     $path = 'domain-format-test';
     $options = ['query' => ['_format' => 'json']];
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     foreach ($domains as $domain) {
       $this->drupalGet($domain->getPath() . $path, $options);

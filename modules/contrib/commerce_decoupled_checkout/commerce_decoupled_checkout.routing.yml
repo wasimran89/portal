@@ -1,0 +1,7 @@
+commerce_decoupled_checkout.settings:
+  path: '/admin/commerce/config/decoupled-checkout'
+  defaults:
+    _form: '\Drupal\commerce_decoupled_checkout\Form\SettingsForm'
+    _title: 'Commerce Decoupled Checkout'
+  requirements:
+    _permission: 'administer site configuration'

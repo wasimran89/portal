@@ -3,18 +3,15 @@
  * JavaScript behaviors for element (read) more.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Element (read) more.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformElementMore = {
-    attach: function (context) {
-      $(context).find('.js-webform-element-more').once('webform-element-more').each(function (event) {
+    attach(context) {
+      $(once('webform-element-more', '.js-webform-element-more', context)).each(function (event) {
         var $more = $(this);
         var $a = $more.find('a').first();
         var $content = $more.find('.webform-element-more--content');
@@ -56,4 +53,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

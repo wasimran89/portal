@@ -2,19 +2,20 @@
 
 namespace Drupal\tfa\Plugin\TfaSetup;
 
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\tfa\Plugin\TfaValidation\TfaTotpValidation;
-use ParagonIE\ConstantTime\Encoding;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Link;
 use Drupal\Core\Url;
 use Drupal\encrypt\EncryptionProfileManagerInterface;
 use Drupal\encrypt\EncryptServiceInterface;
 use Drupal\tfa\Plugin\TfaSetupInterface;
+use Drupal\tfa\Plugin\TfaValidation\TfaTotpValidation;
 use Drupal\user\Entity\User;
 use Drupal\user\UserDataInterface;
-use chillerlan\QRCode\QRCode;
+use ParagonIE\ConstantTime\Encoding;
 
 /**
  * TOTP setup class to setup TOTP validation.
@@ -24,9 +25,10 @@ use chillerlan\QRCode\QRCode;
  *   label = @Translation("TFA TOTP Setup"),
  *   description = @Translation("TFA TOTP Setup Plugin"),
  *   helpLinks = {
- *    "Google Authenticator (Android/iOS)" = "https://googleauthenticator.net",
+ *    "Google Authenticator (Android)" = "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+ *    "Google Authenticator (iOS)" = "https://apps.apple.com/us/app/google-authenticator/id388497605",
  *    "Microsoft Authenticator (Android/iOS)" = "https://www.microsoft.com/en-us/security/mobile-authenticator-app",
- *    "Authy (Android/iOS/Desktop)" = "https://authy.com",
+ *    "Twilio Authy (Android/iOS)" = "https://authy.com",
  *    "FreeOTP (Android/iOS)" = "https://freeotp.github.io",
  *    "GAuth Authenticator (Desktop)" = "https://github.com/gbraadnl/gauth"
  *   },
@@ -97,6 +99,7 @@ class TfaTotpSetup extends TfaTotpValidation implements TfaSetupInterface {
         '#tag' => 'style',
         '#value' => ".tfa-qr-code { width:200px }",
       ],
+      // cSpell:disable-next-line qrcode
       'qrcode-css',
     ];
 
@@ -125,7 +128,12 @@ class TfaTotpSetup extends TfaTotpValidation implements TfaSetupInterface {
    */
   protected function validate($code) {
     $code = preg_replace('/\s+/', '', $code);
-    return $this->auth->otp->checkTotp(Encoding::base32DecodeUpper($this->seed), $code, $this->timeSkew);
+    $current_window_base = floor((time() / 30)) - $this->timeSkew;
+    $token_valid = ($this->seed && ($validated_window = $this->auth->otp->checkHotpResync(Encoding::base32DecodeUpper($this->seed), $current_window_base, $code, $this->timeSkew * 2)));
+    if ($token_valid) {
+      $this->setUserData('tfa', ['tfa_totp_time_window' => $validated_window], $this->uid, $this->userData);
+    }
+    return $token_valid;
   }
 
   /**
@@ -138,13 +146,16 @@ class TfaTotpSetup extends TfaTotpValidation implements TfaSetupInterface {
   }
 
   /**
-   * Get a base64 qrcode image uri of seed.
+   * Get a base64 QR code image uri of seed.
    *
    * @return string
    *   QR-code uri.
    */
   protected function getQrCodeUri() {
-    return (new QRCode)->render('otpauth://totp/' . $this->accountName() . '?secret=' . $this->seed . '&issuer=' . urlencode($this->issuer));
+    $qr_options = new QROptions();
+    $qr_options->imageTransparent = FALSE;
+    // cSpell:disable-next-line otpauth
+    return (new QRCode($qr_options))->render('otpauth://totp/' . $this->accountName() . '?secret=' . $this->seed . '&issuer=' . urlencode($this->issuer));
   }
 
   /**

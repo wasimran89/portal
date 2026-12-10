@@ -2,11 +2,11 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel\Formatter;
 
-use Drupal\commerce_shipping\Entity\Shipment;
-use Drupal\commerce_shipping\Entity\ShippingMethod;
 use Drupal\Core\Entity\Display\EntityViewDisplayInterface;
 use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Tests\commerce_shipping\Kernel\ShippingKernelTestBase;
+use Drupal\commerce_shipping\Entity\Shipment;
+use Drupal\commerce_shipping\Entity\ShippingMethod;
 
 /**
  * Tests the tracking link formatter.
@@ -48,7 +48,7 @@ class TrackingLinkFormatterTest extends ShippingKernelTestBase {
       'name' => $this->randomString(),
       'status' => 1,
       'plugin' => [
-        'target_plugin_id' => 'test',
+        'target_plugin_id' => 'test_supports_tracking',
         'target_plugin_configuration' => [],
       ],
     ]);

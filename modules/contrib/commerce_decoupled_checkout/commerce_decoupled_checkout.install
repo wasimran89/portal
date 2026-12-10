@@ -1,0 +1,20 @@
+<?php
+
+/**
+ * @file
+ * Install, update, and uninstall functions for the module.
+ */
+
+/**
+ * Adds configuration for additional order fields allowed by the REST resource.
+ */
+function commerce_decoupled_checkout_update_8101() {
+  $config = \Drupal::configFactory()
+    ->getEditable('commerce_decoupled_checkout.settings');
+
+  // Existing sites do not import config/install during an update, so create an
+  // empty allowlist without overwriting configuration that may already exist.
+  if ($config->isNew()) {
+    $config->set('allowed_order_fields', [])->save(TRUE);
+  }
+}

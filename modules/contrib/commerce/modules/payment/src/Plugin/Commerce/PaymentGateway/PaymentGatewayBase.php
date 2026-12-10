@@ -60,6 +60,7 @@ abstract class PaymentGatewayBase extends PluginBase implements PaymentGatewayIn
    *
    * @var string
    */
+  // phpcs:ignore Drupal.Classes.PropertyDeclaration
   protected $entityId;
 
   /**
@@ -110,7 +111,7 @@ abstract class PaymentGatewayBase extends PluginBase implements PaymentGatewayIn
    * @param \Drupal\commerce_price\MinorUnitsConverterInterface $minor_units_converter
    *   The minor units converter.
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, EntityTypeManagerInterface $entity_type_manager, PaymentTypeManager $payment_type_manager, PaymentMethodTypeManager $payment_method_type_manager, TimeInterface $time, MinorUnitsConverterInterface $minor_units_converter = NULL) {
+  public function __construct(array $configuration, $plugin_id, $plugin_definition, EntityTypeManagerInterface $entity_type_manager, PaymentTypeManager $payment_type_manager, PaymentMethodTypeManager $payment_method_type_manager, TimeInterface $time, ?MinorUnitsConverterInterface $minor_units_converter = NULL) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
 
     $this->entityTypeManager = $entity_type_manager;
@@ -305,10 +306,14 @@ abstract class PaymentGatewayBase extends PluginBase implements PaymentGatewayIn
    */
   public function setConfiguration(array $configuration) {
     $this->configuration = NestedArray::mergeDeep($this->defaultConfiguration(), $configuration);
-    // Providing a default for payment_metod_types in defaultConfiguration()
+    // Providing a default for payment_method_types in defaultConfiguration()
     // doesn't work because NestedArray::mergeDeep causes duplicates.
     if (empty($this->configuration['payment_method_types'])) {
       $this->configuration['payment_method_types'][] = 'credit_card';
+    }
+    else {
+      // Remove any duplicates caused by NestedArray::mergeDeep.
+      $this->configuration['payment_method_types'] = array_unique($this->configuration['payment_method_types']);
     }
   }
 
@@ -487,7 +492,7 @@ abstract class PaymentGatewayBase extends PluginBase implements PaymentGatewayIn
    */
   public function getRemoteCustomerId(UserInterface $account) {
     $remote_id = NULL;
-    if ($account->isAuthenticated()) {
+    if (!$account->isAnonymous()) {
       $provider = $this->parentEntity->id() . '|' . $this->getMode();
       /** @var \Drupal\commerce\Plugin\Field\FieldType\RemoteIdFieldItemListInterface $remote_ids */
       $remote_ids = $account->get('commerce_remote_id');
@@ -515,7 +520,7 @@ abstract class PaymentGatewayBase extends PluginBase implements PaymentGatewayIn
    *   The remote customer ID.
    */
   protected function setRemoteCustomerId(UserInterface $account, $remote_id) {
-    if ($account->isAuthenticated()) {
+    if (!$account->isAnonymous()) {
       /** @var \Drupal\commerce\Plugin\Field\FieldType\RemoteIdFieldItemListInterface $remote_ids */
       $remote_ids = $account->get('commerce_remote_id');
       $remote_ids->setByProvider($this->parentEntity->id() . '|' . $this->getMode(), $remote_id);
@@ -551,12 +556,12 @@ abstract class PaymentGatewayBase extends PluginBase implements PaymentGatewayIn
    * @throws \Drupal\commerce_payment\Exception\HardDeclineException
    *   Thrown when the payment method has expired.
    */
-  protected function assertPaymentMethod(PaymentMethodInterface $payment_method = NULL) {
+  protected function assertPaymentMethod(?PaymentMethodInterface $payment_method = NULL) {
     if (empty($payment_method)) {
       throw new \InvalidArgumentException('The provided payment has no payment method referenced.');
     }
     if ($payment_method->isExpired()) {
-      throw new HardDeclineException('The provided payment method has expired');
+      throw HardDeclineException::createForPayment($payment_method, 'The provided payment method has expired');
     }
   }
 

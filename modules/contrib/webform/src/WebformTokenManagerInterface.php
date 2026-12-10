@@ -28,6 +28,8 @@ interface WebformTokenManagerInterface {
    *     array of token replacements after they are generated.
    *   - clear: A boolean flag indicating that tokens should be removed from the
    *     final text if no replacement value can be generated.
+   *   - ignored_keys: An array of exact keys to skip at every level when
+   *     replacing tokens in an array.
    * @param \Drupal\Core\Render\BubbleableMetadata|null $bubbleable_metadata
    *   (optional) An object to which static::generate() and the hooks and
    *   functions that it invokes will add their required bubbleable metadata.
@@ -37,7 +39,7 @@ interface WebformTokenManagerInterface {
    *
    * @see \Drupal\Core\Utility\Token::replace
    */
-  public function replace($text, EntityInterface $entity = NULL, array $data = [], array $options = [], BubbleableMetadata $bubbleable_metadata = NULL);
+  public function replace($text, ?EntityInterface $entity = NULL, array $data = [], array $options = [], ?BubbleableMetadata $bubbleable_metadata = NULL);
 
   /**
    * Replace tokens in text with no render context.
@@ -60,13 +62,15 @@ interface WebformTokenManagerInterface {
    *     array of token replacements after they are generated.
    *   - clear: A boolean flag indicating that tokens should be removed from the
    *     final text if no replacement value can be generated.
+   *   - ignored_keys: An array of exact keys to skip at every level when
+   *     replacing tokens in an array.
    *
    * @return string|array
    *   Text or array with tokens replaced.
    *
    * @see \Drupal\Core\Utility\Token::replace
    */
-  public function replaceNoRenderContext($text, EntityInterface $entity = NULL, array $data = [], array $options = []);
+  public function replaceNoRenderContext($text, ?EntityInterface $entity = NULL, array $data = [], array $options = []);
 
   /**
    * Build token tree link if token.module is installed.

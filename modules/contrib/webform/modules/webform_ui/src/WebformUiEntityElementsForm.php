@@ -2,14 +2,15 @@
 
 namespace Drupal\webform_ui;
 
-use Drupal\Core\Entity\BundleEntityFormBase;
-use Drupal\Core\Form\OptGroup;
-use Drupal\Core\Render\Markup;
 use Drupal\Component\Utility\Unicode;
+use Drupal\Core\Entity\BundleEntityFormBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Form\OptGroup;
 use Drupal\Core\Render\Element;
+use Drupal\Core\Render\Markup;
 use Drupal\Core\Url;
 use Drupal\webform\Element\WebformElementStates;
+use Drupal\webform\Element\WebformHtmlEditor;
 use Drupal\webform\Form\WebformEntityAjaxFormTrait;
 use Drupal\webform\Plugin\WebformElement\WebformElement;
 use Drupal\webform\Plugin\WebformElement\WebformTable;
@@ -66,11 +67,11 @@ class WebformUiEntityElementsForm extends BundleEntityFormBase {
   protected $elementsValidator;
 
   /**
-   * The webform token manager.
+   * The webform libraries manager.
    *
-   * @var \Drupal\webform\WebformTokenManagerInterface
+   * @var \Drupal\webform\WebformLibrariesManagerInterface
    */
-  protected $tokenManager;
+  protected $librariesManager;
 
   /**
    * {@inheritdoc}
@@ -81,6 +82,7 @@ class WebformUiEntityElementsForm extends BundleEntityFormBase {
     $instance->elementInfo = $container->get('plugin.manager.element_info');
     $instance->elementManager = $container->get('plugin.manager.webform.element');
     $instance->elementsValidator = $container->get('webform.elements_validator');
+    $instance->librariesManager = $container->get('webform.libraries_manager');
     return $instance;
   }
 
@@ -96,7 +98,8 @@ class WebformUiEntityElementsForm extends BundleEntityFormBase {
     $elements = $this->getOrderableElements();
 
     // Get (weight) delta parent options.
-    $delta = count($elements);
+    // Adding one to ensure delta is valid even when an element is deleted.
+    $delta = count($elements) + 1;
     $parent_options = $this->getParentOptions($elements);
 
     // Build table rows for elements.
@@ -241,7 +244,7 @@ class WebformUiEntityElementsForm extends BundleEntityFormBase {
       'rendering' => TRUE,
     ];
     if ($this->elementsValidator->validate($webform, $validate_options)) {
-      $form_state->setErrorByName(NULL, $this->t('There has been error validating the elements.'));
+      $form_state->setErrorByName('', $this->t('There has been error validating the elements.'));
     }
   }
 
@@ -252,7 +255,7 @@ class WebformUiEntityElementsForm extends BundleEntityFormBase {
     /** @var \Drupal\webform\WebformInterface $webform */
     $webform = $this->getEntity();
 
-    $webform->save();
+    $status = $webform->save();
 
     $context = [
       '@label' => $webform->label(),
@@ -261,6 +264,7 @@ class WebformUiEntityElementsForm extends BundleEntityFormBase {
     $t_args = ['%label' => $webform->label()];
     $this->logger('webform')->notice('Webform @label elements saved.', $context);
     $this->messenger()->addStatus($this->t('Webform %label elements saved.', $t_args));
+    return $status;
   }
 
   /**
@@ -505,16 +509,23 @@ class WebformUiEntityElementsForm extends BundleEntityFormBase {
           'key' => $key,
         ]),
         '#attributes' => $offcanvas_dialog_attributes,
-        '#prefix' => !empty($indentation) ? $this->renderer->renderPlain($indentation) : '',
+        '#prefix' => !empty($indentation) ? $this->renderer->renderInIsolation($indentation) : '',
       ],
     ];
     if (!empty($element['#admin_notes'])) {
-      $row['title']['notes'] = [
-        '#type' => 'webform_help',
-        '#help_title' => $element['#admin_title'] ?: $element['#title'],
-        '#help' => $element['#admin_notes'],
-        '#weight' => 100,
-      ];
+      if ($this->librariesManager->isIncluded('tippyjs')) {
+        $row['title']['notes'] = [
+          '#type' => 'webform_help',
+          '#help_title' => $element['#admin_title'] ?: $element['#title'],
+          '#help' => $element['#admin_notes'],
+          '#weight' => 100,
+        ];
+      }
+      else {
+        $row['title']['notes'] = WebformHtmlEditor::checkMarkup($element['#admin_notes']) + [
+          '#prefix' => '<br/>',
+        ];
+      }
     }
 
     if ($webform->hasContainer()) {

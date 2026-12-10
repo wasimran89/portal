@@ -2,8 +2,9 @@
 
 namespace Drupal\Tests\physical\Unit;
 
-use Drupal\physical\Temperature;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
+use Drupal\physical\Temperature;
 
 /**
  * Tests the temperature class.
@@ -11,6 +12,7 @@ use Drupal\Tests\UnitTestCase;
  * @coversDefaultClass \Drupal\physical\Temperature
  * @group physical
  */
+#[Group('physical')]
 class TemperatureTest extends UnitTestCase {
 
   /**
@@ -18,21 +20,21 @@ class TemperatureTest extends UnitTestCase {
    *
    * @var \Drupal\physical\Temperature
    */
-  protected $temperatureKelvin;
+  protected Temperature $temperatureKelvin;
 
   /**
    * The Celsius temperature.
    *
    * @var \Drupal\physical\Temperature
    */
-  protected $temperatureCelsius;
+  protected Temperature $temperatureCelsius;
 
   /**
    * The Fahrenheit temperature.
    *
    * @var \Drupal\physical\Temperature
    */
-  protected $temperatureFahrenheit;
+  protected Temperature $temperatureFahrenheit;
 
   /**
    * {@inheritdoc}

@@ -2,10 +2,13 @@
 
 namespace Drupal\commerce_authnet\PluginForm;
 
+use Drupal\commerce_authnet\Plugin\Commerce\PaymentMethodType\AuthorizeNetEcheck;
 use Drupal\commerce_payment\PluginForm\PaymentMethodAddForm as BasePaymentMethodAddForm;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\commerce_authnet\Plugin\Commerce\PaymentMethodType\AuthorizeNetEcheck;
 
+/**
+ * Payment method add form for e-checks.
+ */
 class EcheckAddForm extends BasePaymentMethodAddForm {
 
   /**

@@ -2,15 +2,17 @@
 
 namespace Drupal\Tests\domain\Functional;
 
-use Drupal\Core\Session\AccountInterface;
-use Drupal\Tests\block\Functional\AssertBlockAppearsTrait;
 use Drupal\Tests\block\Traits\BlockCreationTrait;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain block visibility condition.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainContextTest extends DomainTestBase {
 
   use BlockCreationTrait;
@@ -34,14 +36,14 @@ class DomainContextTest extends DomainTestBase {
     $this->drupalLogin($admin);
 
     // Try to configure a block.
-    $url = 'admin/structure/block/manage/bartik_branding';
+    $url = 'admin/structure/block/manage/olivero_branding';
     $this->drupalGet($url);
 
     // Create one domain programmatically.
     $this->domainCreateTestDomains(1);
 
     // Try to configure a block.
-    $url = 'admin/structure/block/manage/bartik_branding';
+    $url = 'admin/structure/block/manage/olivero_branding';
     $this->drupalGet($url);
 
   }

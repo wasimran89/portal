@@ -2,16 +2,13 @@
 
 namespace Drupal\csv_serialization\Encoder;
 
-use Exception;
+use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
+use Drupal\Component\Utility\Html;
+use League\Csv\Bom;
+use League\Csv\Reader;
+use League\Csv\Writer;
 use Symfony\Component\Serializer\Encoder\DecoderInterface;
 use Symfony\Component\Serializer\Encoder\EncoderInterface;
-use League\Csv\Writer;
-use League\Csv\Reader;
-use SplTempFileObject;
-use Drupal\Component\Utility\Html;
-use Drupal\Component\Serialization\Exception\InvalidDataTypeException;
-use League\Csv\ByteSequence;
-use League\Csv\CharsetConverter;
 
 /**
  * Adds CSV encoder support for the Serialization API.
@@ -19,46 +16,11 @@ use League\Csv\CharsetConverter;
 class CsvEncoder implements EncoderInterface, DecoderInterface {
 
   /**
-   * Indicates the character used to delimit fields. Defaults to ",".
-   *
-   * @var string
-   */
-  protected $delimiter;
-
-  /**
-   * Indicates the character used for field enclosure. Defaults to '"'.
-   *
-   * @var string
-   */
-  protected $enclosure;
-
-  /**
-   * Indicates the character used for escaping. Defaults to "\".
-   *
-   * @var string
-   */
-  protected $escapeChar;
-
-  /**
    * Indicates the character used for new line. Defaults to "\n".
    *
    * @var string
    */
   protected $newline;
-
-  /**
-   * Whether to strip tags from values or not. Defaults to TRUE.
-   *
-   * @var bool
-   */
-  protected $stripTags;
-
-  /**
-   * Whether to trim values or not. Defaults to TRUE.
-   *
-   * @var bool
-   */
-  protected $trimValues;
 
   /**
    * The format that this encoder supports.
@@ -88,37 +50,33 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
    *   Indicates the character used to delimit fields. Defaults to ",".
    * @param string $enclosure
    *   Indicates the character used for field enclosure. Defaults to '"'.
-   * @param string $escape_char
+   * @param string $escapeChar
    *   Indicates the character used for escaping. Defaults to "\".
-   * @param bool $strip_tags
+   * @param bool $stripTags
    *   Whether to strip tags from values or not. Defaults to TRUE.
-   * @param bool $trim_values
+   * @param bool $trimValues
    *   Whether to trim values or not. Defaults to TRUE.
    */
-  public function __construct($delimiter = ",", $enclosure = '"', $escape_char = "\\", $strip_tags = TRUE, $trim_values = TRUE) {
-    $this->delimiter = $delimiter;
-    $this->enclosure = $enclosure;
-    $this->escapeChar = $escape_char;
-    $this->stripTags = $strip_tags;
-    $this->trimValues = $trim_values;
-    /*
-    if (!ini_get("auto_detect_line_endings")) {
-      ini_set("auto_detect_line_endings", '1');
-    }
-    */
+  public function __construct(
+    protected string $delimiter = ",",
+    protected string $enclosure = '"',
+    protected string $escapeChar = "\\",
+    protected bool $stripTags = TRUE,
+    protected bool $trimValues = TRUE,
+  ) {
   }
 
   /**
    * {@inheritdoc}
    */
-  public function supportsEncoding($format) {
+  public function supportsEncoding(string $format):bool {
     return $format == static::$format;
   }
 
   /**
    * {@inheritdoc}
    */
-  public function supportsDecoding($format) {
+  public function supportsDecoding(string $format):bool {
     return $format == static::$format;
   }
 
@@ -127,7 +85,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
    *
    * Uses HTML-safe strings, with several characters escaped.
    */
-  public function encode($data, $format, array $context = []) {
+  public function encode(mixed $data, string $format, array $context = []): string {
     switch (gettype($data)) {
       case "array":
         break;
@@ -142,24 +100,27 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
         break;
     }
 
-    if (!empty($context['views_style_plugin']->options['csv_settings'])) {
+    if (!empty($context['csv_settings'])) {
+      $this->setSettings($context['csv_settings']);
+    }
+    elseif (!empty($context['views_style_plugin']->options['csv_settings'])) {
       $this->setSettings($context['views_style_plugin']->options['csv_settings']);
     }
 
     try {
       // Instantiate CSV writer with options.
-      $csv = Writer::createFromFileObject(new SplTempFileObject());
+      $csv = Writer::createFromFileObject(new \SplTempFileObject());
       $csv->setDelimiter($this->delimiter);
       $csv->setEnclosure($this->enclosure);
       $csv->setEscape($this->escapeChar);
 
       if ($this->newline) {
-        $csv->setNewline(stripcslashes($this->newline));
+        $csv->setEndOfLine(stripcslashes($this->newline));
       }
 
       // Set data.
       if ($this->useUtf8Bom) {
-        $csv->setOutputBOM(ByteSequence::BOM_UTF8);
+        $csv->setOutputBOM(Bom::Utf8);
       }
       // Set headers.
       if ($this->outputHeader) {
@@ -167,16 +128,16 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
         $csv->insertOne($headers);
       }
       $csv->addFormatter([$this, 'formatRow']);
-      if (isset($data[0])) {
-        foreach ($data as $row) {
+      foreach ($data as $row) {
+        if (is_array($row)) {
           $csv->insertOne($row);
         }
       }
-      $output = $csv->getContent();
+      $output = $csv->toString();
 
       return trim($output);
     }
-    catch (Exception $e) {
+    catch (\Exception $e) {
       throw new InvalidDataTypeException($e->getMessage(), $e->getCode(), $e);
     }
   }
@@ -203,14 +164,11 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
       $allowed_headers = array_keys($first_row);
 
       if (!empty($context['views_style_plugin'])) {
-        $fields = $context['views_style_plugin']
-          ->view
-          ->getDisplay('rest_export_attachment_1')
-          ->getOption('fields');
+        $fields = $context['views_style_plugin']->view->field;
       }
 
       foreach ($allowed_headers as $allowed_header) {
-        $headers[] = !empty($fields[$allowed_header]['label']) ? $fields[$allowed_header]['label'] : $allowed_header;
+        $headers[] = !empty($fields[$allowed_header]->options['label']) ? $fields[$allowed_header]->options['label'] : $allowed_header;
       }
     }
 
@@ -237,7 +195,7 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
         $cell_value = $this->flattenCell($cell_data);
       }
       else {
-        $cell_value = $cell_data;
+        $cell_value = (string) $cell_data;
       }
 
       $formatted_row[] = $this->formatValue($cell_value);
@@ -256,19 +214,19 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
    *   The string value of the CSV cell, un-sanitized.
    */
   protected function flattenCell(array $data) {
-    $depth = $this->arrayDepth($data);
+    $depth = (int) $this->arrayDepth($data);
 
-    if ($depth == 1) {
+    if ($depth === 1) {
       // @todo Allow customization of this in-cell separator.
       return implode('|', $data);
     }
 
-      $cell_value = "";
-      foreach ($data as $item) {
-        $cell_value .= '|' . $this->flattenCell($item);
-      }
+    $cell_value = "";
+    foreach ($data as $item) {
+      $cell_value .= '|' . (is_array($item) ? $this->flattenCell($item) : $item);
+    }
 
-      return trim($cell_value, '|');
+    return trim($cell_value, '|');
   }
 
   /**
@@ -292,13 +250,17 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
     return $value;
   }
 
-    /**
-     * {@inheritdoc}
-     * @throws \League\Csv\Exception
-     * @throws \League\Csv\Exception
-     * @throws \League\Csv\Exception
-     */
-  public function decode($data, $format, array $context = []) {
+  /**
+   * {@inheritdoc}
+   *
+   * @return mixed
+   *   The decoded data.
+   *
+   * @throws \League\Csv\Exception
+   * @throws \League\Csv\Exception
+   * @throws \League\Csv\Exception
+   */
+  public function decode(string $data, string $format, array $context = []): mixed {
     $csv = Reader::createFromString($data);
     $csv->setDelimiter($this->delimiter);
     $csv->setEnclosure($this->enclosure);
@@ -387,16 +349,14 @@ class CsvEncoder implements EncoderInterface, DecoderInterface {
    */
   public function setSettings(array $settings) {
     // Replace tab character with one that will be properly interpreted.
-    $this->delimiter = str_replace('\t', "\t", $settings['delimiter']);
-    $this->enclosure = $settings['enclosure'];
-    $this->escapeChar = $settings['escape_char'];
-    $this->useUtf8Bom = ($settings['encoding'] === 'utf8' && !empty($settings['utf8_bom']));
-    $this->newline = isset($settings['new_line']) ? $settings['new_line'] : NULL;
-    $this->stripTags = $settings['strip_tags'];
-    $this->trimValues = $settings['trim'];
-    if (array_key_exists('output_header', $settings)) {
-      $this->outputHeader = $settings['output_header'];
-    }
+    $this->delimiter = isset($settings['delimiter']) ? str_replace('\t', "\t", $settings['delimiter']) : $this->delimiter;
+    $this->enclosure = $settings['enclosure'] ?? $this->enclosure;
+    $this->escapeChar = $settings['escape_char'] ?? $this->escapeChar;
+    $this->useUtf8Bom = isset($settings['encoding']) ? ($settings['encoding'] === 'utf8' && !empty($settings['utf8_bom'])) : $this->useUtf8Bom;
+    $this->newline = $settings['new_line'] ?? $this->newline;
+    $this->stripTags = $settings['strip_tags'] ?? $this->stripTags;
+    $this->trimValues = $settings['trim'] ?? $this->trimValues;
+    $this->outputHeader = $settings['output_header'] ?? $this->outputHeader;
   }
 
 }

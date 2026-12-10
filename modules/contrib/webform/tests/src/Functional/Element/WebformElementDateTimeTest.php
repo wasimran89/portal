@@ -3,8 +3,8 @@
 namespace Drupal\Tests\webform\Functional\Element;
 
 use Drupal\Core\Datetime\DrupalDateTime;
-use Drupal\webform\Entity\WebformSubmission;
 use Drupal\webform\Entity\Webform;
+use Drupal\webform\Entity\WebformSubmission;
 
 /**
  * Tests for webform datetime element.
@@ -18,7 +18,7 @@ class WebformElementDateTimeTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['jquery_ui_datepicker'];
+  protected static $modules = ['jquery_ui_datepicker'];
 
   /**
    * Webforms to load.
@@ -30,7 +30,7 @@ class WebformElementDateTimeTest extends WebformElementBrowserTestBase {
   /**
    * Test datetime element.
    */
-  public function testDateTime() {
+  public function testDateTime(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('test_element_datetime');
@@ -52,27 +52,23 @@ class WebformElementDateTimeTest extends WebformElementBrowserTestBase {
     $assert_session->fieldValueEquals('datetime_default[date]', '2009-08-18');
     $assert_session->fieldValueEquals('datetime_default[time]', '16:00:00');
 
-    // Check datepicker and timepicker.
-    $now_date = date('D, m/d/Y', strtotime('now'));
-    if (floatval(\Drupal::VERSION) >= 9) {
-      $assert_session->responseContains('<input data-drupal-selector="edit-datetime-datepicker-timepicker-date" title="Date (e.g. ' . $now_date . ')" type="text" min="Mon, 01/01/1900" max="Sat, 12/31/2050" data-drupal-date-format="D, m/d/Y" placeholder="YYYY-MM-DD" data-help="Enter the date using the format YYYY-MM-DD (e.g., ' . $now_date . ')." id="edit-datetime-datepicker-timepicker-date" name="datetime_datepicker_timepicker[date]" value="Tue, 08/18/2009" size="15" maxlength="128" class="form-text" />');
-    }
-    else {
-      $assert_session->responseContains('<input data-drupal-selector="edit-datetime-datepicker-timepicker-date" title="Date (e.g. ' . $now_date . ')" type="text" min="Mon, 01/01/1900" max="Sat, 12/31/2050" data-drupal-date-format="D, m/d/Y" id="edit-datetime-datepicker-timepicker-date" name="datetime_datepicker_timepicker[date]" value="Tue, 08/18/2009" size="15" maxlength="128" class="form-text" />');
-    }
-    $assert_session->responseContains('<input data-drupal-selector="edit-datetime-datepicker-timepicker-time"');
-    // Skip time which can change during the tests.
-    $assert_session->responseContains('id="edit-datetime-datepicker-timepicker-time" name="datetime_datepicker_timepicker[time]" value="4:00 PM" size="12" maxlength="12" class="form-time webform-time" />');
+    // Check timepicker.
+    $timepickerDate = $assert_session->fieldExists('datetime_timepicker[date]');
+    $this->assertEquals('Mon, 01/01/1900', $timepickerDate->getAttribute('min'));
+    $this->assertEquals('Sat, 12/31/2050', $timepickerDate->getAttribute('max'));
+    $this->assertEquals('Tue, 08/18/2009', $timepickerDate->getValue());
+
+    $assert_session->responseContains('<input data-drupal-selector="edit-datetime-timepicker-time"');
 
     // Check date/time placeholder attribute.
-    $assert_session->responseContains(' type="text" data-drupal-date-format="Y-m-d" placeholder="{date}"');
+    $assert_session->responseContains(' type="text" placeholder="{date}"');
     $assert_session->responseContains(' type="text" step="1" data-webform-time-format="H:i:s" placeholder="{time}"');
 
     // Check time with custom min/max/step attributes.
     $assert_session->responseContains('<input min="2009-01-01" data-min-year="2009" max="2009-12-31" data-max-year="2009" data-drupal-selector="edit-datetime-time-min-max-date"');
     $assert_session->responseContains('<input min="09:00:00" max="17:00:00" data-drupal-selector="edit-datetime-time-min-max-time"');
-    $assert_session->responseContains('<input min="Thu, 01/01/2009" data-min-year="2009" max="Thu, 12/31/2009" data-max-year="2009" data-drupal-selector="edit-datetime-datepicker-timepicker-time-min-max-date"');
-    $assert_session->responseContains('<input min="09:00:00" max="17:00:00" data-drupal-selector="edit-datetime-datepicker-timepicker-time-min-max-time"');
+    $assert_session->responseContains('<input min="Thu, 01/01/2009" data-min-year="2009" max="Thu, 12/31/2009" data-max-year="2009" data-drupal-selector="edit-datetime-timepicker-time-min-max-date"');
+    $assert_session->responseContains('<input min="09:00:00" max="17:00:00" data-drupal-selector="edit-datetime-timepicker-time-min-max-time"');
 
     // Check 'datelist' and 'datetime' #default_value.
     $form = $webform->getSubmissionForm();
@@ -82,13 +78,23 @@ class WebformElementDateTimeTest extends WebformElementBrowserTestBase {
     $this->drupalGet('/webform/test_element_datetime');
     $edit = ['datetime_min_max[date]' => '2010-08-18'];
     $this->submitForm($edit, 'Submit');
-    $assert_session->responseContains('<em class="placeholder">datetime_min_max</em> must be on or before <em class="placeholder">2009-12-31</em>.');
+    if (version_compare(\Drupal::VERSION, '11.2.5', '<')) {
+      $assert_session->responseContains('<em class="placeholder">datetime_min_max</em> must be on or before <em class="placeholder">2009-12-31</em>.');
+    }
+    else {
+      $assert_session->responseContains('The <em class="placeholder">datetime_min_max</em> date is invalid. Date should be in the <em class="placeholder">2009</em>-<em class="placeholder">2009</em> year range.');
+    }
 
     // Check datetime #date_date_min validation.
     $this->drupalGet('/webform/test_element_datetime');
     $edit = ['datetime_min_max[date]' => '2006-08-18'];
     $this->submitForm($edit, 'Submit');
-    $assert_session->responseContains('<em class="placeholder">datetime_min_max</em> must be on or after <em class="placeholder">2009-01-01</em>.');
+    if (version_compare(\Drupal::VERSION, '11.2.5', '<')) {
+      $assert_session->responseContains('<em class="placeholder">datetime_min_max</em> must be on or after <em class="placeholder">2009-01-01</em>.');
+    }
+    else {
+      $assert_session->responseContains('The <em class="placeholder">datetime_min_max</em> date is invalid. Date should be in the <em class="placeholder">2009</em>-<em class="placeholder">2009</em> year range.');
+    }
 
     // Check datetime #date_max date validation.
     $this->drupalGet('/webform/test_element_datetime');
@@ -102,26 +108,25 @@ class WebformElementDateTimeTest extends WebformElementBrowserTestBase {
     $this->submitForm($edit, 'Submit');
     $assert_session->responseContains('<em class="placeholder">datetime_min_max_time</em> must be on or after <em class="placeholder">2009-01-01 09:00:00</em>.');
 
-    // Check datetime #date_max time validation.
-    $this->drupalGet('/webform/test_element_datetime');
-    $edit = ['datetime_min_max_time[time]' => '01:00:00'];
-    $this->submitForm($edit, 'Submit');
-    $assert_session->responseContains('<em class="placeholder">datetime_min_max_time: Time</em> must be on or after <em class="placeholder">09:00:00</em>.');
-    $assert_session->responseContains('<em class="placeholder">datetime_min_max_time</em> must be on or after <em class="placeholder">2009-01-01 09:00:00</em>.');
-
-    // Check datetime #date_min time validation.
-    $this->drupalGet('/webform/test_element_datetime');
-    $edit = ['datetime_min_max_time[time]' => '01:00:00'];
-    $this->submitForm($edit, 'Submit');
-    $assert_session->responseContains('<em class="placeholder">datetime_min_max_time: Time</em> must be on or after <em class="placeholder">09:00:00</em>.');
-    $assert_session->responseContains('<em class="placeholder">datetime_min_max_time</em> must be on or after <em class="placeholder">2009-01-01 09:00:00</em>.');
-
     // Check: Issue #2723159: Datetime form element cannot validate when using a
     // format without seconds.
     $sid = $this->postSubmission($webform);
     $submission = WebformSubmission::load($sid);
     $assert_session->responseNotContains('The datetime_no_seconds date is invalid.');
     $this->assertEquals($submission->getElementData('datetime_no_seconds'), '2009-08-18T16:00:00+1000');
+
+    // Check datetime #interval validation is displayed.
+    $this->drupalGet('/webform/test_element_datetime');
+    $edit = ['datetime_no_seconds[date]' => '2009-08-18', 'datetime_no_seconds[time]' => '00:01:00'];
+    $this->submitForm($edit, 'Submit');
+    $assert_session->responseContains('<em class="placeholder">datetime_no_seconds: Time</em> must be a valid time with intervals from the dropdown (<em class="placeholder">15</em> min/s).');
+
+    // Check datetime #interval validation is displayed via inline form errors.
+    \Drupal::service('module_installer')->install(['inline_form_errors']);
+    $this->drupalGet('/webform/test_element_datetime');
+    $edit = ['datetime_no_seconds[date]' => '2009-08-18', 'datetime_no_seconds[time]' => '00:02:00'];
+    $this->submitForm($edit, 'Submit');
+    $assert_session->responseContains('<em class="placeholder">datetime_no_seconds: Time</em> must be a valid time with intervals from the dropdown (<em class="placeholder">15</em> min/s).');
   }
 
 }

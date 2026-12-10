@@ -2,7 +2,7 @@
 
 namespace Drupal\Tests\domain_config_ui\Traits;
 
-use Drupal\FunctionalJavascriptTests\WebDriverWebAssert;
+use Drupal\language\Entity\ConfigurableLanguage;
 
 /**
  * Contains helper classes for tests to set up various configuration.
@@ -41,7 +41,7 @@ trait DomainConfigUITestTrait {
    * Create an admin user.
    */
   public function createAdminUser() {
-    $this->adminUser = $this->drupalCreateUser([
+    $permissions = [
       'access administration pages',
       'access content',
       'administer domains',
@@ -53,7 +53,11 @@ trait DomainConfigUITestTrait {
       'translate domain configuration',
       'use domain config ui',
       'view domain information',
-    ]);
+    ];
+    if (\Drupal::moduleHandler()->moduleExists('config_translation')) {
+      $permissions[] = 'translate configuration';
+    }
+    $this->adminUser = $this->drupalCreateUser($permissions);
   }
 
   /**
@@ -96,52 +100,41 @@ trait DomainConfigUITestTrait {
   /**
    * Creates a second language for testing overrides.
    */
-  public function createLanguage() {
-    // Create and login user.
-    $adminUser = $this->drupalCreateUser([
-      'administer languages',
-      'access administration pages'
-    ]);
-    $this->drupalLogin($adminUser);
+  protected function createLanguage() {
+    // Create language entity directly.
+    if (!ConfigurableLanguage::load('es')) {
+      ConfigurableLanguage::create([
+        'id' => 'es',
+        'label' => 'Spanish',
+      ])->save();
+    }
 
-    // Add language.
-    $edit = [
-      'predefined_langcode' => 'es',
-    ];
-    $this->drupalGet('admin/config/regional/language/add');
-    $this->submitForm($edit, t('Add language'));
+    // Enable URL language detection.
+    $config = $this->config('language.types');
+    $negotiation = $config->get('negotiation') ?? [];
+    $negotiation['language_interface']['enabled']['language-url'] = TRUE;
+    $config->set('negotiation', $negotiation)->save();
 
-    // Enable URL language detection and selection.
-    $edit = ['language_interface[enabled][language-url]' => '1'];
-    $this->drupalGet('admin/config/regional/language/detection');
-    $this->submitForm($edit, t('Save settings'));
-
-    $this->drupalLogout();
-
-    // In order to reflect the changes for a multilingual site in the container
-    // we have to rebuild it.
+    // Rebuild the container so the changes take effect.
     $this->rebuildContainer();
 
+    // Assert language exists.
     $es = \Drupal::entityTypeManager()->getStorage('configurable_language')->load('es');
-    $this->assertTrue(!empty($es), 'Created test language.');
+    $this->assertNotNull($es, 'Created test language.');
   }
 
   /**
-   * Creates a readable instance of assertWaitOnAjaxRequest.
+   * Waits for an AJAX call sensitive to the test domain.
    *
-   * PHPStan is not calculating the inheritance correctly, so we fake it.
-   * We are combining WebDriverTestBase::assertSession() and
-   * WebDriverWebAssert::assertWaitOnAjaxRequest.
-   *
-   * @param string $name
-   *   The name of the current session.
-   *
-   * @throws \RuntimeException
-   *   When the request is not completed.
+   * @param string $key
+   *   The key to search in the window location.
+   * @param string $value
+   *   The value to search in the window location.
    */
-  public function assertWaitOnAjaxRequest($name = NULL) {
-    $driver = new WebDriverWebAssert($this->getSession($name), $this->baseUrl);
-    $driver->assertWaitOnAjaxRequest();
+  public function waitOnAjaxRequest($key, $value) {
+    $string = "$key=$value";
+    // Finesse value here.
+    $this->getSession()->wait(10000, 'window.location.search.includes("' . $string . '")');
   }
 
 }

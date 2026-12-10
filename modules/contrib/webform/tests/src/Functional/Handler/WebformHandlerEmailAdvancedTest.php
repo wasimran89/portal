@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\Functional\Handler;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for advanced email webform handler functionality with HTML and attachments.
@@ -17,7 +17,7 @@ class WebformHandlerEmailAdvancedTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['filter', 'file', 'webform'];
+  protected static $modules = ['file', 'webform'];
 
   /**
    * Webforms to load.
@@ -29,7 +29,7 @@ class WebformHandlerEmailAdvancedTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
 
     // Create filter.
@@ -45,7 +45,7 @@ class WebformHandlerEmailAdvancedTest extends WebformBrowserTestBase {
    *
    * @see \Drupal\Core\Mail\Plugin\Mail\TestMailCollector
    */
-  public function testAdvancedEmailHandler() {
+  public function testAdvancedEmailHandler(): void {
     global $base_url;
 
     $assert_session = $this->assertSession();
@@ -130,7 +130,7 @@ class WebformHandlerEmailAdvancedTest extends WebformBrowserTestBase {
       // Drupal strip_tags() from mail subject.
       // @see \Drupal\Core\Mail\MailManager::doMail
       // @see http://cgit.drupalcode.org/drupal/tree/core/lib/Drupal/Core/Mail/MailManager.php#n285
-      'subject' => 'This has <removed>"special" \'chararacters\'',
+      'subject' => 'This has <removed>"special" \'characters\'',
       'message[value]' => '<p><em>Please enter a message.</em> Test that double "quotes" are not encoded.</p>',
       'checkbox' => FALSE,
     ];
@@ -139,14 +139,16 @@ class WebformHandlerEmailAdvancedTest extends WebformBrowserTestBase {
     $sent_email = $this->getLastEmail();
 
     // Check email subject with special characters.
-    $this->assertEquals($sent_email['subject'], 'This has "special" \'chararacters\'');
+    $this->assertEquals($sent_email['subject'], 'This has "special" \'characters\'');
 
     // Check email body is HTML.
+    $this->assertStringContainsString('<h2 class="webform-section-title">General</h2>', $sent_email['params']['body']);
     $this->assertStringContainsString('<b>First name</b><br />John<br /><br />', $sent_email['params']['body']);
     $this->assertStringContainsString('<b>Last name</b><br />Smith<br /><br />', $sent_email['params']['body']);
     $this->assertStringContainsString('<b>Email</b><br /><a href="mailto:from@example.com">from@example.com</a><br /><br />', $sent_email['params']['body']);
-    $this->assertStringContainsString('<b>Subject</b><br />This has &lt;removed&gt;&quot;special&quot; &#039;chararacters&#039;<br /><br />', $sent_email['params']['body']);
+    $this->assertStringContainsString('<b>Subject</b><br />This has &lt;removed&gt;&quot;special&quot; &#039;characters&#039;<br /><br />', $sent_email['params']['body']);
     $this->assertStringContainsString('<b>Message</b><br /><p><em>Please enter a message.</em> Test that double "quotes" are not encoded.</p><br /><br />', $sent_email['params']['body']);
+    $this->assertStringContainsString('<h2 class="webform-section-title">Advanced</h2>', $sent_email['params']['body']);
     $this->assertStringContainsString('<p style="color:yellow"><em>Custom styled HTML markup</em></p>', $sent_email['params']['body']);
     $this->assertStringContainsString('<b>File</b><br />', $sent_email['params']['body']);
     $this->assertStringNotContainsString('<b>Optional</b><br />{Empty}<br /><br />', $sent_email['params']['body']);
@@ -163,7 +165,7 @@ class WebformHandlerEmailAdvancedTest extends WebformBrowserTestBase {
 
     // Check resend webform with custom message.
     $this->drupalGet("admin/structure/webform/manage/test_handler_email_advanced/submission/$sid/resend");
-    $this->submitForm(['message[body][value]' => 'Testing 123…'], 'Resend message');
+    $this->submitForm(['message[body][value][value]' => 'Testing 123…'], 'Resend message');
     $sent_email = $this->getLastEmail();
     $this->assertStringNotContainsString('<b>First name</b><br />John<br /><br />', $sent_email['params']['body']);
     $this->debug($sent_email['params']['body']);
@@ -214,7 +216,27 @@ class WebformHandlerEmailAdvancedTest extends WebformBrowserTestBase {
     $this->assertStringContainsString('<b>Optional</b><br />{Empty}<br /><br />', $sent_email['params']['body']);
     $this->assertStringContainsString('<b>Checkbox</b><br />No<br /><br />', $sent_email['params']['body']);
 
-    // Logut and use anonymous user account.
+    // Exclude all general elements.
+    $email_handler->setSetting('excluded_elements', [
+      'first_name' => 'first_name',
+      'last_name' => 'last_name',
+      'email' => 'email',
+      'subject' => 'subject',
+      'message' => 'message',
+    ]);
+    $webform->save();
+
+    // Check empty elements and section is excluded.
+    $this->postSubmissionTest($webform, $edit);
+    $sent_email = $this->getLastEmail();
+    $this->assertStringNotContainsString('<h2 class="webform-section-title">General</h2>', $sent_email['params']['body']);
+    $this->assertStringNotContainsString('<b>First name</b><br />John<br /><br />', $sent_email['params']['body']);
+    $this->assertStringNotContainsString('<b>Last name</b><br />Smith<br /><br />', $sent_email['params']['body']);
+    $this->assertStringNotContainsString('<b>Email</b><br /><a href="mailto:from@example.com">from@example.com</a><br /><br />', $sent_email['params']['body']);
+    $this->assertStringNotContainsString('<b>Subject</b><br />This has &lt;removed&gt;&quot;special&quot; &#039;characters&#039;<br /><br />', $sent_email['params']['body']);
+    $this->assertStringNotContainsString('<b>Message</b><br /><p><em>Please enter a message.</em> Test that double "quotes" are not encoded.</p><br /><br />', $sent_email['params']['body']);
+
+    // Logout and use anonymous user account.
     $this->drupalLogout();
 
     // Check that private is include in email because 'ignore_access' is TRUE.

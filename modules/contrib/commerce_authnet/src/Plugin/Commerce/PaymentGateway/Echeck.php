@@ -2,18 +2,19 @@
 
 namespace Drupal\commerce_authnet\Plugin\Commerce\PaymentGateway;
 
-use Drupal\commerce_payment\Entity\PaymentMethodInterface;
-use CommerceGuys\AuthNet\DataTypes\TransactionRequest;
-use CommerceGuys\AuthNet\DataTypes\BillTo;
-use Drupal\commerce_payment\Entity\PaymentInterface;
-use CommerceGuys\AuthNet\DataTypes\ShipTo;
-use CommerceGuys\AuthNet\DataTypes\Order as OrderDataType;
 use CommerceGuys\AuthNet\CreateTransactionRequest;
-use Drupal\commerce_payment\Exception\PaymentGatewayException;
-use Drupal\commerce_payment\Exception\HardDeclineException;
-use Drupal\commerce_price\Price;
+use CommerceGuys\AuthNet\DataTypes\BillTo;
+use CommerceGuys\AuthNet\DataTypes\Order as OrderDataType;
+use CommerceGuys\AuthNet\DataTypes\ShipTo;
+use CommerceGuys\AuthNet\DataTypes\TransactionRequest;
 use CommerceGuys\AuthNet\GetSettledBatchListRequest;
 use CommerceGuys\AuthNet\GetTransactionListRequest;
+use Drupal\commerce_authnet\ErrorHelper;
+use Drupal\commerce_payment\Entity\PaymentInterface;
+use Drupal\commerce_payment\Entity\PaymentMethodInterface;
+use Drupal\commerce_payment\Exception\HardDeclineException;
+use Drupal\commerce_payment\Exception\PaymentGatewayException;
+use Drupal\commerce_price\Price;
 
 /**
  * Provides the Authorize.net echeck payment gateway.
@@ -49,7 +50,7 @@ class Echeck extends OnsiteBase implements EcheckInterface {
       'amount' => $payment->getAmount()->getNumber(),
     ]);
 
-    list($data_descriptor, $data_value) = explode('|', $payment_method->getRemoteId());
+    [$data_descriptor, $data_value] = explode('|', $payment_method->getRemoteId());
     $payment_data = [
       'opaqueData' => [
         'dataDescriptor' => $data_descriptor,
@@ -58,40 +59,16 @@ class Echeck extends OnsiteBase implements EcheckInterface {
     ];
     $transaction_request->addData('payment', $payment_data);
 
-    if ($billing_profile = $payment_method->getBillingProfile()) {
-      /** @var \Drupal\address\AddressInterface $address */
-      $address = $billing_profile->get('address')->first();
-      $bill_to = [
-        // @todo how to allow customizing this.
-        'firstName' => $address->getGivenName(),
-        'lastName' => $address->getFamilyName(),
-        'company' => $address->getOrganization(),
-        'address' => substr($address->getAddressLine1() . ' ' . $address->getAddressLine2(), 0, 60),
-        'country' => $address->getCountryCode(),
-        'city' => $address->getLocality(),
-        'state' => $address->getAdministrativeArea(),
-        'zip' => $address->getPostalCode(),
-        // @todo support adding phone and fax
-      ];
-      $transaction_request->addDataType(new BillTo(array_filter($bill_to)));
+    $billing_profile = $payment_method->getBillingProfile();
+    $billing_address = $billing_profile ? $this->paymentGatewayUtility->getFormattedAddress($billing_profile) : NULL;
+    if (!empty($billing_address)) {
+      $transaction_request->addDataType(new BillTo($billing_address));
     }
 
     $profiles = $order->collectProfiles();
-    if (isset($profiles['shipping']) && !$profiles['shipping']->get('address')->isEmpty()) {
-      /** @var \Drupal\address\Plugin\Field\FieldType\AddressItem $shipping_address */
-      $shipping_address = $profiles['shipping']->get('address')->first();
-      $ship_data = [
-        // @todo how to allow customizing this.
-        'firstName' => $shipping_address->getGivenName(),
-        'lastName' => $shipping_address->getFamilyName(),
-        'address' => substr($shipping_address->getAddressLine1() . ' ' . $shipping_address->getAddressLine2(), 0, 60),
-        'country' => $shipping_address->getCountryCode(),
-        'company' => $shipping_address->getOrganization(),
-        'city' => $shipping_address->getLocality(),
-        'state' => $shipping_address->getAdministrativeArea(),
-        'zip' => $shipping_address->getPostalCode(),
-      ];
-      $transaction_request->addDataType(new ShipTo(array_filter($ship_data)));
+    $shipping_address = isset($profiles['shipping']) ? $this->paymentGatewayUtility->getFormattedAddress($profiles['shipping'], 'shipping') : NULL;
+    if (!empty($shipping_address)) {
+      $transaction_request->addDataType(new ShipTo($shipping_address));
     }
 
     // Adding order information to the transaction.
@@ -101,35 +78,35 @@ class Echeck extends OnsiteBase implements EcheckInterface {
     $transaction_request->addData('customerIP', $order->getIpAddress());
 
     // Adding line items.
-    $line_items = $this->getLineItems($order);
+    $line_items = $this->paymentGatewayUtility->getOrderLineItems($order);
     foreach ($line_items as $line_item) {
       $transaction_request->addLineItem($line_item);
     }
 
     // Adding tax information to the transaction.
-    $transaction_request->addData('tax', $this->getTax($order)->toArray());
-    $transaction_request->addData('shipping', $this->getShipping($order)->toArray());
+    $transaction_request->addData('tax', $this->paymentGatewayUtility->getOrderTax($order)->toArray());
+    $transaction_request->addData('shipping', $this->paymentGatewayUtility->getOrderShipping($order)->toArray());
 
     $request = new CreateTransactionRequest($this->authnetConfiguration, $this->httpClient);
     $request->setTransactionRequest($transaction_request);
     $response = $request->execute();
 
     if ($response->getResultCode() != 'Ok') {
-      $this->logResponse($response);
+      ErrorHelper::logResponse($response);
       $message = $response->getMessages()[0];
       switch ($message->getCode()) {
         case 'E00040':
           $payment_method->delete();
-          throw new PaymentGatewayException('The provided payment method is no longer valid');
+          throw PaymentGatewayException::createForPayment($payment, 'The provided payment method is no longer valid');
 
         default:
-          throw new PaymentGatewayException($message->getText());
+          throw PaymentGatewayException::createForPayment($payment, $message->getText());
       }
     }
 
     if (!empty($response->getErrors())) {
       $message = $response->getErrors()[0];
-      throw new HardDeclineException($message->getText());
+      throw HardDeclineException::createForPayment($payment, $message->getText());
     }
 
     // Mark the payment as pending as we await for transaction details from
@@ -142,7 +119,7 @@ class Echeck extends OnsiteBase implements EcheckInterface {
   /**
    * {@inheritdoc}
    */
-  public function capturePayment(PaymentInterface $payment, Price $amount = NULL) {
+  public function capturePayment(PaymentInterface $payment, ?Price $amount = NULL) {
     // If not specified, capture the entire amount.
     $amount = $amount ?: $payment->getAmount();
 
@@ -233,6 +210,7 @@ class Echeck extends OnsiteBase implements EcheckInterface {
       $payment_ids = $payment_storage->getQuery()
         ->condition('state', 'pending')
         ->condition('remote_id', $remote_ids, 'IN')
+        ->accessCheck(TRUE)
         ->execute();
       if ($payment_ids) {
         $payments = $payment_storage->loadMultiple($payment_ids);

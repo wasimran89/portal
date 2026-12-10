@@ -2,34 +2,33 @@
 
 namespace Drupal\charts\Plugin\Field\FieldWidget;
 
-use Drupal\charts\Services\ChartsSettingsService;
 use Drupal\Component\Utility\NestedArray;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Field\Attribute\FieldWidget;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Plugin\ContainerFactoryPluginInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Plugin implementation of the 'chart_config_default' widget.
- *
- * @FieldWidget(
- *   id = "chart_config_default",
- *   label = @Translation("Chart"),
- *   field_types = {
- *     "chart_config",
- *   },
- * )
+ * Defines the 'chart_config' field widget.
  */
+#[FieldWidget(
+  id: "chart_config_default",
+  label: new TranslatableMarkup("Chart"),
+  field_types: ["chart_config"],
+)]
 class ChartConfigItemDefaultWidget extends WidgetBase implements ContainerFactoryPluginInterface {
 
   /**
-   * The default chart settings.
+   * The config factory service.
    *
-   * @var \Drupal\charts\Services\ChartsSettingsService
+   * @var \Drupal\Core\Config\ConfigFactoryInterface
    */
-  protected $chartsDefaultSettings;
+  protected $configFactory;
 
   /**
    * Constructs a ChartItemDefaultWidget instance.
@@ -44,12 +43,12 @@ class ChartConfigItemDefaultWidget extends WidgetBase implements ContainerFactor
    *   The widget settings.
    * @param array $third_party_settings
    *   Any third party settings.
-   * @param \Drupal\charts\Services\ChartsSettingsService $charts_settings
-   *   Default chart settings.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
+   *   The config factory service.
    */
-  public function __construct($plugin_id, $plugin_definition, FieldDefinitionInterface $field_definition, array $settings, array $third_party_settings, ChartsSettingsService $charts_settings) {
+  public function __construct($plugin_id, $plugin_definition, FieldDefinitionInterface $field_definition, array $settings, array $third_party_settings, ConfigFactoryInterface $config_factory) {
     parent::__construct($plugin_id, $plugin_definition, $field_definition, $settings, $third_party_settings);
-    $this->chartsDefaultSettings = $charts_settings->getChartsSettings();
+    $this->configFactory = $config_factory;
   }
 
   /**
@@ -62,7 +61,7 @@ class ChartConfigItemDefaultWidget extends WidgetBase implements ContainerFactor
       $configuration['field_definition'],
       $configuration['settings'],
       $configuration['third_party_settings'],
-      $container->get('charts.settings')
+      $container->get('config.factory')
     );
   }
 
@@ -116,11 +115,15 @@ class ChartConfigItemDefaultWidget extends WidgetBase implements ContainerFactor
     $value = !is_null($item->toArray()['config']) ? $item->toArray()['config'] : [];
     $change_default_library = $this->getSetting('change_default_library');
     $library = '';
-    if (!empty($this->chartsDefaultSettings)) {
-      $value = NestedArray::mergeDeep($this->chartsDefaultSettings, $value);
-      if (empty($change_default_library) && !empty($this->chartsDefaultSettings['library'])) {
-        $library = $this->chartsDefaultSettings['library'];
-      }
+
+    // Build default settings.
+    $charts_settings = $this->configFactory->get('charts.settings');
+    $charts_default_settings = $charts_settings->get('charts_default_settings') ?? [];
+    $value = NestedArray::mergeDeep($charts_default_settings, $value) ?? [];
+
+    // Specify the library.
+    if (empty($change_default_library) && !empty($charts_default_settings['library'])) {
+      $library = $charts_default_settings['library'];
     }
 
     $element += [
@@ -132,7 +135,7 @@ class ChartConfigItemDefaultWidget extends WidgetBase implements ContainerFactor
       '#used_in' => 'basic_form',
       '#required' => $element['#required'],
       '#series' => TRUE,
-      '#default_value' => $value ?? [],
+      '#default_value' => $value,
       '#library' => $library,
     ];
 

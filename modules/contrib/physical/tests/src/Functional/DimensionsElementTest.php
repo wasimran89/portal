@@ -2,14 +2,18 @@
 
 namespace Drupal\Tests\physical\Functional;
 
-use Drupal\language\Entity\ConfigurableLanguage;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\Tests\BrowserTestBase;
+use Drupal\language\Entity\ConfigurableLanguage;
 
 /**
  * Tests the physical_dimensions form element.
  *
  * @group physical
  */
+#[Group('physical')]
+#[RunTestsInSeparateProcesses]
 class DimensionsElementTest extends BrowserTestBase {
 
   /**

@@ -12,12 +12,12 @@ class WebformExampleFunctionalTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  public static $modules = ['webform'];
+  protected static $modules = ['webform'];
 
   /**
    * Test get.
    */
-  public function testGet() {
+  public function testGet(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalGet('/webform/contact');

@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests behavior for the weight element of the domain list builder.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainListWeightTest extends DomainTestBase {
 
   /**
@@ -32,12 +37,13 @@ class DomainListWeightTest extends DomainTestBase {
     // Test the default sort values. Should be 1 to 60.
     $domains = $this->getDomainsSorted();
     $i = 1;
+    // @phpstan-ignore-next-line
     foreach ($domains as $domain) {
-      $this->assertTrue($domain->getWeight() === $i, 'Weight set to ' . $i);
+      $this->assertEquals($i, $domain->getWeight(), 'Weight set to ' . $i);
       $i++;
     }
     // The last domain should be test59_example_com.
-    $this->assertTrue($domain->id() === 'test59_example_com', 'Last domain is test59');
+    $this->assertEquals('test59_example_com', $domain->id(), 'Last domain is test59');
     $domains_old = $domains;
 
     $admin = $this->drupalCreateUser([
@@ -61,18 +67,19 @@ class DomainListWeightTest extends DomainTestBase {
 
     $domains = $this->getDomainsSorted();
     $i = 1;
+    // @phpstan-ignore-next-line
     foreach ($domains as $domain) {
       // Weights should be the same one page 1 except for the one we changed.
       if ($domain->id() === 'one_example_com') {
-        $this->assertTrue($domain->getWeight() === 61, 'Weight set to 61 ' . $domain->getWeight());
+        $this->assertEquals(61, $domain->getWeight(), 'Weight set to 61 ' . $domain->getWeight());
       }
       else {
-        $this->assertTrue($domain->getWeight() === $domains_old[$domain->id()]->getWeight(), 'Weights unchanged');
+        $this->assertEquals($domains_old[$domain->id()]->getWeight(), $domain->getWeight(), 'Weights unchanged');
       }
       $i++;
     }
     // The last domain should be one_example_com.
-    $this->assertTrue($domain->id() === 'one_example_com', 'Last domain is one');
+    $this->assertEquals('one_example_com', $domain->id(), 'Last domain is one');
 
     // Go to page two.
     $this->clickLink('Next');
@@ -93,16 +100,17 @@ class DomainListWeightTest extends DomainTestBase {
     // Check the domain sort order.
     $domains = $this->getDomainsSorted();
     $i = 1;
+    // @phpstan-ignore-next-line
     foreach ($domains as $domain) {
       if ($domain->id() === 'one_example_com') {
-        $this->assertTrue($domain->getWeight() === 2, 'Weight set to 2');
+        $this->assertEquals(2, $domain->getWeight(), 'Weight set to 2');
       }
       else {
-        $this->assertTrue($domain->getWeight() === $domains_old[$domain->id()]->getWeight(), 'Weights unchanged');
+        $this->assertEquals($domains_old[$domain->id()]->getWeight(), $domain->getWeight(), 'Weights unchanged');
       }
     }
     // The last domain should be test59_example_com.
-    $this->assertTrue($domain->id() === 'test59_example_com', 'Last domain is test59' . $domain->id());
+    $this->assertEquals('test59_example_com', $domain->id(), 'Last domain is test59' . $domain->id());
   }
 
 }

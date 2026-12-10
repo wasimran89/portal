@@ -100,7 +100,7 @@ class ProductAttributeForm extends BundleEntityFormBase {
       '#type' => 'checkboxes',
       '#title' => $this->t('Product variation types'),
       '#options' => EntityHelper::extractLabels($variation_types),
-      '#access' => count($variation_types) > 0,
+      '#access' => count($variation_types) > 0 && $this->currentUser()->hasPermission('administer commerce_product_variation fields'),
     ];
     $disabled_variation_types = [];
     foreach ($variation_types as $variation_type_id => $variation_type) {
@@ -432,6 +432,8 @@ class ProductAttributeForm extends BundleEntityFormBase {
       $this->messenger()->addMessage($this->t('Updated the %label product attribute.', ['%label' => $this->entity->label()]));
       $form_state->setRedirectUrl($this->entity->toUrl('collection'));
     }
+
+    return $status;
   }
 
 }

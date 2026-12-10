@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests the domain record response check.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainCheckResponseTest extends DomainTestBase {
 
   /**
@@ -17,6 +22,7 @@ class DomainCheckResponseTest extends DomainTestBase {
     $admin_user = $this->drupalCreateUser($perms);
     $this->drupalLogin($admin_user);
 
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
     $storage = \Drupal::entityTypeManager()->getStorage('domain');
 
     // Make a POST request on admin/config/domain/add.
@@ -27,10 +33,11 @@ class DomainCheckResponseTest extends DomainTestBase {
     $this->submitForm($edit, 'Save');
     // Did it save correctly?
     $this->assertSession()->responseNotContains('The server request to');
-    $domains = $storage->loadMultiple();
+    $domains = $this->getDomains();
     $this->assertCount(1, $domains, 'Domain record saved via form.');
 
     // Make an invalid POST request on admin/config/domain/add.
+    // We can no longer test this with Guzzle, so we only test the bypass.
     $edit = $this->domainPostValues();
     // Set a hostname that does not exist on the server.
     $edit['hostname'] = 'foo.bar';
@@ -45,7 +52,7 @@ class DomainCheckResponseTest extends DomainTestBase {
     }
     // The domain should not save.
     $this->assertSession()->responseContains('The server request to');
-    $domains = $storage->loadMultiple();
+    $domains = $this->getDomains();
     $this->assertCount(1, $domains, 'Domain record not saved via form.');
 
     // Bypass the check.
@@ -55,7 +62,7 @@ class DomainCheckResponseTest extends DomainTestBase {
 
     // The domain should save.
     $this->assertSession()->responseNotContains('The server request to');
-    $domains = $storage->loadMultiple();
+    $domains = $this->getDomains();
     $this->assertCount(2, $domains, 'Domain record saved via form.');
   }
 

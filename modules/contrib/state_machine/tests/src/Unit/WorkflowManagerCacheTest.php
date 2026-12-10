@@ -2,14 +2,15 @@
 
 namespace Drupal\Tests\state_machine\Unit;
 
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
-use Drupal\Tests\UnitTestCase;
 use Drupal\state_machine\Guard\GuardFactoryInterface;
 use Drupal\state_machine\Plugin\Workflow\Workflow;
 use Drupal\state_machine\Plugin\Workflow\WorkflowInterface;
 use Drupal\state_machine\WorkflowGroupManagerInterface;
 use Drupal\state_machine\WorkflowManager;
+use Drupal\Tests\UnitTestCase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
@@ -18,6 +19,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  * @coversDefaultClass \Drupal\state_machine\WorkflowManager
  * @group state_machine
  */
+#[Group('state_machine')]
 class WorkflowManagerCacheTest extends UnitTestCase {
 
   /**

@@ -14,9 +14,6 @@
 	"ETB": {
 		"name": "birr éthiopien"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "bolivar vénézuélien"
 	},
@@ -165,9 +162,6 @@
 		"name": "dollar surinamais",
 		"symbol": "$SR"
 	},
-	"ZWL": {
-		"name": "dollar zimbabwéen (2009)"
-	},
 	"VND": {
 		"name": "dông vietnamien",
 		"symbol": "₫"
@@ -182,11 +176,12 @@
 		"name": "euro",
 		"symbol": "€"
 	},
-	"ANG": {
-		"name": "florin antillais"
-	},
 	"AWG": {
 		"name": "florin arubais"
+	},
+	"XCG": {
+		"name": "florin caribéen",
+		"symbol": "Cg."
 	},
 	"HUF": {
 		"name": "forint hongrois"
@@ -237,7 +232,7 @@
 		"name": "kina papouan-néo-guinéen"
 	},
 	"LAK": {
-		"name": "kip loatien"
+		"name": "kip laotien"
 	},
 	"MWK": {
 		"name": "kwacha malawite"
@@ -260,7 +255,7 @@
 	"HNL": {
 		"name": "lempira hondurien"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "leone sierra-léonais"
 	},
 	"MDL": {
@@ -268,9 +263,6 @@
 	},
 	"RON": {
 		"name": "leu roumain"
-	},
-	"BGN": {
-		"name": "lev bulgare"
 	},
 	"SZL": {
 		"name": "lilangeni swazi"
@@ -340,6 +332,9 @@
 		"name": "nouveau shekel israélien",
 		"symbol": "₪"
 	},
+	"ZWG": {
+		"name": "or du Zimbabwe"
+	},
 	"MRU": {
 		"name": "ouguiya mauritanien"
 	},
@@ -363,9 +358,6 @@
 	},
 	"CUP": {
 		"name": "peso cubain"
-	},
-	"CUC": {
-		"name": "peso cubain convertible"
 	},
 	"DOP": {
 		"name": "peso dominicain"
@@ -444,7 +436,7 @@
 		"name": "roupie srilankaise"
 	},
 	"MVR": {
-		"name": "rufiyaa maldivien"
+		"name": "rufiyaa maldivienne"
 	},
 	"KES": {
 		"name": "shilling kényan"
@@ -457,9 +449,6 @@
 	},
 	"TZS": {
 		"name": "shilling tanzanien"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
 	},
 	"PEN": {
 		"name": "sol péruvien"
@@ -485,9 +474,6 @@
 	},
 	"MNT": {
 		"name": "tugrik mongol"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"VUV": {
 		"name": "vatu vanuatuan"

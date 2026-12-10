@@ -3,10 +3,7 @@
  * JavaScript behaviors for element help text (tooltip).
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see https://atomiks.github.io/tippyjs/v5/all-props/
   // @see https://atomiks.github.io/tippyjs/v6/all-props/
   Drupal.webform = Drupal.webform || {};
@@ -19,7 +16,7 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformElementHelpIcon = {
-    attach: function (context) {
+    attach(context) {
       if (!window.tippy) {
         return;
       }
@@ -52,7 +49,7 @@
         }
       };
 
-      $(context).find('.js-webform-element-help').once('webform-element-help').each(function () {
+      $(once('webform-element-help', '.js-webform-element-help', context)).each(function () {
         var $link = $(this);
 
         $link.on('click', function (event) {
@@ -61,11 +58,14 @@
         });
 
         var options = $.extend({
-          content: $link.attr('data-webform-help'),
+          content: Drupal.webform.xss.filter($link.attr('data-webform-help')),
           delay: 100,
           allowHTML: true,
           interactive: true,
-          plugins: [hideOnEsc]
+          plugins: [hideOnEsc],
+          aria: {
+            expanded: null
+          }
         }, Drupal.webform.elementHelpIcon.options);
 
         tippy(this, options);
@@ -73,4 +73,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

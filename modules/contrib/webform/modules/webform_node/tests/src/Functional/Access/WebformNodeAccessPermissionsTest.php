@@ -2,8 +2,9 @@
 
 namespace Drupal\Tests\webform_node\Functional\Access;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform_node\Functional\WebformNodeBrowserTestBase;
+use Drupal\webform\Entity\Webform;
+use Drupal\webform\Entity\WebformSubmission;
 
 /**
  * Tests for webform node access permissions.
@@ -17,7 +18,7 @@ class WebformNodeAccessPermissionsTest extends WebformNodeBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_node'];
+  protected static $modules = ['webform', 'webform_node'];
 
   /**
    * Webforms to load.
@@ -31,7 +32,7 @@ class WebformNodeAccessPermissionsTest extends WebformNodeBrowserTestBase {
    *
    * @see \Drupal\webform\Tests\Access\WebformAccessPermissionTest::testWebformSubmissionAccessPermissions
    */
-  public function testAccessPermissions() {
+  public function testAccessPermissions(): void {
     global $base_path;
 
     $assert_session = $this->assertSession();
@@ -259,14 +260,43 @@ class WebformNodeAccessPermissionsTest extends WebformNodeBrowserTestBase {
     $this->drupalGet("node/{$contact_nid}/webform/submissions/{$contact_sid_1}/delete");
     $assert_session->statusCodeEquals(200);
 
+    // Check that node permissions only apply to submissions from the node's
+    // attached webform and source entity.
+    $other_source_submission = WebformSubmission::create([
+      'webform_id' => 'contact',
+      'entity_type' => 'user',
+      'entity_id' => $contact_nid,
+      'data' => ['subject' => 'Other source', 'message' => 'Private'],
+    ]);
+    $other_source_submission->save();
+
+    $other_webform_submission = WebformSubmission::create([
+      'webform_id' => 'test_form_wizard_basic',
+      'entity_type' => 'node',
+      'entity_id' => $contact_nid,
+      'data' => ['name' => 'Private'],
+    ]);
+    $other_webform_submission->save();
+
+    foreach ([$submission_own_node_account, $submission_any_node_account] as $node_account) {
+      $this->drupalLogin($node_account);
+      foreach ([$other_source_submission, $other_webform_submission] as $submission) {
+        foreach (['', '/edit', '/delete'] as $suffix) {
+          $this->drupalGet("node/{$contact_nid}/webform/submission/{$submission->id()}{$suffix}");
+          $assert_session->statusCodeEquals(403);
+        }
+      }
+    }
+
     /* ********************************************************************** */
     // Wizard edit/all access.
     /* ********************************************************************** */
 
     // Create a wizard submission.
     $this->drupalLogin($submission_own_account);
-    $this->drupalPostForm('/node/' . $wizard_nid, [], 'Next >');
-    $this->drupalPostForm(NULL, [], 'Submit');
+    $this->drupalGet('/node/' . $wizard_nid);
+    $this->submitForm([], 'Next >');
+    $this->submitForm([], 'Submit');
     $wizard_sid = $this->getLastSubmissionId($wizard_webform);
     $this->drupalLogout();
 

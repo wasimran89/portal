@@ -22,13 +22,18 @@ class WebformElementIgnoredPropertiesTest extends WebformElementBrowserTestBase 
   /**
    * Test element ignored properties.
    */
-  public function testIgnoredProperties() {
+  public function testIgnoredProperties(): void {
     $webform_ignored_properties = Webform::load('test_element_ignored_properties');
     $elements = $webform_ignored_properties->getElementsInitialized();
     $this->assertArrayHasKey('textfield', $elements);
     foreach (WebformElementHelper::$ignoredProperties as $ignored_property) {
+      // Webform assigns this property itself after filtering configuration.
+      if ($ignored_property === '#webform_plugin_id') {
+        continue;
+      }
       $this->assertArrayNotHasKey($ignored_property, $elements['textfield']);
     }
+    $this->assertSame('textfield', $elements['textfield']['#webform_plugin_id']);
   }
 
 }

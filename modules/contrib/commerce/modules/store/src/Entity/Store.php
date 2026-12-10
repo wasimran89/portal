@@ -8,10 +8,10 @@ use Drupal\address\AddressInterface;
 use Drupal\commerce\EntityOwnerTrait;
 use Drupal\commerce_price\Entity\CurrencyInterface;
 use Drupal\Core\Entity\ContentEntityBase;
+use Drupal\Core\Entity\EntityChangedTrait;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
-use Drupal\Core\Entity\EntityChangedTrait;
 
 /**
  * Defines the store entity class.
@@ -31,7 +31,7 @@ use Drupal\Core\Entity\EntityChangedTrait;
  *   handlers = {
  *     "event" = "Drupal\commerce_store\Event\StoreEvent",
  *     "storage" = "Drupal\commerce_store\StoreStorage",
- *     "access" = "Drupal\entity\EntityAccessControlHandler",
+ *     "access" = "Drupal\commerce_store\StoreAccessControlHandler",
  *     "query_access" = "Drupal\entity\QueryAccess\QueryAccessHandler",
  *     "permission_provider" = "Drupal\entity\EntityPermissionProvider",
  *     "view_builder" = "Drupal\Core\Entity\EntityViewBuilder",
@@ -79,6 +79,9 @@ use Drupal\Core\Entity\EntityChangedTrait;
  *   },
  *   bundle_entity_type = "commerce_store_type",
  *   field_ui_base_route = "entity.commerce_store_type.edit_form",
+ *   restricted_fields = {
+ *     "is_default"
+ *   },
  * )
  */
 class Store extends ContentEntityBase implements StoreInterface {
@@ -105,7 +108,13 @@ class Store extends ContentEntityBase implements StoreInterface {
    * {@inheritdoc}
    */
   public function getEmail() {
-    return $this->get('mail')->value;
+    $email = $this->get('mail')->value;
+    // Defaults to the site email if the store email isn't set.
+    if (empty($email)) {
+      $email = \Drupal::config('system.site')->get('mail') ?: ini_get('sendmail_from');
+    }
+
+    return $email;
   }
 
   /**
@@ -316,8 +325,7 @@ class Store extends ContentEntityBase implements StoreInterface {
 
     $fields['mail'] = BaseFieldDefinition::create('email')
       ->setLabel(t('Email'))
-      ->setDescription(t('Store email notifications are sent from this address.'))
-      ->setRequired(TRUE)
+      ->setDescription(t('Store email notifications are sent from this address. If omitted, the "site" email address will be used.'))
       ->setDisplayOptions('form', [
         'type' => 'email_default',
         'weight' => 1,
@@ -366,6 +374,7 @@ class Store extends ContentEntityBase implements StoreInterface {
         AddressField::ADDITIONAL_NAME => ['override' => FieldOverride::HIDDEN],
         AddressField::FAMILY_NAME => ['override' => FieldOverride::HIDDEN],
         AddressField::ORGANIZATION => ['override' => FieldOverride::HIDDEN],
+        AddressField::ADDRESS_LINE3 => ['override' => FieldOverride::HIDDEN],
       ])
       ->setDisplayOptions('form', [
         'type' => 'address_default',

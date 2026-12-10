@@ -2,9 +2,12 @@
 
 namespace Drupal\commerce_authnet\PluginForm\AcceptJs;
 
-use Drupal\Core\Form\FormStateInterface;
 use Drupal\commerce_payment\PluginForm\PaymentGatewayFormBase;
+use Drupal\Core\Form\FormStateInterface;
 
+/**
+ * Payment decline plugin form class.
+ */
 class PaymentDeclineForm extends PaymentGatewayFormBase {
 
   /**

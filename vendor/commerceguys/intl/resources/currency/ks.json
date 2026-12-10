@@ -1,43 +1,17 @@
 {
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
-	"CVE": {
-		"name": "Cape Verdean Escudo"
-	},
-	"CUC": {
-		"name": "Cuban Convertible Peso"
-	},
-	"DJF": {
-		"name": "Djiboutian Franc"
+	"XCG": {
+		"name": "Caribbean guilder",
+		"symbol": "Cg."
 	},
 	"STN": {
 		"name": "São Tomé & Príncipe Dobra"
 	},
-	"SCR": {
-		"name": "Seychellois Rupee"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
-		"name": "Sierra Leonean Leone (1964—2022)"
-	},
 	"SSP": {
 		"name": "South Sudanese Pound"
-	},
-	"TMT": {
-		"name": "Turkmenistani Manat"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"USD": {
 		"name": "US ڈالر",
 		"symbol": "$"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
 	},
 	"AZN": {
 		"name": "آزَرباجانی مَنَٹ"
@@ -68,7 +42,7 @@
 		"name": "اُروٗگایَن پیسو"
 	},
 	"ILS": {
-		"name": "اِزرٲیِلی نٔوۍ شؠقٕل",
+		"name": "اِزرٲیِلی نٔوؠ شؠقٕل",
 		"symbol": "₪"
 	},
 	"AFN": {
@@ -148,11 +122,8 @@
 	"BOB": {
 		"name": "بولِوِیَن بولوینو"
 	},
-	"BGN": {
-		"name": "بیلگیرِیَن ہاڑ لِو"
-	},
 	"PKR": {
-		"name": "پاکِستٲنۍ رۄپَے"
+		"name": "پاکِستٲنؠ رۄپَے"
 	},
 	"PAB": {
 		"name": "پانامانِیَن بالبوز"
@@ -447,9 +418,6 @@
 	"NAD": {
 		"name": "نامِبِیَن ڑالَر"
 	},
-	"ANG": {
-		"name": "نایدَرلینڑ اؠنٹٕلیٖیَن گِلڑَر"
-	},
 	"NIO": {
 		"name": "نِکؠراگُوؠن کورڑوبا اورو"
 	},
@@ -474,7 +442,7 @@
 		"name": "نیوٗ پیپُعا گِنِیَن کیٖنا"
 	},
 	"INR": {
-		"name": "ہِندُستٲنۍ رۄپَے",
+		"name": "ہِندُستٲنؠ رۄپَے",
 		"symbol": "₹"
 	},
 	"VUV": {

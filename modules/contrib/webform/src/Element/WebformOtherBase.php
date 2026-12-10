@@ -6,7 +6,7 @@ use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Form\OptGroup;
 use Drupal\Core\Render\Element;
-use Drupal\Core\Render\Element\FormElement;
+use Drupal\Core\Render\Element\FormElementBase;
 use Drupal\webform\Utility\WebformElementHelper;
 use Drupal\webform\Utility\WebformFormHelper;
 use Drupal\webform\Utility\WebformOptionsHelper;
@@ -14,7 +14,7 @@ use Drupal\webform\Utility\WebformOptionsHelper;
 /**
  * Base class for webform other element.
  */
-abstract class WebformOtherBase extends FormElement {
+abstract class WebformOtherBase extends FormElementBase {
 
   use WebformCompositeFormElementTrait;
 
@@ -129,7 +129,7 @@ abstract class WebformOtherBase extends FormElement {
     // Build other textfield.
     $element += ['other' => []];
     foreach ($element as $key => $value) {
-      if (strpos($key, '#other__') === 0) {
+      if (str_starts_with($key, '#other__')) {
         $other_key = str_replace('#other__', '#', $key);
         if (!isset($element['other'][$other_key])) {
           $element['other'][$other_key] = $value;
@@ -240,7 +240,9 @@ abstract class WebformOtherBase extends FormElement {
     $element_value = (array) $value[$type];
     $other_value = $value['other'];
     if ($element_value) {
-      $element_value = array_filter($element_value);
+      $element_value = array_filter($element_value, function ($value) {
+        return $value !== '';
+      });
       $element_value = array_combine($element_value, $element_value);
     }
     $other_is_empty = (isset($element_value[static::OTHER_OPTION]) && $other_value === '');
@@ -282,7 +284,9 @@ abstract class WebformOtherBase extends FormElement {
     $other_value = $value['other'];
 
     if (static::isMultiple($element)) {
-      $return_value = array_filter($element_value);
+      $return_value = array_filter($element_value, function ($value) {
+        return $value !== '';
+      });
       $return_value = array_combine($return_value, $return_value);
       if (isset($return_value[static::OTHER_OPTION])) {
         unset($return_value[static::OTHER_OPTION]);
@@ -337,7 +341,10 @@ abstract class WebformOtherBase extends FormElement {
   protected static function convertDefaultValueToElementValue(array $element) {
     $type = str_replace('webform_', '', static::$type);
 
-    $default_value = isset($element['#default_value']) && $element['#default_value'] !== '' ? $element['#default_value'] : NULL;
+    $default_value = $element['#default_value'] ?? NULL;
+    if ($default_value === '' || $default_value === ['']) {
+      $default_value = NULL;
+    }
     if (static::isMultiple($element)) {
       // Handle edge case where $default_value is not an array.
       if (!is_array($default_value)) {

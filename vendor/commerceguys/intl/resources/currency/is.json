@@ -57,9 +57,6 @@
 	"BMD": {
 		"name": "Bermúdadalur"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BWP": {
 		"name": "botsvönsk púla"
 	},
@@ -71,9 +68,6 @@
 	},
 	"BND": {
 		"name": "brúneiskur dalur"
-	},
-	"BGN": {
-		"name": "búlgarskt lef"
 	},
 	"BIF": {
 		"name": "búrúndískur franki"
@@ -147,9 +141,6 @@
 	"SHP": {
 		"name": "helenskt pund"
 	},
-	"ANG": {
-		"name": "hollenskt Antillugyllini"
-	},
 	"HNL": {
 		"name": "hondúrsk lempíra"
 	},
@@ -195,6 +186,9 @@
 	"CAD": {
 		"name": "Kanadadalur"
 	},
+	"XCG": {
+		"name": "Karíbahafsgyllini"
+	},
 	"KZT": {
 		"name": "kasakst tengi"
 	},
@@ -225,9 +219,6 @@
 	},
 	"CUP": {
 		"name": "kúbverskur pesi"
-	},
-	"CUC": {
-		"name": "kúbverskur skiptanlegur pesi"
 	},
 	"KWD": {
 		"name": "kúveiskur denari"
@@ -370,13 +361,13 @@
 	"SCR": {
 		"name": "Seychellesrúpía"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
+	"ZWG": {
+		"name": "simbabveskt gold"
 	},
 	"SGD": {
 		"name": "singapúrskur dalur"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "síerraleónsk ljóna"
 	},
 	"CLP": {
@@ -454,9 +445,6 @@
 	"HUF": {
 		"name": "ungversk fórinta"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UGX": {
 		"name": "úgandskur skildingur"
 	},
@@ -481,8 +469,5 @@
 	},
 	"VND": {
 		"name": "víetnamskt dong"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
 	}
 }

@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain_config\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests the domain config system.
  *
  * @group domain_config
  */
+#[Group('domain_config')]
+#[RunTestsInSeparateProcesses]
 class DomainConfigHookProblemTest extends DomainConfigHookTest {
 
   /**
@@ -15,16 +20,7 @@ class DomainConfigHookProblemTest extends DomainConfigHookTest {
   protected static $modules = [
     // Adds the domain_config module.
     'domain_config',
+    'language',
   ];
-
-  /**
-   * Disabled config schema checking.
-   *
-   * Domain Config actually duplicates schemas provided by other modules,
-   * so it cannot define its own.
-   *
-   * @var bool
-   */
-  protected $strictConfigSchema = FALSE; // phpcs:ignore
 
 }

@@ -3,10 +3,7 @@
  * JavaScript behaviors for webform_image_select and jQuery Image Picker integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see https://rvera.github.io/image-picker/
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.imageSelect = Drupal.webform.imageSelect || {};
@@ -18,12 +15,12 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformImageSelect = {
-    attach: function (context) {
+    attach(context) {
       if (!$.fn.imagepicker) {
         return;
       }
 
-      $('.js-webform-image-select', context).once('webform-image-select').each(function () {
+      $(once('webform-image-select', '.js-webform-image-select', context)).each(function () {
         var $select = $(this);
         var isMultiple = $select.attr('multiple');
 
@@ -48,6 +45,11 @@
 
         if ($select.attr('data-show-label')) {
           options.show_label = true;
+        }
+
+        // Allow custom options.
+        if ($select.attr('data-options')) {
+          options = $.extend(true, options, JSON.parse($select.attr('data-options')));
         }
 
         $select.imagepicker(options);
@@ -121,4 +123,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

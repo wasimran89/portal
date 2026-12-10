@@ -1,9 +1,21 @@
 services:
+  _defaults:
+    autowire: true
+
   domain_access.manager:
     class: Drupal\domain_access\DomainAccessManager
-    arguments: ['@domain.negotiator', '@module_handler', '@entity_type.manager']
+  Drupal\domain_access\DomainAccessManagerInterface: '@domain_access.manager'
   access_check.domain_access_views:
     class: Drupal\domain_access\Access\DomainAccessViewsAccess
-    arguments: ['@entity_type.manager', '@domain_access.manager']
     tags:
-     - { name: access_check, applies_to: _domain_access_views }
+      - { name: access_check, applies_to: _domain_access_views }
+
+  domain_access.helper:
+    class: Drupal\domain_access\DomainAccessHelper
+  Drupal\domain_access\DomainAccessHelperInterface: '@domain_access.helper'
+
+  Drupal\domain_access\Hook\DomainAccessNodeHooks: ~
+  Drupal\domain_access\Hook\DomainAccessEntityHooks: ~
+  Drupal\domain_access\Hook\DomainAccessFormHooks: ~
+  Drupal\domain_access\Hook\DomainAccessViewsHooks: ~
+  Drupal\domain_access\Hook\DomainAccessDomainHooks: ~

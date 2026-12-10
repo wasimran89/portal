@@ -1,19 +1,29 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\Tests\smtp\Kernel\ConnectionTester;
 
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\smtp\ConnectionTester\ConnectionTester;
 use PHPMailer\PHPMailer\Exception as PHPMailerException;
 use PHPMailer\PHPMailer\PHPMailer;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests SMTP connections.
  *
  * @group SMTP
  */
+#[Group('SMTP')]
+#[RunTestsInSeparateProcesses]
 class ConnectionTesterTest extends KernelTestBase {
 
+  /**
+   * {@inheritdoc}
+   */
   protected static $modules = [
     'smtp',
   ];
@@ -35,6 +45,7 @@ class ConnectionTesterTest extends KernelTestBase {
    * @cover ::hookRequirements
    * @dataProvider providerHookRequirements
    */
+  #[DataProvider('providerHookRequirements')]
   public function testHookRequirements(string $message, bool $smtp_on, bool $result, string $exception, array $expected) {
     $smtp_settings = \Drupal::configFactory()
       ->getEditable('smtp.settings');
@@ -59,13 +70,47 @@ class ConnectionTesterTest extends KernelTestBase {
   }
 
   /**
+   * Tests that a server which never sends a greeting does not stall the test.
+   *
+   * This is what happens when port 465, which expects an immediate TLS
+   * handshake, is used without the SSL protocol.
+   */
+  public function testSilentServerTimesOut() {
+    $server = stream_socket_server('tcp://127.0.0.1:0', $errno, $errstr);
+    if ($server === FALSE) {
+      $this->markTestSkipped("Unable to open a local socket: $errstr");
+    }
+    // The connection completes in the listen backlog; nothing ever replies.
+    $port = (int) substr(strrchr(stream_socket_get_name($server, FALSE), ':'), 1);
+
+    \Drupal::configFactory()->getEditable('smtp.settings')
+      ->set('smtp_on', TRUE)
+      ->set('smtp_host', '127.0.0.1')
+      ->set('smtp_hostbackup', '')
+      ->set('smtp_port', (string) $port)
+      ->set('smtp_protocol', 'standard')
+      ->set('smtp_autotls', FALSE)
+      ->save();
+
+    $object = \Drupal::service('smtp.connection_tester');
+    $start = microtime(TRUE);
+    $this->assertFalse($object->testConnection());
+    $elapsed = microtime(TRUE) - $start;
+    fclose($server);
+
+    $this->assertLessThan(15, $elapsed, 'The connection test gave up within its timeout.');
+    $output = $object->hookRequirements('runtime');
+    $this->assertSame(ConnectionTester::REQUIREMENT_ERROR, $output['smtp_connection']['severity']);
+  }
+
+  /**
    * Provider for testHookRequirements().
    */
-  public function providerHookRequirements() {
+  public static function providerHookRequirements() {
     return [
       [
         'message' => 'SMTP on, working.',
-        '$smtp_on' => TRUE,
+        'smtp_on' => TRUE,
         'result' => TRUE,
         'exception' => '',
         'expected' => [
@@ -78,7 +123,7 @@ class ConnectionTesterTest extends KernelTestBase {
       ],
       [
         'message' => 'SMTP on, result FALSE.',
-        '$smtp_on' => TRUE,
+        'smtp_on' => TRUE,
         'result' => FALSE,
         'exception' => '',
         'expected' => [
@@ -91,7 +136,7 @@ class ConnectionTesterTest extends KernelTestBase {
       ],
       [
         'message' => 'SMTP on, PHPMailerException.',
-        '$smtp_on' => TRUE,
+        'smtp_on' => TRUE,
         'result' => FALSE,
         'exception' => PHPMailerException::class,
         'expected' => [
@@ -104,7 +149,7 @@ class ConnectionTesterTest extends KernelTestBase {
       ],
       [
         'message' => 'SMTP on, Exception.',
-        '$smtp_on' => TRUE,
+        'smtp_on' => TRUE,
         'result' => FALSE,
         'exception' => \Exception::class,
         'expected' => [
@@ -117,7 +162,7 @@ class ConnectionTesterTest extends KernelTestBase {
       ],
       [
         'message' => 'SMTP off.',
-        '$smtp_on' => FALSE,
+        'smtp_on' => FALSE,
         'result' => FALSE,
         'exception' => '',
         'expected' => [
@@ -134,15 +179,30 @@ class ConnectionTesterTest extends KernelTestBase {
   /**
    * Create a mock PHPMailer class for testing the exceptions.
    *
-   * @param $result
+   * @param bool $result
    *   Expected Result.
-   * @param $exception
+   * @param string $exception
    *   Exception passed in.
    *
-   * @return \PHPMailer\PHPMailer\PHPMailer|__anonymous@4029
+   * @return \PHPMailer\PHPMailer\PHPMailer
+   *   The PHPMailer library.
    */
   private function getMockMailer($result, $exception) {
+
     $class = new class($result, $exception) extends PHPMailer {
+      /**
+       * The result.
+       *
+       * @var bool
+       */
+      protected $result;
+
+      /**
+       * The exception.
+       *
+       * @var string
+       */
+      protected $exception;
 
       public function __construct($result, $exception) {
         $this->result = $result;
@@ -159,6 +219,7 @@ class ConnectionTesterTest extends KernelTestBase {
         }
         return $this->result;
       }
+
     };
     return $class;
   }

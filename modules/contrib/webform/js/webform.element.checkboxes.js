@@ -3,10 +3,7 @@
  * JavaScript behaviors for checkboxes.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Adds check all or none checkboxes support.
    *
@@ -15,9 +12,8 @@
    * @see https://www.drupal.org/project/webform/issues/3068998
    */
   Drupal.behaviors.webformCheckboxesAllorNone = {
-    attach: function (context) {
-      $('[data-options-all], [data-options-none]', context)
-        .once('webform-checkboxes-all-or-none')
+    attach(context) {
+      $(once('webform-checkboxes-all-or-none', '[data-options-all], [data-options-none]', context))
         .each(function () {
           var $element = $(this);
 
@@ -115,4 +111,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

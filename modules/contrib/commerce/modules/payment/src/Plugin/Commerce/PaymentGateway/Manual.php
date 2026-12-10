@@ -200,7 +200,7 @@ class Manual extends PaymentGatewayBase implements ManualPaymentGatewayInterface
   /**
    * {@inheritdoc}
    */
-  public function receivePayment(PaymentInterface $payment, Price $amount = NULL) {
+  public function receivePayment(PaymentInterface $payment, ?Price $amount = NULL) {
     $this->assertPaymentState($payment, ['pending']);
 
     // If not specified, use the entire amount.
@@ -223,7 +223,7 @@ class Manual extends PaymentGatewayBase implements ManualPaymentGatewayInterface
   /**
    * {@inheritdoc}
    */
-  public function refundPayment(PaymentInterface $payment, Price $amount = NULL) {
+  public function refundPayment(PaymentInterface $payment, ?Price $amount = NULL) {
     $this->assertPaymentState($payment, ['completed', 'partially_refunded']);
     // If not specified, refund the entire amount.
     $amount = $amount ?: $payment->getAmount();

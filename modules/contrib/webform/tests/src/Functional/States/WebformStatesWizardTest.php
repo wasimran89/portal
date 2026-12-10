@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\Functional\States;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for webform states wizard server.
@@ -24,7 +24,7 @@ class WebformStatesWizardTest extends WebformBrowserTestBase {
   /**
    * Tests webform submission conditions (#states) validator wizard cross-page conditions.
    */
-  public function testFormStatesValidatorWizard() {
+  public function testFormStatesValidatorWizard(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('test_states_server_wizard');

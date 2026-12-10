@@ -1,14 +1,37 @@
 <?php
+
 /**
  * @file
  * Holds installation hooks for Real AES.
  */
 
+use Drupal\Core\Extension\InstallRequirementsInterface;
+use Drupal\Core\Extension\Requirement\RequirementSeverity;
+use Drupal\Core\Hook\Attribute\LegacyRequirementsHook;
+
 /**
  * Implements hook_requirements().
+ *
+ * Provides the Defuse library check for Drupal versions before 11.2.
+ *
+ * @todo Remove this when Drupal 11.4+ is the minimum supported version.
  */
+#[LegacyRequirementsHook]
 function real_aes_requirements($phase) {
+  // Drupal 11.2 invokes both APIs but does not recognize the legacy attribute.
+  // So ignore this on 11.2 (but let it run on < 11.2).
+  if (interface_exists(InstallRequirementsInterface::class)) {
+    return [];
+  }
+
   $requirements = [];
+
+  $requirement_ok = class_exists(RequirementSeverity::class)
+    ? RequirementSeverity::OK
+    : constant('REQUIREMENT_OK');
+  $requirement_error = class_exists(RequirementSeverity::class)
+    ? RequirementSeverity::Error
+    : constant('REQUIREMENT_ERROR');
 
   $requirements['real_aes_library'] = [
     'title' => t('Defuse PHP-Encryption library'),
@@ -16,12 +39,12 @@ function real_aes_requirements($phase) {
 
   if (class_exists('\Defuse\Crypto\Crypto')) {
     $requirements['real_aes_library']['value'] = t('Installed');
-    $requirements['real_aes_library']['severity'] = REQUIREMENT_OK;
+    $requirements['real_aes_library']['severity'] = $requirement_ok;
   }
   else {
     $requirements['real_aes_library']['value'] = t('Not Installed');
-    $requirements['real_aes_library']['severity'] = REQUIREMENT_ERROR;
-    $requirements['real_aes_library']['description'] = t('Please install the Defuse PHP-encryption library via Composer. See README.txt');
+    $requirements['real_aes_library']['severity'] = $requirement_error;
+    $requirements['real_aes_library']['description'] = t('Please install the Defuse PHP-encryption library via Composer. See README.md.');
   }
 
   return $requirements;

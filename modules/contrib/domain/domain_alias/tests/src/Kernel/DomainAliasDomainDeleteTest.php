@@ -4,12 +4,16 @@ namespace Drupal\Tests\domain_alias\Kernel;
 
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\Tests\domain_alias\Traits\DomainAliasTestTrait;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests that aliases are deleted on domain delete.
  *
  * @group domain_alias
  */
+#[Group('domain_alias')]
+#[RunTestsInSeparateProcesses]
 class DomainAliasDomainDeleteTest extends DomainTestBase {
 
   use DomainAliasTestTrait;
@@ -59,6 +63,7 @@ class DomainAliasDomainDeleteTest extends DomainTestBase {
 
     // Create an alias.
     $id = $domain = NULL;
+    // @phpstan-ignore-next-line
     foreach ($domains as $id => $domain) {
       $values = [
         'domain_id' => $domain->id(),

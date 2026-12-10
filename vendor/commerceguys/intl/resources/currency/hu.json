@@ -50,12 +50,6 @@
 	"BTN": {
 		"name": "bhutáni ngultrum"
 	},
-	"BGN": {
-		"name": "bolgár új leva"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "bolíviai boliviano"
 	},
@@ -168,10 +162,7 @@
 		"name": "haiti gourde"
 	},
 	"HNL": {
-		"name": "hodurasi lempira"
-	},
-	"ANG": {
-		"name": "holland antilláki forint"
+		"name": "hondurasi lempira"
 	},
 	"HKD": {
 		"name": "hongkongi dollár"
@@ -186,7 +177,7 @@
 		"name": "iraki dínár"
 	},
 	"IRR": {
-		"name": "iráni rial"
+		"name": "iráni riál"
 	},
 	"ISK": {
 		"name": "izlandi korona"
@@ -202,7 +193,7 @@
 		"symbol": "¥"
 	},
 	"YER": {
-		"name": "jemeni rial"
+		"name": "jemeni riál"
 	},
 	"JOD": {
 		"name": "jordániai dínár"
@@ -216,8 +207,12 @@
 	"CAD": {
 		"name": "kanadai dollár"
 	},
+	"XCG": {
+		"name": "karibi forint",
+		"symbol": "Cg."
+	},
 	"QAR": {
-		"name": "katari rial"
+		"name": "katari riál"
 	},
 	"KZT": {
 		"name": "kazahsztáni tenge"
@@ -239,9 +234,6 @@
 	},
 	"CDF": {
 		"name": "kongói frank"
-	},
-	"CUC": {
-		"name": "kubai konvertibilis peso"
 	},
 	"CUP": {
 		"name": "kubai peso"
@@ -268,7 +260,7 @@
 		"name": "líbiai dínár"
 	},
 	"MKD": {
-		"name": "macedon dínár"
+		"name": "macedón dénár"
 	},
 	"MGA": {
 		"name": "madagaszkári ariary"
@@ -332,7 +324,7 @@
 		"name": "nyugat-szamoai tala"
 	},
 	"OMR": {
-		"name": "ománi rial"
+		"name": "ománi riál"
 	},
 	"RUB": {
 		"name": "orosz rubel"
@@ -373,11 +365,8 @@
 	"SCR": {
 		"name": "seychelle-szigeteki rúpia"
 	},
-	"SLL": {
-		"name": "Sierra Leone-i leone"
-	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
+		"name": "Sierra Leone-i leone"
 	},
 	"LKR": {
 		"name": "Srí Lanka-i rúpia"
@@ -392,13 +381,13 @@
 		"name": "svéd korona"
 	},
 	"SAR": {
-		"name": "szaúdi riyal"
+		"name": "szaúdi riál"
 	},
 	"SHP": {
 		"name": "Szent Ilona-i font"
 	},
 	"RSD": {
-		"name": "szerb dínár"
+		"name": "szerb dinár"
 	},
 	"SGD": {
 		"name": "szingapúri dollár"
@@ -452,16 +441,13 @@
 		"name": "ukrán hrivnya"
 	},
 	"UYU": {
-		"name": "uruguay-i peso"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
+		"name": "uruguayi peso"
 	},
 	"USD": {
 		"name": "USA-dollár"
 	},
 	"UZS": {
-		"name": "üzbegisztáni szum"
+		"name": "üzbegisztáni szom"
 	},
 	"VUV": {
 		"name": "vanuatui vatu"
@@ -475,8 +461,8 @@
 	"ZMW": {
 		"name": "zambiai kwacha"
 	},
-	"ZWL": {
-		"name": "Zimbabwei dollár (2009)"
+	"ZWG": {
+		"name": "zimbabwei arany"
 	},
 	"CVE": {
 		"name": "Zöld-foki escudo"

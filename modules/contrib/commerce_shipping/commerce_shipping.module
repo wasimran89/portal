@@ -5,15 +5,10 @@
  * Provides core shipping functionality.
  */
 
-use Drupal\commerce\PurchasableEntityInterface;
-use Drupal\commerce_order\Entity\OrderInterface;
-use Drupal\commerce_order\Entity\OrderType;
-use Drupal\commerce_shipping\Entity\ShipmentType;
-use Drupal\entity\BundleFieldDefinition;
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
-use Drupal\Core\Entity\Display\EntityFormDisplayInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Field\FieldItemListInterface;
@@ -21,6 +16,11 @@ use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Url;
+use Drupal\commerce\PurchasableEntityInterface;
+use Drupal\commerce_order\Entity\OrderInterface;
+use Drupal\commerce_order\Entity\OrderType;
+use Drupal\commerce_shipping\Entity\ShipmentType;
+use Drupal\entity\BundleFieldDefinition;
 
 /**
  * Implements hook_commerce_entity_trait_info_alter().
@@ -108,9 +108,9 @@ function commerce_shipping_entity_form_display_alter(EntityFormDisplayInterface 
 }
 
 /**
- * Implements hook_field_widget_form_alter().
+ * Implements hook_field_widget_single_element_form_alter().
  */
-function commerce_shipping_field_widget_form_alter(&$element, FormStateInterface $form_state, $context) {
+function commerce_shipping_field_widget_single_element_form_alter(array &$element, FormStateInterface $form_state, array $context) {
   /** @var \Drupal\Core\Field\BaseFieldDefinition $field_definition */
   $field_definition = $context['items']->getFieldDefinition();
   $field_name = $field_definition->getName();
@@ -324,6 +324,18 @@ function commerce_shipping_theme() {
         'tracking_code' => NULL,
       ],
     ],
+    'commerce_shipping_resources' => [
+      'variables' => [],
+    ],
+    'commerce_shipping_resources_installed' => [
+      'variables' => [],
+    ],
+    'commerce_shipping_rates_empty' => [
+      'variables' => [
+        'attributes' => [],
+        'shipment' => NULL,
+      ],
+    ],
   ];
 }
 
@@ -358,7 +370,24 @@ function template_preprocess_commerce_shipment(array &$variables) {
 /**
  * Implements hook_entity_field_access().
  */
-function commerce_shipping_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, FieldItemListInterface $items = NULL) {
+function commerce_shipping_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
+  // Only users who can update orders through their permissions can change
+  // which shipments an order references. Customers can be granted "update"
+  // access to their own cart (by commerce_cart), which must not allow them
+  // to reference other shipments.
+  if ($operation === 'edit' && $field_definition->getTargetEntityTypeId() === 'commerce_order' && $field_definition->getName() === 'shipments') {
+    $permissions = ['administer commerce_order'];
+    $order = $items ? $items->getEntity() : NULL;
+    $order_type_id = $order ? $order->bundle() : $field_definition->getTargetBundle();
+    if ($order_type_id) {
+      $permissions[] = "update $order_type_id commerce_order";
+      // Allow setting the shipments of new orders (e.g. in the admin UI).
+      if ($order && $order->isNew()) {
+        $permissions[] = "create $order_type_id commerce_order";
+      }
+    }
+    return AccessResult::forbiddenIf(!array_filter($permissions, [$account, 'hasPermission']))->cachePerPermissions();
+  }
   if (!\Drupal::moduleHandler()->moduleExists('jsonapi')) {
     return AccessResult::neutral();
   }

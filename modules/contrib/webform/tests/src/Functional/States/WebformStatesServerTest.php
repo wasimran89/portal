@@ -4,9 +4,9 @@ namespace Drupal\Tests\webform\Functional\States;
 
 use Drupal\Component\Utility\Crypt;
 use Drupal\Tests\TestFileCreationTrait;
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Element\WebformOtherBase;
 use Drupal\webform\Entity\Webform;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for webform submission conditions (#states) validator.
@@ -40,12 +40,12 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['filter', 'file', 'webform'];
+  protected static $modules = ['file', 'webform'];
 
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
 
     // Create filters.
@@ -57,7 +57,7 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
   /**
    * Tests webform submission conditions (#states) validator required.
    */
-  public function testFormStatesValidatorRequired() {
+  public function testFormStatesValidatorRequired(): void {
     $assert_session = $this->assertSession();
 
     /* ********************************************************************** */
@@ -173,6 +173,9 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
     /* ********************************************************************** */
 
     // Check required text_format.
+    \Drupal::configFactory()->getEditable('webform.settings')
+      ->set('text_format.allowed_formats', ['basic_html', 'full_html'])
+      ->save();
     $edit = [
       'text_format_trigger[format]' => 'full_html',
     ];
@@ -410,7 +413,7 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
     $assert_session->responseContains('dependent_not_between field is required.');
 
     /* ********************************************************************** */
-    // multiple element.
+    // Multiple element.
     /* ********************************************************************** */
 
     $webform = Webform::load('test_states_server_multiple');
@@ -424,7 +427,7 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
     $assert_session->responseContains('textfield_multiple field is required.');
 
     /* ********************************************************************** */
-    // composite element.
+    // Composite element.
     /* ********************************************************************** */
 
     $webform = Webform::load('test_states_server_comp');
@@ -469,7 +472,7 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
     $assert_session->responseContains('textfield_dependent_required field is required.');
 
     /* ********************************************************************** */
-    // likert element.
+    // Likert element.
     /* ********************************************************************** */
 
     $webform = Webform::load('test_states_server_likert');
@@ -489,7 +492,7 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
     $assert_session->responseNotContains('q2 field is required.');
 
     /* ********************************************************************** */
-    // nested containers.
+    // Nested containers.
     /* ********************************************************************** */
 
     $webform = Webform::load('test_states_server_containers');
@@ -535,7 +538,7 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
     $assert_session->responseContains('visible_slide_custom_textfield field is required.');
 
     /* ********************************************************************** */
-    // nested conditions.
+    // Nested conditions.
     /* ********************************************************************** */
 
     $webform = Webform::load('test_states_server_nested');
@@ -568,7 +571,12 @@ class WebformStatesServerTest extends WebformBrowserTestBase {
     $this->submitForm($edit, 'Next >');
     $assert_session->responseNotContains('<input data-drupal-selector="edit-page-2-target" type="text" id="edit-page-2-target" name="page_2_target" value="" size="60" maxlength="255" class="form-text" />');
     $assert_session->responseContains('<label for="edit-page-2-target" class="js-form-required form-required">page_2_target: [a and b] or c = required</label>');
-    $assert_session->responseContains('<input data-drupal-selector="edit-page-2-target" type="text" id="edit-page-2-target" name="page_2_target" value="" size="60" maxlength="255" class="form-text required" required="required" aria-required="true" />');
+    if (version_compare(\Drupal::VERSION, '11', '<')) {
+      $assert_session->responseContains('<input data-drupal-selector="edit-page-2-target" type="text" id="edit-page-2-target" name="page_2_target" value="" size="60" maxlength="255" class="form-text required" required="required" aria-required="true" />');
+    }
+    else {
+      $assert_session->responseContains('<input data-drupal-selector="edit-page-2-target" type="text" id="edit-page-2-target" name="page_2_target" value="" size="60" maxlength="255" class="form-text required" required="required" />');
+    }
 
     /* ********************************************************************** */
     // test_states_crosspage.

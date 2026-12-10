@@ -2,8 +2,9 @@
 
 namespace Drupal\Tests\physical\Unit;
 
-use Drupal\physical\Weight;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
+use Drupal\physical\Weight;
 
 /**
  * Tests the weight class.
@@ -11,6 +12,7 @@ use Drupal\Tests\UnitTestCase;
  * @coversDefaultClass \Drupal\physical\Weight
  * @group physical
  */
+#[Group('physical')]
 class WeightTest extends UnitTestCase {
 
   /**
@@ -18,7 +20,7 @@ class WeightTest extends UnitTestCase {
    *
    * @var \Drupal\physical\Weight
    */
-  protected $weight;
+  protected Weight $weight;
 
   /**
    * {@inheritdoc}
@@ -47,6 +49,7 @@ class WeightTest extends UnitTestCase {
     $this->assertEquals(new Weight('5000', 'g'), $this->weight->convert('g')->round());
     $this->assertEquals(new Weight('176.370', 'oz'), $this->weight->convert('oz')->round(3));
     $this->assertEquals(new Weight('11.023', 'lb'), $this->weight->convert('lb')->round(3));
+    $this->assertEquals(new Weight('25000', 'ct'), $this->weight->convert('ct')->round());
   }
 
 }

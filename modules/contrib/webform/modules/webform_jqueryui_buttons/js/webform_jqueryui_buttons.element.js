@@ -3,10 +3,7 @@
  * JavaScript behaviors for jQuery UI buttons (checkboxradio) element integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.buttons = Drupal.webform.buttons || {};
   Drupal.webform.buttons.selector = Drupal.webform.buttons.selector || [
@@ -22,8 +19,8 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformButtons = {
-    attach: function (context) {
-      $(context).find(Drupal.webform.buttons.selector).once('webform-buttons').each(function () {
+    attach(context) {
+      $(once('webform-buttons', Drupal.webform.buttons.selector, context)).each(function () {
         var $buttons = $(this);
 
         // Remove classes around radios and labels and move to main element.
@@ -64,4 +61,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

@@ -2,8 +2,9 @@
 
 namespace Drupal\Tests\physical\Unit;
 
-use Drupal\physical\Area;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
+use Drupal\physical\Area;
 
 /**
  * Tests the area class.
@@ -11,6 +12,7 @@ use Drupal\Tests\UnitTestCase;
  * @coversDefaultClass \Drupal\physical\Area
  * @group physical
  */
+#[Group('physical')]
 class AreaTest extends UnitTestCase {
 
   /**
@@ -18,7 +20,7 @@ class AreaTest extends UnitTestCase {
    *
    * @var \Drupal\physical\Area
    */
-  protected $area;
+  protected Area $area;
 
   /**
    * {@inheritdoc}

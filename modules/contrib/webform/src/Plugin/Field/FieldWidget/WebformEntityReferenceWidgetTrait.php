@@ -147,10 +147,9 @@ trait WebformEntityReferenceWidgetTrait {
     ];
 
     $element['settings']['scheduled'] = [
-      '#type' => 'item',
+      '#type' => 'fieldgroup',
       '#title' => $element['target_id']['#title'],
       '#title_display' => 'invisible',
-      '#input' => FALSE,
       '#states' => [
         'visible' => [
           'input[name="' . $field_input_name . '[settings][status]"]' => ['value' => WebformInterface::STATUS_SCHEDULED],
@@ -211,7 +210,7 @@ trait WebformEntityReferenceWidgetTrait {
         $token_types[] = 'paragraph';
         $default_data_example[] = '';
         $default_data_example[] = '# ' . $this->t('You can also use paragraphs tokens.');
-        $default_data_example[] = "some_value: '[paragraph:some_value:clear]";
+        $default_data_example[] = "some_value: '[paragraph:some_value:clear]'";
       }
       $element['settings']['default_data'] = [
         '#type' => 'webform_codemirror',

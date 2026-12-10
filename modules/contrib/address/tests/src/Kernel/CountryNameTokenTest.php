@@ -12,6 +12,9 @@ use Drupal\node\Entity\NodeType;
 use Drupal\Tests\taxonomy\Traits\TaxonomyTestTrait;
 use Drupal\Tests\token\Functional\TokenTestTrait;
 
+// cspell:ignore Ahuachapán Canillo Creu Frankreich Issoire Staaten Tombe
+// cspell:ignore Vereinigte
+
 /**
  * Tests the country name token.
  *
@@ -29,6 +32,13 @@ class CountryNameTokenTest extends KernelTestBase {
    * @var \Drupal\filter\FilterFormatInterface
    */
   protected $testFormat;
+
+  /**
+   * A field.
+   *
+   * @var \Drupal\field\Entity\FieldConfig
+   */
+  protected $field;
 
   /**
    * Vocabulary for testing chained token support.

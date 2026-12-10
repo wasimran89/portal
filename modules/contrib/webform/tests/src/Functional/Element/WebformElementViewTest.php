@@ -14,7 +14,7 @@ class WebformElementViewTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_ui', 'views', 'views_ui'];
+  protected static $modules = ['webform', 'webform_ui', 'views', 'views_ui'];
 
   /**
    * Webforms to load.
@@ -26,7 +26,7 @@ class WebformElementViewTest extends WebformElementBrowserTestBase {
   /**
    * Test view element.
    */
-  public function testView() {
+  public function testView(): void {
     $assert_session = $this->assertSession();
 
     // Check that embedded view is render.

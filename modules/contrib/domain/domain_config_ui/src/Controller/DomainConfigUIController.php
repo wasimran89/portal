@@ -3,82 +3,116 @@
 namespace Drupal\domain_config_ui\Controller;
 
 use Drupal\Component\Utility\Html;
+use Drupal\Core\Config\CachedStorage;
+use Drupal\Core\Config\ConfigFactoryInterface;
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Language\LanguageManagerInterface;
+use Drupal\Core\Messenger\MessengerInterface;
+use Drupal\Core\Path\PathMatcherInterface;
 use Drupal\Core\Url;
-use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\domain\Controller\DomainControllerBase;
+use Drupal\domain_config\Config\DomainConfigCollectionUtils;
+use Drupal\domain_config_ui\DomainConfigUIManager;
 use Drupal\domain_config_ui\DomainConfigUITrait;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\HttpFoundation\RedirectResponse;
+use Symfony\Component\HttpFoundation\RequestStack;
 
 /**
  * Controller routines for AJAX callbacks for domain actions.
  */
-class DomainConfigUIController {
+class DomainConfigUIController extends DomainControllerBase {
 
   use DomainConfigUITrait;
-  use StringTranslationTrait;
+
+  public function __construct(
+    protected EntityTypeManagerInterface $entityTypeManager,
+    protected ConfigFactoryInterface $configFactory,
+    protected CachedStorage $configStorage,
+    protected MessengerInterface $messenger,
+    protected PathMatcherInterface $pathMatcher,
+    protected RequestStack $requestStack,
+    protected DomainConfigUIManager $domainConfigUiManager,
+    protected LanguageManagerInterface $languageManager,
+  ) {
+    parent::__construct($this->entityTypeManager);
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container) {
+    return new static(
+      $container->get('entity_type.manager'),
+      $container->get('config.factory'),
+      $container->get('config.storage'),
+      $container->get('messenger'),
+      $container->get('path.matcher'),
+      $container->get('request_stack'),
+      $container->get('domain_config_ui.manager'),
+      $container->get('language_manager'),
+    );
+  }
 
   /**
    * Handles AJAX operations to add/remove configuration forms.
    *
-   * @param string $route_name
-   *   The route from which the AJAX request was triggered.
    * @param string $op
-   *   The operation being performed, either 'enable' to enable the form,
-   *   'disable' to disable the domain form, or 'remove' to disable the form
-   *   and remove its stored configurations.
+   *   The operation being performed, either 'enable' to enable the
+   *   configuration, 'disable' to disable the domain configuration, or 'remove'
+   *   to disable the configuration and remove its stored data.
+   * @param string $domain_id
+   *   The domain id.
+   * @param string $config_names
+   *   The configuration name.
    *
    * @return \Symfony\Component\HttpFoundation\RedirectResponse
    *   A redirect response to redirect back to the calling form.
    *   Supported by the UrlGeneratorTrait.
    */
-  public function ajaxOperation($route_name, $op) {
-    $success = FALSE;
-    $message = '';
-    // Get the query string for the return URL.
-    $query = \Drupal::requestStack()->getCurrentRequest()->getQueryString();
-    $params = [];
-    $parts = explode('&', $query);
-    foreach ($parts as $part) {
-      $element = explode('=', $part);
-      if ($element[0] !== 'token') {
-        $params[$element[0]] = $element[1];
-      }
-    }
-    $url = Url::fromRoute($route_name, $params);
+  public function ajaxOperation($op, $domain_id, $config_names) {
 
-    // Get current module settings.
-    $config = \Drupal::configFactory()->getEditable('domain_config_ui.settings');
-    $path_pages = $this->standardizePaths($config->get('path_pages'));
-    $new_path = '/' . $url->getInternalPath();
+    $valid_request = !empty($domain_id) && !empty($config_names)
+      && $this->domainConfigUiManager->getActiveDomainId() === $domain_id;
 
-    if (!$url->isExternal() && $url->access()) {
+    if ($valid_request) {
+
+      $success = FALSE;
+      $message = '';
+
+      $config_names_array = explode(',', $config_names);
+
       switch ($op) {
         case 'enable':
-          // Check to see if we already registered this form.
-          if (!$exists = \Drupal::service('path.matcher')->matchPath($new_path, $path_pages)) {
-            $this->addPath($new_path);
+          $success = $this->domainConfigUiManager->addConfigurationsToDomain($domain_id, $config_names_array);
+          if ($success) {
             $message = $this->t('Form added to domain configuration interface.');
-            $success = TRUE;
           }
           break;
 
-        case 'disable':
-          if ($exists = \Drupal::service('path.matcher')->matchPath($new_path, $path_pages)) {
-            $this->removePath($new_path);
+        case 'remove':
+          $success = $this->domainConfigUiManager->removeConfigurationsFromDomain($domain_id, $config_names_array);
+          if ($success) {
             $message = $this->t('Form removed from domain configuration interface.');
-            $success = TRUE;
           }
           break;
       }
-    }
-    // Set a message.
-    if ($success) {
-      \Drupal::messenger()->addMessage($message);
+
+      // Set a message.
+      if ($success) {
+        $this->messenger->addMessage($message);
+      }
+      else {
+        $this->messenger->addError($this->t('The operation failed.'));
+      }
     }
     else {
-      \Drupal::messenger()->addError($this->t('The operation failed.'));
+      $this->messenger->addError($this->t('Bad request.'));
     }
+
     // Return to the invoking page.
-    return new RedirectResponse($url->toString(), 302);
+    $query = $this->requestStack->getCurrentRequest()->query;
+    return new RedirectResponse($query->get('destination'), 302);
   }
 
   /**
@@ -86,39 +120,73 @@ class DomainConfigUIController {
    */
   public function overview() {
     $elements = [];
-    $page['table'] = [
-      '#type' => 'table',
-      '#header' => [
-        'name' => t('Configuration key'),
-        'item' => t('Item'),
-        'domain' => t('Domain'),
-        'language' => t('Language'),
-        'actions' => t('Actions'),
+    $page = [
+      'table' => [
+        '#type' => 'table',
+        '#header' => [
+          'name' => t('Configuration key'),
+          'domain' => t('Domain'),
+          'domain_id' => t('Domain ID'),
+          'languages' => t('Languages'),
+          'actions' => t('Actions'),
+        ],
       ],
     ];
-    // @TODO: inject services.
-    $storage = \Drupal::service('config.storage');
-    foreach ($storage->listAll('domain.config') as $name) {
-      $elements[] = $this->deriveElements($name);
+    $languages = $this->languageManager->getLanguages();
+    $domains = $this->domainStorage->loadMultipleSorted();
+    foreach ($domains as $domain) {
+      $domain_collection = $this->configStorage->createCollection(
+        DomainConfigCollectionUtils::createDomainConfigCollectionName($domain->id()));
+      $domain_configs = $domain_collection->listAll();
+      foreach ($domain_configs as $config_name) {
+        $conf_languages = [];
+        foreach ($languages as $language) {
+          $lang_collection = $this->configStorage->createCollection(
+            DomainConfigCollectionUtils::createDomainLanguageConfigCollectionName($domain->id(), $language->getId()));
+          if ($lang_collection->exists($config_name)) {
+            $conf_languages[] = $language->getName();
+          }
+        }
+        $elements[] = [
+          'domain' => $domain->label(),
+          'domain_id' => $domain->id(),
+          'language' => implode(', ', $conf_languages),
+          'name' => $config_name,
+        ];
+      }
     }
     // Sort the items.
-    if (!empty($elements)) {
+    if ($elements !== []) {
       uasort($elements, [$this, 'sortItems']);
       foreach ($elements as $element) {
         $operations = [
           'inspect' => [
-            'url' => Url::fromRoute('domain_config_ui.inspect', ['config_name' => $element['name']]),
+            'url' => Url::fromRoute(
+              'domain_config_ui.inspect',
+              [
+                'config_name' => $element['name'],
+                'domain_id' => $element['domain_id'],
+                'destination' => $this->requestStack->getCurrentRequest()->getRequestUri(),
+              ]
+            ),
             'title' => $this->t('Inspect'),
           ],
           'delete' => [
-            'url' => Url::fromRoute('domain_config_ui.delete', ['config_name' => $element['name']]),
+            'url' => Url::fromRoute(
+              'domain_config_ui.delete',
+              [
+                'config_names' => $element['name'],
+                'domain_id' => $element['domain_id'],
+                'destination' => $this->requestStack->getCurrentRequest()->getRequestUri(),
+              ]
+            ),
             'title' => $this->t('Delete'),
           ],
         ];
         $page['table'][] = [
           'name' => ['#markup' => $element['name']],
-          'item' => ['#markup' => $element['item']],
           'domain' => ['#markup' => $element['domain']],
+          'domain_id' => ['#markup' => $element['domain_id']],
           'language' => ['#markup' => $element['language']],
           'actions' => ['#type' => 'operations', '#links' => $operations],
         ];
@@ -135,83 +203,41 @@ class DomainConfigUIController {
   /**
    * Controller for inspecting configuration.
    *
+   * @param string $domain_id
+   *   The domain id of config object being inspected.
    * @param string $config_name
    *   The domain config object being inspected.
    */
-  public function inspectConfig($config_name = NULL) {
-    if (empty($config_name)) {
+  public function inspectConfig($domain_id = NULL, $config_name = NULL) {
+    if (is_null($config_name) || is_null($domain_id)) {
       $url = Url::fromRoute('domain_config_ui.list');
       return new RedirectResponse($url->toString());
     }
-    $elements = $this->deriveElements($config_name);
-    $config = \Drupal::configFactory()->get($config_name)->getRawData();
-    if ($elements['language'] === $this->t('all')->render()) {
-      $language = $this->t('all languages');
-    }
-    else {
-      $language = $this->t('the @language language.', ['@language' => $elements['language']]);
-    }
-    $page['help'] = [
-      '#type' => 'item',
-      '#title' => Html::escape($config_name),
-      '#markup' => $this->t('This configuration is for the %domain domain and
-        applies to %language.', [
-          '%domain' => $elements['domain'],
-          '%language' => $language,
-        ]
-      ),
-      '#prefix' => '<p>',
-      '#suffix' => '</p>',
+    $domain = $this->domainStorage->load($domain_id);
+    $domain_collection = $this->configStorage->createCollection('domain.' . $domain->id());
+    $config = $domain_collection->read($config_name);
+    $page = [
+      'help' => [
+        '#type' => 'item',
+        '#title' => Html::escape($config_name),
+        '#markup' => $this->t('This configuration is for the %domain domain.', [
+          '%domain' => $domain->label(),
+        ]),
+        '#prefix' => '<p>',
+        '#suffix' => '</p>',
+      ],
     ];
     $page['text'] = [
-      '#markup' => $this->printArray($config),
+      '#markup' => self::printArray($config),
     ];
     return $page;
-  }
-
-  /**
-   * Derives the parts of a config object for presentation.
-   *
-   * @param string $name
-   *   A configuration object name.
-   *
-   * @return array
-   *   An array of config values, keyed by name.
-   */
-  public static function deriveElements($name) {
-    $entity_manager = \Drupal::entityTypeManager();
-    $items = explode('.', $name);
-    $elements = [
-      'prefix' => $items[0],
-      'config' => isset($items[1]) && isset($items[2]) ? $items[1] : '',
-      'domain' => isset($items[2]) && isset($items[3]) ? $items[2] : '',
-      'language' => isset($items[3]) && isset($items[4]) && strlen($items[3]) === 2 ? $items[3] : '',
-    ];
-
-    $elements['item'] = trim(str_replace($elements, '', $name), '.');
-
-    if (!empty($elements['domain']) && $domain = $entity_manager->getStorage('domain')->load($elements['domain'])) {
-      $elements['domain'] = $domain->label();
-    }
-
-    if (!$elements['language']) {
-      // Static context requires use of t() here.
-      $elements['language'] = t('all')->render();
-    }
-    elseif ($language = \Drupal::languageManager()->getLanguage($elements['language'])) {
-      $elements['language'] = $language->getName();
-    }
-
-    $elements['name'] = $name;
-
-    return $elements;
   }
 
   /**
    * Sorts items by parent config.
    */
   public function sortItems($a, $b) {
-    return strcmp($a['item'], $b['item']);
+    return strcmp($a['name'], $b['name']);
   }
 
   /**
@@ -240,7 +266,7 @@ class DomainConfigUIController {
         foreach ($val as $k => $v) {
           $list[] = t('<strong>@key</strong> : @value', [
             '@key' => $k,
-            '@value' => self::formatValue($v)
+            '@value' => self::formatValue($v),
           ]);
         }
         $variables = [
@@ -276,9 +302,11 @@ class DomainConfigUIController {
     if (is_scalar($value)) {
       return Html::escape($value);
     }
+    // @phpstan-ignore-next-line
     if (empty($value)) {
       return '<' . t('empty') . '>';
     }
+
     return '<' . gettype($value) . '>';
   }
 

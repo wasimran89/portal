@@ -3,13 +3,18 @@
 namespace Drupal\Tests\domain_access\Functional;
 
 use Drupal\Tests\domain\Functional\DomainTestBase;
+use Drupal\domain_access\DomainAccessManager;
 use Drupal\domain_access\DomainAccessManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the domain access field element.
  *
  * @group domain_access
  */
+#[Group('domain_access')]
+#[RunTestsInSeparateProcesses]
 class DomainAccessElementTest extends DomainTestBase {
 
   /**
@@ -40,8 +45,8 @@ class DomainAccessElementTest extends DomainTestBase {
    */
   public function testDomainAccessElement() {
     foreach (['article', 'test'] as $type) {
-      // TODO: Something new is forcing this line for the 'test' type.
-      domain_access_confirm_fields('node', $type);
+      // @todo Something new is forcing this line for the 'test' type.
+      $this->container->get('domain_access.helper')->confirmFields('node', $type);
       $this->runInstalledTest($type);
     }
   }
@@ -72,7 +77,7 @@ class DomainAccessElementTest extends DomainTestBase {
     foreach ($domains as $domain) {
       $locator = DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD . '[' . $domain->id() . ']';
       $this->findField($locator);
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->checkField($locator);
       }
     }
@@ -92,11 +97,10 @@ class DomainAccessElementTest extends DomainTestBase {
     $nid = $node_type === 'article' ? 1 : 2;
     $node = $storage->load($nid);
     // Check that two values are set.
-    $manager = \Drupal::service('domain_access.manager');
-    $values = $manager->getAccessValues($node);
-    $this->assertTrue(count($values) === 3, 'Node saved with three domain records.');
-    $value = $manager->getAllValue($node);
-    $this->assertTrue(intval($value) === 1, 'Node saved to all affiliates.');
+    $values = DomainAccessManager::getAccessValues($node);
+    $this->assertCount(3, $values, 'Node saved with three domain records.');
+    $value = DomainAccessManager::getAllValue($node);
+    $this->assertTrue($value, 'Node saved to all affiliates.');
 
     // Now login as a user with limited rights.
     $account = $this->drupalCreateUser([
@@ -108,10 +112,10 @@ class DomainAccessElementTest extends DomainTestBase {
     $this->addDomainsToEntity('user', $account->id(), $ids, DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD);
     $user_storage = \Drupal::entityTypeManager()->getStorage('user');
     $user = $user_storage->load($account->id());
-    $values = $manager->getAccessValues($user);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain records.');
-    $value = $manager->getAllValue($user);
-    $this->assertTrue(intval($value) === 0, 'User not saved to all affiliates.');
+    $values = DomainAccessManager::getAccessValues($user);
+    $this->assertCount(2, $values, 'User saved with two domain records.');
+    $value = DomainAccessManager::getAllValue($user);
+    $this->assertFalse($value, 'User not saved to all affiliates.');
 
     $this->drupalLogin($account);
 
@@ -143,11 +147,13 @@ class DomainAccessElementTest extends DomainTestBase {
     // Now, check the node.
     $storage->resetCache([$node->id()]);
     $node = $storage->load($node->id());
+    // Clear the static cache.
+    DomainAccessManager::clearStaticCache($node->id(), $node->getEntityTypeId());
     // Check that two values are set.
-    $values = $manager->getAccessValues($node);
-    $this->assertTrue(count($values) === 2, 'Node saved with two domain records.');
-    $value = $manager->getAllValue($node);
-    $this->assertTrue(intval($value) === 1, 'Node saved to all affiliates.');
+    $values = DomainAccessManager::getAccessValues($node);
+    $this->assertCount(2, $values, 'Node saved with two domain records.');
+    $value = DomainAccessManager::getAllValue($node);
+    $this->assertTrue($value, 'Node saved to all affiliates.');
   }
 
 }

@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\Functional\Handler;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for email webform handler #options mapping functionality.
@@ -22,7 +22,7 @@ class WebformHandlerEmailMappingTest extends WebformBrowserTestBase {
   /**
    * Test email mapping handler.
    */
-  public function testEmailMapping() {
+  public function testEmailMapping(): void {
     $assert_session = $this->assertSession();
 
     $site_name = \Drupal::config('system.site')->get('name');

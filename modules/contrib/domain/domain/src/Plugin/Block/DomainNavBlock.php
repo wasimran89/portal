@@ -3,20 +3,20 @@
 namespace Drupal\domain\Plugin\Block;
 
 use Drupal\Core\Access\AccessResult;
+use Drupal\Core\Block\Attribute\Block;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Link;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
 use Drupal\Core\Url;
-use Drupal\domain\DomainStorageInterface;
 
 /**
  * Provides a block that links to all active domains.
- *
- * @Block(
- *   id = "domain_nav_block",
- *   admin_label = @Translation("Domain navigation")
- * )
  */
+#[Block(
+  id: 'domain_nav_block',
+  admin_label: new TranslatableMarkup('Domain navigation'),
+)]
 class DomainNavBlock extends DomainBlockBase {
 
   /**
@@ -31,9 +31,9 @@ class DomainNavBlock extends DomainBlockBase {
    */
   public function getCacheContexts() {
     // By default, all domain blocks are per-url. This block, though, can be
-    // cached by url.site if we are printing the homepage path, not the request.
+    // cached by domain if we are printing the homepage path, not the request.
     if ($this->getSetting('link_options') === 'home') {
-      return ['url.site'];
+      return ['domain'];
     }
     return ['url'];
   }
@@ -43,15 +43,16 @@ class DomainNavBlock extends DomainBlockBase {
    */
   public function blockForm($form, FormStateInterface $form_state) {
     $defaults = $this->defaultConfiguration();
+    $elements = [];
     $elements['link_options'] = [
       '#title' => $this->t('Link paths'),
       '#type' => 'radios',
       '#required' => TRUE,
       '#options' => [
         'active' => $this->t('Link to active url'),
-        'home' => $this->t('Link to site home page')
+        'home' => $this->t('Link to site home page'),
       ],
-      '#default_value' => !empty($this->configuration['link_options']) ? $this->configuration['link_options'] : $defaults['link_options'],
+      '#default_value' => $this->configuration['link_options'] ?? $defaults['link_options'],
       '#description' => $this->t('Determines how links to each domain will be written. Note that some paths may not be accessible on all domains.'),
     ];
     $options = [
@@ -62,19 +63,19 @@ class DomainNavBlock extends DomainBlockBase {
     $elements['link_theme'] = [
       '#type' => 'radios',
       '#title' => t('Link theme'),
-      '#default_value' => !empty($this->configuration['link_theme']) ? $this->configuration['link_theme'] : $defaults['link_theme'],
+      '#default_value' => $this->configuration['link_theme'] ?? $defaults['link_theme'],
       '#options' => $options,
       '#description' => $this->t('Select how to display the block output.'),
     ];
     $options = [
       'name' => $this->t('The domain display name'),
-      'hostname' => $this->t('The raw hostname'),
+      'hostname' => $this->t('The raw hostname (with path prefix if set)'),
       'url' => $this->t('The domain base URL'),
     ];
     $elements['link_label'] = [
       '#type' => 'radios',
       '#title' => $this->t('Link text'),
-      '#default_value' => !empty($this->configuration['link_label']) ? $this->configuration['link_label'] : $defaults['link_label'],
+      '#default_value' => $this->configuration['link_label'] ?? $defaults['link_label'],
       '#options' => $options,
       '#description' => $this->t('Select the text to display for each link.'),
     ];
@@ -85,11 +86,8 @@ class DomainNavBlock extends DomainBlockBase {
    * {@inheritdoc}
    */
   public function blockSubmit($form, FormStateInterface $form_state) {
-    // Process the block's submission handling if no errors occurred only.
-    if (!$form_state->getErrors()) {
-      foreach (array_keys($this->defaultConfiguration()) as $element) {
-        $this->configuration[$element] = $form_state->getValue($element);
-      }
+    foreach (array_keys($this->defaultConfiguration()) as $element) {
+      $this->configuration[$element] = $form_state->getValue($element);
     }
   }
 
@@ -106,14 +104,13 @@ class DomainNavBlock extends DomainBlockBase {
    * Build the output.
    */
   public function build() {
-    $account = \Drupal::currentUser();
+    $build = [];
 
     // Determine the visible domain list.
     $items = [];
     $add_path = ($this->getSetting('link_options') === 'active');
-    $storage = \Drupal::entityTypeManager()->getStorage('domain');
     /** @var \Drupal\domain\DomainInterface $domain */
-    foreach ($storage->loadMultipleSorted() as $domain) {
+    foreach ($this->domainStorage->loadMultipleSorted() as $domain) {
       // Set the URL.
       if ($add_path) {
         $url = Url::fromUri($domain->getUrl());
@@ -125,14 +122,17 @@ class DomainNavBlock extends DomainBlockBase {
       $label = $domain->label();
       if ($this->getSetting('link_label') === 'hostname') {
         $label = $domain->getHostname();
+        if ($domain->getPathPrefix() !== '') {
+          $label .= '/' . $domain->getPathPrefix();
+        }
       }
       elseif ($this->getSetting('link_label') === 'url') {
         $label = $domain->getPath();
       }
       // Handles menu links.
-      if ($domain->status() || $account->hasPermission('access inactive domains')) {
+      if ($domain->status() || $this->currentUser->hasPermission('access inactive domains')) {
         if ($this->getSetting('link_theme') === 'menus') {
-          // @TODO: active trail isn't working properly, likely because this
+          // @todo active trail isn't working properly, likely because this
           // isn't really a menu.
           $items[] = [
             'title' => $label,
@@ -152,6 +152,10 @@ class DomainNavBlock extends DomainBlockBase {
           ];
         }
         else {
+          if ($domain->isActive()) {
+            $url->mergeOptions(['attributes' => ['class' => 'active']]);
+          }
+
           $items[] = ['#markup' => Link::fromTextAndUrl($label, $url)->toString()];
         }
       }

@@ -1,0 +1,5 @@
+commerce_decoupled_checkout.settings:
+  title: 'Decoupled checkout'
+  description: 'Choose which custom order fields can be submitted through the order create endpoint.'
+  route_name: commerce_decoupled_checkout.settings
+  parent: commerce.configuration

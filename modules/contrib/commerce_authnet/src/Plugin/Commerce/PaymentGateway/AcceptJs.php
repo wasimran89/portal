@@ -6,10 +6,8 @@ use CommerceGuys\AuthNet\CreateCustomerPaymentProfileRequest;
 use CommerceGuys\AuthNet\CreateCustomerProfileRequest;
 use CommerceGuys\AuthNet\CreateTransactionRequest;
 use CommerceGuys\AuthNet\DataTypes\BillTo;
-use CommerceGuys\AuthNet\DataTypes\CardholderAuthentication;
 use CommerceGuys\AuthNet\DataTypes\CreditCard as AuthnetCreditCard;
 use CommerceGuys\AuthNet\DataTypes\CreditCard as CreditCardDataType;
-use CommerceGuys\AuthNet\DataTypes\LineItem;
 use CommerceGuys\AuthNet\DataTypes\OpaqueData;
 use CommerceGuys\AuthNet\DataTypes\Order as OrderDataType;
 use CommerceGuys\AuthNet\DataTypes\PaymentProfile;
@@ -18,7 +16,10 @@ use CommerceGuys\AuthNet\DataTypes\ShipTo;
 use CommerceGuys\AuthNet\DataTypes\TransactionRequest;
 use CommerceGuys\AuthNet\UpdateCustomerPaymentProfileRequest;
 use CommerceGuys\AuthNet\UpdateHeldTransactionRequest;
-use Drupal\commerce_order\Entity\OrderInterface;
+use Drupal\commerce_authnet\ErrorHelper;
+use Drupal\commerce_authnet\Event\AuthorizeNetEvents;
+use Drupal\commerce_authnet\Event\PaymentProfileEvent;
+use Drupal\commerce_authnet\Event\TransactionRequestEvent;
 use Drupal\commerce_payment\CreditCard;
 use Drupal\commerce_payment\Entity\PaymentInterface;
 use Drupal\commerce_payment\Entity\PaymentMethodInterface;
@@ -28,10 +29,7 @@ use Drupal\commerce_payment\Exception\InvalidResponseException;
 use Drupal\commerce_payment\Exception\PaymentGatewayException;
 use Drupal\commerce_price\Price;
 use Drupal\Core\Form\FormStateInterface;
-use Lcobucci\JWT\Configuration;
-use Lcobucci\JWT\Signer\Hmac\Sha256;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Validation\Constraint\SignedWith;
+use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
  * Provides the Accept.js payment gateway.
@@ -56,14 +54,26 @@ use Lcobucci\JWT\Validation\Constraint\SignedWith;
 class AcceptJs extends OnsiteBase implements AcceptJsInterface {
 
   /**
+   * The event dispatcher.
+   *
+   * @var \Symfony\Component\EventDispatcher\EventDispatcherInterface
+   */
+  protected $eventDispatcher;
+
+  /**
+   * {@inheritdoc}
+   */
+  public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->eventDispatcher = $container->get('event_dispatcher');
+    return $instance;
+  }
+
+  /**
    * {@inheritdoc}
    */
   public function defaultConfiguration() {
     return [
-      'cca_status' => FALSE,
-      'cca_api_id' => '',
-      'cca_org_unit_id' => '',
-      'cca_api_key' => '',
       'enable_credit_card_icons' => TRUE,
     ] + parent::defaultConfiguration();
   }
@@ -74,69 +84,11 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
   public function buildConfigurationForm(array $form, FormStateInterface $form_state) {
     $form = parent::buildConfigurationForm($form, $form_state);
 
-    $form['cca_status'] = [
-      '#type' => 'checkbox',
-      '#title' => $this->t('Enable Cardinal Cruise Authentication'),
-      '#default_value' => $this->configuration['cca_status'],
-    ];
-
     $form['enable_credit_card_icons'] = [
       '#type' => 'checkbox',
       '#title' => $this->t('Enable Credit Card Icons'),
       '#description' => $this->t('Enabling this setting will display credit card icons in the payment section during checkout.'),
       '#default_value' => $this->configuration['enable_credit_card_icons'],
-    ];
-
-    $form['cca'] = [
-      '#type' => 'fieldset',
-      '#title' => $this->t('Cardinal Cruise Authentication'),
-      '#states' => [
-        'visible' => [
-          'input[name="configuration[authorizenet_acceptjs][cca_status]"]' => [
-            'checked' => TRUE,
-          ],
-        ],
-      ],
-      '#description' => $this->t('In test mode the credentials provided here are not used (but the fields are still required).'),
-    ];
-
-    $form['cca']['cca_api_id'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('API Identifier'),
-      '#default_value' => $this->configuration['cca_api_id'],
-      '#states' => [
-        'required' => [
-          'input[name="configuration[authorizenet_acceptjs][cca_status]"]' => [
-            'checked' => TRUE,
-          ],
-        ],
-      ],
-    ];
-
-    $form['cca']['cca_org_unit_id'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('Org Unit ID'),
-      '#default_value' => $this->configuration['cca_org_unit_id'],
-      '#states' => [
-        'required' => [
-          'input[name="configuration[authorizenet_acceptjs][cca_status]"]' => [
-            'checked' => TRUE,
-          ],
-        ],
-      ],
-    ];
-
-    $form['cca']['cca_api_key'] = [
-      '#type' => 'textfield',
-      '#title' => $this->t('API key'),
-      '#default_value' => $this->configuration['cca_api_key'],
-      '#states' => [
-        'required' => [
-          'input[name="configuration[authorizenet_acceptjs][cca_status]"]' => [
-            'checked' => TRUE,
-          ],
-        ],
-      ],
     ];
 
     return $form;
@@ -150,68 +102,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
 
     if (!$form_state->getErrors()) {
       $values = $form_state->getValue($form['#parents']);
-      $this->configuration['cca_status'] = $values['cca_status'];
       $this->configuration['enable_credit_card_icons'] = $values['enable_credit_card_icons'];
-      $this->configuration['cca_api_id'] = $values['cca']['cca_api_id'];
-      $this->configuration['cca_org_unit_id'] = $values['cca']['cca_org_unit_id'];
-      $this->configuration['cca_api_key'] = $values['cca']['cca_api_key'];
-    }
-  }
-
-  /**
-   * Get the CCA API Identifier.
-   *
-   * @return string
-   *   The CCA API Identifier.
-   */
-  public function getCcaApiId() {
-    if ($this->configuration['cca_status']) {
-      // Test API Id.
-      // @see https://developer.cardinalcommerce.com/try-it-now.shtml
-      if ($this->configuration['mode'] === 'test') {
-        return '582e0a2033fadd1260f990f6';
-      }
-      else {
-        return $this->configuration['cca_api_id'];
-      }
-    }
-  }
-
-  /**
-   * Get the CCA API Identifier.
-   *
-   * @return string
-   *   The CCA API Identifier.
-   */
-  public function getCcaOrgUnitId() {
-    if ($this->configuration['cca_status']) {
-      // Test Org Unit ID.
-      // @see https://developer.cardinalcommerce.com/try-it-now.shtml
-      if ($this->configuration['mode'] === 'test') {
-        return '582be9deda52932a946c45c4';
-      }
-      else {
-        return $this->configuration['cca_org_unit_id'];
-      }
-    }
-  }
-
-  /**
-   * Get the CCA API Key.
-   *
-   * @return string
-   *   The CCA API Key.
-   */
-  public function getCcaApiKey() {
-    if ($this->configuration['cca_status']) {
-      // Test API Key.
-      // @see https://developer.cardinalcommerce.com/try-it-now.shtml
-      if ($this->configuration['mode'] === 'test') {
-        return '754be3dc-10b7-471f-af31-f20ce12b9ec1';
-      }
-      else {
-        return $this->configuration['cca_api_key'];
-      }
     }
   }
 
@@ -219,12 +110,6 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
    * {@inheritDoc}
    */
   public function getJsLibrary() {
-    if ($this->configuration['cca_status']) {
-      if ($this->getMode() === 'test') {
-        return 'commerce_authnet/cardinalcruise-dev';
-      }
-      return 'commerce_authnet/cardinalcruise';
-    }
     return 'commerce_authnet/form-accept';
   }
 
@@ -245,63 +130,20 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
       'amount' => $payment->getAmount()->getNumber(),
     ]);
 
-    $tempstore_3ds = $this->privateTempStore->get('commerce_authnet')->get($payment_method->id());
-    if (!empty($tempstore_3ds)) {
-      // Do not send ECI and CAVV values when reusing a payment method.
-      $payment_storage = $this->entityTypeManager->getStorage('commerce_payment');
-      $payment_method_has_been_used = $payment_storage->getQuery()
-        ->condition('payment_method', $payment_method->id())
-        ->range(0, 1)
-        ->execute();
-      if (!$payment_method_has_been_used) {
-        $cardholder_authentication = new CardholderAuthentication();
-        $cardholder_authentication_empty = TRUE;
-        if (!empty($tempstore_3ds['eci']) && $tempstore_3ds['eci'] != '07') {
-          $cardholder_authentication->authenticationIndicator = $tempstore_3ds['eci'];
-          $cardholder_authentication_empty = FALSE;
-        }
-        if (!empty($tempstore_3ds['cavv'])) {
-          // This is quite undocumented, but seems that cavv needs to be
-          // urlencoded.
-          // @see https://community.developer.authorize.net/t5/Integration-and-Testing/Cardholder-Authentication-extraOptions-invalid-error/td-p/57955
-          $cardholder_authentication->cardholderAuthenticationValue = urlencode($tempstore_3ds['cavv']);
-          $cardholder_authentication_empty = FALSE;
-        }
-        if (!$cardholder_authentication_empty) {
-          $transaction_request->addDataType($cardholder_authentication);
-        }
-      }
-      else {
-        $this->privateTempStore->get('commerce_authnet')->delete($payment_method->id());
-      }
-    }
-
     // @todo update SDK to support data type like this.
     // Initializing the profile to charge and adding it to the transaction.
     $customer_profile_id = $this->getRemoteCustomerId($owner);
     if (empty($customer_profile_id)) {
-      $customer_profile_id = $this->getPaymentMethodCustomerId($payment_method);
+      $customer_profile_id = $this->paymentGatewayUtility->getPaymentMethodCustomerId($payment_method);
     }
-    $payment_profile_id = $this->getRemoteProfileId($payment_method);
+    $payment_profile_id = $this->paymentGatewayUtility->getRemoteProfileId($payment_method);
     $profile_to_charge = new Profile(['customerProfileId' => $customer_profile_id]);
     $profile_to_charge->addData('paymentProfile', ['paymentProfileId' => $payment_profile_id]);
     $transaction_request->addData('profile', $profile_to_charge->toArray());
     $profiles = $order->collectProfiles();
-    if (isset($profiles['shipping']) && !$profiles['shipping']->get('address')->isEmpty()) {
-      /** @var \Drupal\address\Plugin\Field\FieldType\AddressItem $shipping_address */
-      $shipping_address = $profiles['shipping']->get('address')->first();
-      $ship_data = [
-        // @todo how to allow customizing this.
-        'firstName' => $shipping_address->getGivenName(),
-        'lastName' => $shipping_address->getFamilyName(),
-        'address' => substr($shipping_address->getAddressLine1() . ' ' . $shipping_address->getAddressLine2(), 0, 60),
-        'country' => $shipping_address->getCountryCode(),
-        'company' => $shipping_address->getOrganization(),
-        'city' => $shipping_address->getLocality(),
-        'state' => $shipping_address->getAdministrativeArea(),
-        'zip' => $shipping_address->getPostalCode(),
-      ];
-      $transaction_request->addDataType(new ShipTo(array_filter($ship_data)));
+    $shipping_address = isset($profiles['shipping']) ? $this->paymentGatewayUtility->getFormattedAddress($profiles['shipping'], 'shipping') : NULL;
+    if (!empty($shipping_address)) {
+      $transaction_request->addDataType(new ShipTo($shipping_address));
     }
 
     // Adding order information to the transaction.
@@ -311,39 +153,42 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     $transaction_request->addData('customerIP', $order->getIpAddress());
 
     // Adding line items.
-    $line_items = $this->getLineItems($order);
+    $line_items = $this->paymentGatewayUtility->getOrderLineItems($order);
     foreach ($line_items as $line_item) {
       $transaction_request->addLineItem($line_item);
     }
 
     // Adding tax information to the transaction.
-    $transaction_request->addData('tax', $this->getTax($order)->toArray());
-    $transaction_request->addData('shipping', $this->getShipping($order)->toArray());
+    $transaction_request->addData('tax', $this->paymentGatewayUtility->getOrderTax($order)->toArray());
+    $transaction_request->addData('shipping', $this->paymentGatewayUtility->getOrderShipping($order)->toArray());
+
+    $event = new TransactionRequestEvent($order, $transaction_request);
+    $this->eventDispatcher->dispatch($event, AuthorizeNetEvents::CREATE_TRANSACTION_REQUEST);
 
     $request = new CreateTransactionRequest($this->authnetConfiguration, $this->httpClient);
     $request->setTransactionRequest($transaction_request);
     $response = $request->execute();
 
     if ($response->getResultCode() !== 'Ok') {
-      $this->logResponse($response);
+      ErrorHelper::logResponse($response);
       $message = $response->getMessages()[0];
       switch ($message->getCode()) {
         case 'E00040':
           $payment_method->delete();
-          throw new PaymentGatewayException('The provided payment method is no longer valid');
+          throw PaymentGatewayException::createForPayment($payment, 'The provided payment method is no longer valid');
 
         case 'E00042':
           $payment_method->delete();
-          throw new PaymentGatewayException('You cannot add more than 10 payment methods.');
+          throw PaymentGatewayException::createForPayment($payment, 'You cannot add more than 10 payment methods.');
 
         default:
-          throw new PaymentGatewayException($message->getText());
+          throw PaymentGatewayException::createForPayment($payment, $message->getText());
       }
     }
 
     if (!empty($response->getErrors())) {
       $message = $response->getErrors()[0];
-      throw new HardDeclineException($message->getText());
+      throw HardDeclineException::createForPayment($payment, $message->getText());
     }
 
     // Select the next state based on fraud detection results.
@@ -381,7 +226,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
       'authorization_review',
     ]);
     if ($payment->isExpired()) {
-      throw new HardDeclineException('This payment has expired.');
+      throw HardDeclineException::createForPayment($payment, 'This payment has expired.');
     }
 
     $request = new UpdateHeldTransactionRequest($this->authnetConfiguration, $this->httpClient);
@@ -390,9 +235,9 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     $response = $request->execute();
 
     if ($response->getResultCode() !== 'Ok') {
-      $this->logResponse($response);
+      ErrorHelper::logResponse($response);
       $message = $response->getMessages()[0];
-      throw new PaymentGatewayException($message->getText());
+      throw PaymentGatewayException::createForPayment($payment, $message->getText());
     }
 
     $new_state = $payment->getState()
@@ -411,7 +256,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
       'authorization_review',
     ]);
     if ($payment->isExpired()) {
-      throw new HardDeclineException('This payment has expired.');
+      throw HardDeclineException::createForPayment($payment, 'This payment has expired.');
     }
 
     $request = new UpdateHeldTransactionRequest($this->authnetConfiguration, $this->httpClient);
@@ -420,9 +265,9 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     $response = $request->execute();
 
     if ($response->getResultCode() !== 'Ok') {
-      $this->logResponse($response);
+      ErrorHelper::logResponse($response);
       $message = $response->getMessages()[0];
-      throw new PaymentGatewayException($message->getText());
+      throw PaymentGatewayException::createForPayment($payment, $message->getText());
     }
 
     $new_state = $payment->getState()
@@ -434,7 +279,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
   /**
    * {@inheritdoc}
    */
-  public function refundPayment(PaymentInterface $payment, Price $amount = NULL) {
+  public function refundPayment(PaymentInterface $payment, ?Price $amount = NULL) {
     /** @var \Drupal\commerce_payment\Entity\PaymentMethod $payment_method */
     $payment_method = $payment->getPaymentMethod();
     $this->assertPaymentState($payment, ['completed', 'partially_refunded']);
@@ -450,22 +295,10 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     ]);
 
     // Add billing information when available, to satisfy AVS.
-    if ($billing_profile = $payment_method->getBillingProfile()) {
-      /** @var \Drupal\address\AddressInterface $address */
-      $address = $billing_profile->get('address')->first();
-      $bill_to = array_filter([
-        // @todo how to allow customizing this.
-        'firstName' => $address->getGivenName(),
-        'lastName' => $address->getFamilyName(),
-        'company' => $address->getOrganization(),
-        'address' => substr($address->getAddressLine1() . ' ' . $address->getAddressLine2(), 0, 60),
-        'country' => $address->getCountryCode(),
-        'city' => $address->getLocality(),
-        'state' => $address->getAdministrativeArea(),
-        'zip' => $address->getPostalCode(),
-        // @todo support adding phone and fax
-      ]);
-      $transaction_request->addDataType(new BillTo($bill_to));
+    $billing_profile = $payment_method->getBillingProfile();
+    $billing_address = $billing_profile ? $this->paymentGatewayUtility->getFormattedAddress($billing_profile) : NULL;
+    if (!empty($billing_address)) {
+      $transaction_request->addDataType(new BillTo($billing_address));
     }
 
     // Adding order information to the transaction.
@@ -477,13 +310,17 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
       'cardNumber' => $payment_method->card_number->value,
       'expirationDate' => str_pad($payment_method->card_exp_month->value, 2, '0', STR_PAD_LEFT) . str_pad($payment_method->card_exp_year->value, 2, '0', STR_PAD_LEFT),
     ]));
+
+    $event = new TransactionRequestEvent($order, $transaction_request);
+    $this->eventDispatcher->dispatch($event, AuthorizeNetEvents::REFUND_TRANSACTION_REQUEST);
+
     $request->setTransactionRequest($transaction_request);
     $response = $request->execute();
 
     if ($response->getResultCode() !== 'Ok') {
-      $this->logResponse($response);
+      ErrorHelper::logResponse($response);
       $message = $response->getMessages()[0];
-      throw new PaymentGatewayException($message->getText());
+      throw PaymentGatewayException::createForPayment($payment, $message->getText());
     }
 
     $old_refunded_amount = $payment->getRefundedAmount();
@@ -505,35 +342,6 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
    * @todo Needs kernel test
    */
   public function createPaymentMethod(PaymentMethodInterface $payment_method, array $payment_details) {
-    // We don't want 3DS on the user payment method form.
-    if (!empty($this->getConfiguration()['cca_status']) && !empty($payment_details['cca_jwt_token'])) {
-      if (empty($payment_details['cca_jwt_response_token'])) {
-        throw new PaymentGatewayException('Cannot continue when CCA is enabled but not used.');
-      }
-
-      $configuration = Configuration::forSymmetricSigner(
-        new Sha256(),
-        InMemory::plainText($this->getCcaApiKey())
-      );
-      // Set validation constraints.
-      $constraints = [
-        new SignedWith($configuration->signer(), $configuration->signingKey()),
-      ];
-      $configuration->setValidationConstraints(...$constraints);
-
-      $token = $configuration->parser()
-        ->parse($payment_details['cca_jwt_response_token']);
-
-      if (!$configuration->validator()
-        ->validate($token, ...$configuration->validationConstraints())) {
-        throw new PaymentGatewayException('Response CCA JWT is not valid.');
-      }
-      $payload = $token->claims()->get('Payload');
-      if (isset($payload->getValue()->Payment->ExtendedData->SignatureVerification) && $payload->getValue()->Payment->ExtendedData->SignatureVerification === 'N') {
-        throw new PaymentGatewayException('Unsuccessful signature verification.');
-      }
-    }
-
     $required_keys = [
       'data_descriptor', 'data_value',
     ];
@@ -552,17 +360,6 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     $payment_method->setExpiresTime($expires);
 
     $payment_method->save();
-    if (!empty($this->getConfiguration()['cca_status']) && !empty($payment_details['cca_jwt_token'])) {
-      $value = [];
-      if (isset($payload->getValue()->Payment->ExtendedData->CAVV)) {
-        $value['cavv'] = $payload->getValue()->Payment->ExtendedData->CAVV;
-        $this->privateTempStore->get('commerce_authnet')->set($payment_method->id(), $value);
-      }
-      if (isset($payload->getValue()->Payment->ExtendedData->ECIFlag)) {
-        $value['eci'] = $payload->getValue()->Payment->ExtendedData->ECIFlag;
-        $this->privateTempStore->get('commerce_authnet')->set($payment_method->id(), $value);
-      }
-    }
   }
 
   /**
@@ -572,28 +369,21 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     $request = new UpdateCustomerPaymentProfileRequest($this->authnetConfiguration, $this->httpClient);
     $customer_profile_id = $this->getRemoteCustomerId($payment_method->getOwner());
     if (empty($customer_profile_id)) {
-      $customer_profile_id = $this->getPaymentMethodCustomerId($payment_method);
+      $customer_profile_id = $this->paymentGatewayUtility->getPaymentMethodCustomerId($payment_method);
     }
     $request->setCustomerProfileId($customer_profile_id);
     $payment_profile = new PaymentProfile([
       'customerType' => 'individual',
     ]);
-    $payment_profile->addCustomerPaymentProfileId($this->getRemoteProfileId($payment_method));
-    if ($billing_profile = $payment_method->getBillingProfile()) {
-      /** @var \Drupal\address\AddressInterface $address */
-      $address = $billing_profile->get('address')->first();
-      $bill_to = array_filter([
-        'firstName' => $address->getGivenName(),
-        'lastName' => $address->getFamilyName(),
-        'company' => $address->getOrganization(),
-        'address' => substr($address->getAddressLine1() . ' ' . $address->getAddressLine2(), 0, 60),
-        'country' => $address->getCountryCode(),
-        'city' => $address->getLocality(),
-        'state' => $address->getAdministrativeArea(),
-        'zip' => $address->getPostalCode(),
-      ]);
-      $payment_profile->addBillTo(new BillTo($bill_to));
+    $payment_profile->addCustomerPaymentProfileId($this->paymentGatewayUtility->getRemoteProfileId($payment_method));
+    $billing_profile = $payment_method->getBillingProfile();
+    $billing_address = $billing_profile ? $this->paymentGatewayUtility->getFormattedAddress($billing_profile) : NULL;
+    if (!empty($billing_address)) {
+      $payment_profile->addBillTo(new BillTo($billing_address));
+      $event = new PaymentProfileEvent($billing_profile, $payment_profile);
+      $this->eventDispatcher->dispatch($event, AuthorizeNetEvents::UPDATE_PAYMENT_PROFILE);
     }
+
     $request->setPaymentProfile($payment_profile);
     $payment_profile->addPayment(new AuthnetCreditCard([
       'cardNumber' => 'XXXX' . $payment_method->get('card_number')->value,
@@ -601,9 +391,9 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     ]));
     $response = $request->execute();
     if ($response->getResultCode() !== 'Ok') {
-      $this->logResponse($response);
+      ErrorHelper::logResponse($response);
       $error = $response->getMessages()[0];
-      throw new DeclineException('Unable to update the payment method.');
+      throw DeclineException::createForPayment($payment_method, 'Unable to update the payment method.');
     }
   }
 
@@ -638,7 +428,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
     if ($owner && !$owner->isAnonymous()) {
       $customer_profile_id = $this->getRemoteCustomerId($owner);
       if (empty($customer_profile_id)) {
-        $customer_profile_id = $this->getPaymentMethodCustomerId($payment_method);
+        $customer_profile_id = $this->paymentGatewayUtility->getPaymentMethodCustomerId($payment_method);
       }
     }
 
@@ -650,7 +440,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
       $response = $request->execute();
 
       if ($response->getResultCode() !== 'Ok') {
-        $this->logResponse($response);
+        ErrorHelper::logResponse($response);
         $error = $response->getMessages()[0];
         switch ($error->getCode()) {
           case 'E00039':
@@ -711,7 +501,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
           $customer_profile_id = reset($result);
         }
         else {
-          $this->logResponse($response);
+          ErrorHelper::logResponse($response);
           throw new InvalidResponseException("Unable to create customer profile.");
         }
       }
@@ -725,7 +515,7 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
       if ($response->getResultCode() !== 'Ok') {
         // If the error is not due to duplicates, log and error.
         if ($response->getMessages()[0]->getCode() !== 'E00039') {
-          $this->logResponse($response);
+          ErrorHelper::logResponse($response);
           throw new InvalidResponseException("Unable to create payment profile for existing customer");
         }
       }
@@ -785,78 +575,47 @@ class AcceptJs extends OnsiteBase implements AcceptJsInterface {
       'customerType' => 'individual',
     ]);
 
-    if ($billing_profile = $payment_method->getBillingProfile()) {
-      /** @var \Drupal\address\AddressInterface $address */
-      $address = $billing_profile->get('address')->first();
-      $bill_to = array_filter([
-        // @todo how to allow customizing this.
-        'firstName' => $address->getGivenName(),
-        'lastName' => $address->getFamilyName(),
-        'company' => $address->getOrganization(),
-        'address' => substr($address->getAddressLine1() . ' ' . $address->getAddressLine2(), 0, 60),
-        'country' => $address->getCountryCode(),
-        'city' => $address->getLocality(),
-        'state' => $address->getAdministrativeArea(),
-        'zip' => $address->getPostalCode(),
-        // @todo support adding phone and fax
-      ]);
-      $payment_profile->addBillTo(new BillTo($bill_to));
+    $billing_profile = $payment_method->getBillingProfile();
+    $billing_address = $billing_profile ? $this->paymentGatewayUtility->getFormattedAddress($billing_profile) : NULL;
+    if (!empty($billing_address)) {
+      $payment_profile->addBillTo(new BillTo($billing_address));
     }
     $payment_profile->addPayment($payment);
+
+    $event = new PaymentProfileEvent($billing_profile, $payment_profile);
+    $this->eventDispatcher->dispatch($event, AuthorizeNetEvents::CREATE_PAYMENT_PROFILE);
 
     return $payment_profile;
   }
 
   /**
-   * Maps the Authorize.Net credit card type to a Commerce credit card type.
+   * Maps a user-facing label for an Authorize.Net credit card type.
+   *
+   * Converts the credit card type retrieved from the
+   * validationDirectResponseList API response to a Commerce credit card type.
    *
    * @param string $card_type
-   *   The Authorize.Net credit card type.
+   *   The user-facing label of Authorize.Net credit card type.
    *
    * @return string
    *   The Commerce credit card type.
+   *
+   * @see https://www.drupal.org/project/commerce_authnet/issues/3561322
    */
-  protected function mapCreditCardType($card_type) {
+  protected function mapCreditCardType(string $card_type): string {
+    // Map labels to Authorize.Net accountType ID strings.
     $map = [
-      'American Express' => 'amex',
-      'Diners Club' => 'dinersclub',
-      'Discover' => 'discover',
-      'JCB' => 'jcb',
-      'MasterCard' => 'mastercard',
-      'Visa' => 'visa',
-      'China UnionPay' => 'unionpay',
+      'American Express' => 'AmericanExpress',
+      'Diners Club' => 'DinersClub',
+      'Discover' => 'Discover',
+      'JCB' => 'JCB',
+      'MasterCard' => 'MasterCard',
+      'Visa' => 'Visa',
+      'China UnionPay' => 'UnionChinaPay',
     ];
-    if (!isset($map[$card_type])) {
-      throw new HardDeclineException(sprintf('Unsupported credit card type "%s".', $card_type));
-    }
 
-    return $map[$card_type];
-  }
-
-  /**
-   * Gets the line items from order.
-   *
-   * @param \Drupal\commerce_order\Entity\OrderInterface $order
-   *   The order.
-   *
-   * @return \CommerceGuys\AuthNet\DataTypes\LineItem[]
-   *   An array of line items.
-   */
-  protected function getLineItems(OrderInterface $order) {
-    $line_items = [];
-    foreach ($order->getItems() as $order_item) {
-      $name = $order_item->label();
-      $name = (strlen($name) > 31) ? substr($name, 0, 28) . '...' : $name;
-
-      $line_items[] = new LineItem([
-        'itemId' => $order_item->id(),
-        'name' => $name,
-        'quantity' => $order_item->getQuantity(),
-        'unitPrice' => $order_item->getUnitPrice()->getNumber(),
-      ]);
-    }
-
-    return $line_items;
+    // Map Authorize.Net accountType to Commerce credit card type.
+    return $this->paymentGatewayUtility->mapCreditCardType($map[$card_type]);
   }
 
   /**

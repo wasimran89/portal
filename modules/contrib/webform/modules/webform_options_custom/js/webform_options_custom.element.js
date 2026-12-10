@@ -3,10 +3,7 @@
  * JavaScript behaviors for webform custom options.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   Drupal.webformOptionsCustom = Drupal.webformOptionsCustom || {};
 
   // @see http://api.jqueryui.com/tooltip/
@@ -37,8 +34,8 @@
    *   Attaches the behavior for the block settings summaries.
    */
   Drupal.behaviors.webformOptionsCustom = {
-    attach: function (context) {
-      $('.js-webform-options-custom', context).once('webform-options-custom').each(function () {
+    attach(context) {
+      $(once('webform-options-custom', '.js-webform-options-custom', context)).each(function () {
         var $element = $(this);
         var $select = $element.find('select');
         var $template = $element.find('.webform-options-custom-template');
@@ -318,7 +315,7 @@
           }
 
           var tooltipOptions = $.extend({
-            content: content,
+            content: Drupal.webform.xss.filter(content),
           }, Drupal.webformOptionsCustom.tippy.options);
           tippy($templateOption[0], tooltipOptions);
         }
@@ -355,4 +352,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

@@ -15,12 +15,7 @@ class AdminFunctionalityTest extends BrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected static $modules = ['backup_migrate'];
-
-  /**
-   * {@inheritdoc}
-   */
-  protected $strictConfigSchema = FALSE;
+  protected static $modules = ['backup_migrate', 'backup_migrate_test', 'test_page_test'];
 
   /**
    * {@inheritdoc}
@@ -33,6 +28,9 @@ class AdminFunctionalityTest extends BrowserTestBase {
   public function setUp(): void {
     parent::setUp();
     $this->container->get('router.builder')->rebuild();
+
+    // Set test-page as front page:
+    $this->config('system.site')->set('page.front', '/test-page')->save();
 
     // Ensure backup_migrate folder exists, the
     // `admin/config/development/backup_migrate/backups` path will fail without
@@ -55,7 +53,7 @@ class AdminFunctionalityTest extends BrowserTestBase {
   /**
    * Tests each of the admin pages loads correctly.
    *
-   * This is to be used until all of the admin functionality has separate
+   * This is to be used until all of the admin functionality has separate.
    *
    * @param string $path
    *   The path to check.
@@ -76,7 +74,7 @@ class AdminFunctionalityTest extends BrowserTestBase {
    * @return array
    *   A list of paths with a string that should be present on that page.
    */
-  public function pagesListProvider() {
+  public static function pagesListProvider(): array {
     return [
       ['admin/config/development/backup_migrate', 'Quick Backup'],
       ['admin/config/development/backup_migrate/advanced', 'Advanced Backup'],
@@ -85,11 +83,26 @@ class AdminFunctionalityTest extends BrowserTestBase {
       ['admin/config/development/backup_migrate/schedule', 'Schedule'],
       ['admin/config/development/backup_migrate/schedule/add', 'Add schedule'],
       ['admin/config/development/backup_migrate/settings', 'Settings'],
-      ['admin/config/development/backup_migrate/settings/add', 'Add settings profile'],
-      ['admin/config/development/backup_migrate/settings/destination', 'Backup Destination'],
-      ['admin/config/development/backup_migrate/settings/destination/add', 'Add destination'],
-      ['admin/config/development/backup_migrate/settings/source', 'Backup sources'],
-      ['admin/config/development/backup_migrate/settings/source/add', 'Add Backup Source'],
+      [
+        'admin/config/development/backup_migrate/settings/add',
+        'Add settings profile',
+      ],
+      [
+        'admin/config/development/backup_migrate/settings/destination',
+        'Backup Destination',
+      ],
+      [
+        'admin/config/development/backup_migrate/settings/destination/add',
+        'Add destination',
+      ],
+      [
+        'admin/config/development/backup_migrate/settings/source',
+        'Backup sources',
+      ],
+      [
+        'admin/config/development/backup_migrate/settings/source/add',
+        'Add Backup Source',
+      ],
     ];
   }
 
@@ -98,6 +111,7 @@ class AdminFunctionalityTest extends BrowserTestBase {
    */
   public function testDestinationsAdmin() {
     // Load the destination page.
+    // @todo Confirm the table only has one record.
     $this->drupalGet('admin/config/development/backup_migrate/settings/destination');
     $session = $this->assertSession();
     $session->statusCodeEquals(200);
@@ -105,7 +119,6 @@ class AdminFunctionalityTest extends BrowserTestBase {
     $session->pageTextContains('Private Files Directory');
     $session->pageTextContains('private_files');
     $session->pageTextContains('Server File Directory');
-    // @todo Confirm the table only has one record.
 
     // Load the destination-add form.
     $this->drupalGet('admin/config/development/backup_migrate/settings/destination/add');
@@ -171,7 +184,6 @@ class AdminFunctionalityTest extends BrowserTestBase {
     $session->pageTextContains('Public Files');
 
     // @todo Confirm the table has four records.
-
     // Load the add source form.
     $this->drupalGet('admin/config/development/backup_migrate/settings/source/add');
     $session = $this->assertSession();
@@ -183,9 +195,9 @@ class AdminFunctionalityTest extends BrowserTestBase {
 
     // Create a new source of type File Directory.
     $edit = [
-        'label' => 'Test FileDirectory source',
-        'id' => 'test_filedirectory_source',
-        'type' => 'FileDirectory',
+      'label' => 'Test FileDirectory source',
+      'id' => 'test_filedirectory_source',
+      'type' => 'FileDirectory',
     ];
     $this->submitForm($edit, 'Save and edit');
 
@@ -201,7 +213,7 @@ class AdminFunctionalityTest extends BrowserTestBase {
 
     // Fill in a path.
     $edit = [
-        'config[directory]' => 'test_path',
+      'config[directory]' => 'test_path',
     ];
     $this->submitForm($edit, 'Save');
     $session = $this->assertSession();
@@ -229,9 +241,9 @@ class AdminFunctionalityTest extends BrowserTestBase {
 
     // Create a new source of type MySQL Database.
     $edit = [
-        'label' => 'Test MySQL source',
-        'id' => 'test_mysql_source',
-        'type' => 'MySQL',
+      'label' => 'Test MySQL source',
+      'id' => 'test_mysql_source',
+      'type' => 'MySQL',
     ];
     $this->submitForm($edit, 'Save and edit');
 
@@ -278,8 +290,9 @@ class AdminFunctionalityTest extends BrowserTestBase {
    */
   public function testSchedulesAdmin() {
     // Load the schedule page.
-    $this->drupalGet('admin/config/development/backup_migrate/schedule');
+    // @todo Confirm the table only has one record.
     $session = $this->assertSession();
+    $this->drupalGet('admin/config/development/backup_migrate/schedule');
     $session->statusCodeEquals(200);
     $session->pageTextContains('Schedule Name');
     $session->pageTextContains('Enabled');
@@ -289,11 +302,11 @@ class AdminFunctionalityTest extends BrowserTestBase {
     $session->pageTextContains('Keep');
     $session->pageTextContains('Daily Schedule');
     $session->pageTextContains('No');
-    $session->pageTextContains('Every 0 weeks');
+    $session->pageTextContains('Daily');
+    $session->pageTextNotContains('Every 0 weeks');
     $session->pageTextContains('Never');
     $session->pageTextContains('Disabled');
     $session->pageTextContains('All backups');
-    // @todo Confirm the table only has one record.
 
     // Edit an existing schedule - turn on the default schedule.
     $this->drupalGet('admin/config/development/backup_migrate/schedule/edit/daily_schedule');
@@ -358,12 +371,12 @@ class AdminFunctionalityTest extends BrowserTestBase {
    */
   public function testProfilesAdmin() {
     // Load the profiles page.
+    // @todo Confirm the table has no records.
     $this->drupalGet('admin/config/development/backup_migrate/settings');
     $session = $this->assertSession();
     $session->statusCodeEquals(200);
     $session->pageTextContains('Settings');
     $session->pageTextContains('Profile Name');
-    // @todo Confirm the table has no records.
 
     // Load the profile-add form.
     $this->drupalGet('admin/config/development/backup_migrate/settings/add');
@@ -380,6 +393,7 @@ class AdminFunctionalityTest extends BrowserTestBase {
     $session->fieldExists('config[metadata][description]');
     $session->fieldExists('config[db_exclude][exclude_tables][]');
     $session->fieldExists('config[db_exclude][nodata_tables][]');
+    $session->fieldExists('config[db_exclude][exclude_patterns]');
     $session->fieldExists('config[private_files_exclude][exclude_filepaths]');
     $session->fieldExists('config[public_files_exclude][exclude_filepaths]');
     $session->buttonExists('Save');
@@ -389,12 +403,14 @@ class AdminFunctionalityTest extends BrowserTestBase {
       'label' => 'Test profile',
       'id' => 'test_profile',
       'config[namer][filename]' => 'test_backup',
-      'config[namer][timestamp]' => 'Y-m-d\TH-i-s',
+      'config[namer][timestamp]' => TRUE,
+      'config[namer][timestamp_format]' => 'Y-m-d\TH-i-s',
       'config[compressor][compression]' => 'none',
       'config[utils][site_offline]' => 1,
       'config[metadata][description]' => 'Test description text.',
       'config[db_exclude][exclude_tables][]' => [],
       'config[db_exclude][nodata_tables][]' => [],
+      'config[db_exclude][exclude_patterns]' => '',
       'config[private_files_exclude][exclude_filepaths]' => 'test_private_exclude',
       'config[public_files_exclude][exclude_filepaths]' => 'test_public_exclude',
     ];
@@ -466,6 +482,66 @@ class AdminFunctionalityTest extends BrowserTestBase {
     $session = $this->assertSession();
     $session->statusCodeEquals(200);
     $session->pageTextNotContains('There are no backups in this destination.');
+  }
+
+  /**
+   * Tests the advanced backup.
+   *
+   * Tests the advanced backup using the "Take site offline" setting and
+   * setting the Backup Destination to "Download".
+   */
+  public function testAdvancedBackupWithMaintenanceModeEnabledDestinationDownload() {
+    $session = $this->assertSession();
+    $page = $this->getSession()->getPage();
+    // Got to the advance backup site and create a backup with taking the site
+    // offline:
+    $this->drupalGet('/admin/config/development/backup_migrate/advanced');
+    $session->statusCodeEquals(200);
+    $page->checkField('edit-utils-site-offline');
+    $page->selectFieldOption('edit-destination-id', 'download');
+    $page->pressButton('edit-submit');
+    // Setting both the site offline and the destination to download should
+    // not be allowed:
+    $session->statusCodeEquals(200);
+    $session->pageTextContains('The Backup Destination "Download" does not support taking the site offline during backup.');
+    // Uncheck taking the site offline:
+    $page->uncheckField('edit-utils-site-offline');
+    $page->pressButton('edit-submit');
+    // Check if the backup is downloaded now:
+    $session->statusCodeEquals(200);
+    $session->responseHeaderContains('Content-Disposition', 'attachment');
+    // Check if the front page is still reachable after the backup:
+    $this->drupalGet('<front>');
+    $session->statusCodeEquals(200);
+  }
+
+  /**
+   * Tests the advanced backup.
+   *
+   * Tests the advanced backup using the "Take site offline" setting and
+   * setting the Backup Destination to "Private Files Directory".
+   */
+  public function testAdvancedBackupWithMaintenanceModeEnabledDestinationPrivate() {
+    $session = $this->assertSession();
+    $page = $this->getSession()->getPage();
+    // Check if maintenance mode is currently disabled, note that as we have not
+    // changed it yet, it will be NULL as it is uninitialized:
+    $this->assertEmpty(\Drupal::state()->get('system.maintenance_mode'));
+    // Got to the advance backup site and create a backup with taking the site
+    // offline:
+    $this->drupalGet('/admin/config/development/backup_migrate/advanced');
+    $session->statusCodeEquals(200);
+    $page->checkField('edit-utils-site-offline');
+    $page->selectFieldOption('edit-destination-id', 'private_files');
+    $page->pressButton('edit-submit');
+    // Check if the backup was completed:
+    $session->statusCodeEquals(200);
+    $session->pageTextContains('Backup Complete.');
+    // Maintenance mode should be disabled now, check the front page:
+    $this->drupalGet('<front>');
+    $session->statusCodeEquals(200);
+    // It should be FALSE now, as it was enabled and then disabled:
+    $this->assertFalse(\Drupal::state()->get('system.maintenance_mode'));
   }
 
 }

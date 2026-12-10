@@ -2,17 +2,17 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel;
 
+use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_order\Entity\OrderItem;
 use Drupal\commerce_price\Price;
 use Drupal\commerce_product\Entity\Product;
 use Drupal\commerce_product\Entity\ProductVariation;
-use Drupal\profile\Entity\Profile;
 use Drupal\commerce_shipping\Entity\Shipment;
 use Drupal\commerce_shipping\Entity\ShippingMethod;
 use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\physical\Weight;
-use Drupal\Core\Entity\Entity\EntityViewDisplay;
+use Drupal\profile\Entity\Profile;
 
 /**
  * Tests the order shipment summary.
@@ -50,7 +50,7 @@ class OrderShipmentSummaryTest extends ShippingKernelTestBase {
 
     $this->orderShipmentSummary = $this->container->get('commerce_shipping.order_shipment_summary');
 
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
 
     $product = Product::create([
       'type' => 'default',

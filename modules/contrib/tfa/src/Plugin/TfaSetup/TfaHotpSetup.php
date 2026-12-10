@@ -2,19 +2,20 @@
 
 namespace Drupal\tfa\Plugin\TfaSetup;
 
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use Drupal\Component\Datetime\TimeInterface;
 use Drupal\Core\Config\ConfigFactoryInterface;
-use Drupal\tfa\Plugin\TfaValidation\TfaHotpValidation;
-use ParagonIE\ConstantTime\Encoding;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Link;
 use Drupal\Core\Url;
 use Drupal\encrypt\EncryptionProfileManagerInterface;
 use Drupal\encrypt\EncryptServiceInterface;
 use Drupal\tfa\Plugin\TfaSetupInterface;
+use Drupal\tfa\Plugin\TfaValidation\TfaHotpValidation;
 use Drupal\user\Entity\User;
 use Drupal\user\UserDataInterface;
-use chillerlan\QRCode\QRCode;
+use ParagonIE\ConstantTime\Encoding;
 
 /**
  * HOTP setup class to setup HOTP validation.
@@ -24,7 +25,8 @@ use chillerlan\QRCode\QRCode;
  *   label = @Translation("TFA HOTP Setup"),
  *   description = @Translation("TFA HOTP Setup Plugin"),
  *   helpLinks = {
- *    "Google Authenticator (Android/iOS)" = "https://googleauthenticator.net",
+ *    "Google Authenticator (Android)" = "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+ *    "Google Authenticator (iOS)" = "https://apps.apple.com/us/app/google-authenticator/id388497605",
  *    "Microsoft Authenticator (Android/iOS)" = "https://www.microsoft.com/en-us/security/mobile-authenticator-app",
  *    "FreeOTP (Android)" = "https://freeotp.github.io"
  *   },
@@ -95,6 +97,7 @@ class TfaHotpSetup extends TfaHotpValidation implements TfaSetupInterface {
         '#tag' => 'style',
         '#value' => ".tfa-qr-code { width:200px }",
       ],
+      // cSpell:disable-next-line qrcode
       'qrcode-css',
     ];
 
@@ -126,7 +129,9 @@ class TfaHotpSetup extends TfaHotpValidation implements TfaSetupInterface {
     // This ensures that things work even if we reset the application.
     $code = preg_replace('/\s+/', '', $code);
     $counter = $this->auth->otp->checkHotpResync(Encoding::base32DecodeUpper($this->seed), 1, $code, $this->counterWindow);
-    $this->setUserData('tfa', ['tfa_hotp_counter' => ++$counter], $this->uid, $this->userData);
+    if ($counter) {
+      $this->setUserData('tfa', ['tfa_hotp_counter' => ++$counter], $this->uid, $this->userData);
+    }
     return ((bool) $counter);
   }
 
@@ -140,13 +145,16 @@ class TfaHotpSetup extends TfaHotpValidation implements TfaSetupInterface {
   }
 
   /**
-   * Get a base64 qrcode image uri of seed.
+   * Get a base64 QR code image uri of seed.
    *
    * @return string
    *   QR-code uri.
    */
   protected function getQrCodeUri() {
-    return (new QRCode)->render('otpauth://hotp/' . $this->accountName() . '?secret=' . $this->seed . '&counter=1&issuer=' . urlencode($this->issuer));
+    $qr_options = new QROptions();
+    $qr_options->imageTransparent = FALSE;
+    // cSpell:disable-next-line otpauth
+    return (new QRCode($qr_options))->render('otpauth://hotp/' . $this->accountName() . '?secret=' . $this->seed . '&counter=1&issuer=' . urlencode($this->issuer));
   }
 
   /**

@@ -2,13 +2,18 @@
 
 namespace Drupal\Tests\captcha\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\captcha\Constants\CaptchaConstants;
 
 /**
  * Tests CAPTCHA main test case sensitivity.
  *
  * @group captcha
  */
+#[Group('captcha')]
+#[RunTestsInSeparateProcesses]
 class CaptchaTest extends CaptchaWebTestBase {
 
   use StringTranslationTrait;
@@ -18,7 +23,11 @@ class CaptchaTest extends CaptchaWebTestBase {
    *
    * @var array
    */
-  protected static $modules = ['block', 'captcha_long_form_id_test'];
+  protected static $modules = [
+    'block',
+    'captcha_long_form_id_test',
+    'captcha_test',
+  ];
 
   /**
    * Testing the protection of the user log in form.
@@ -35,7 +44,7 @@ class CaptchaTest extends CaptchaWebTestBase {
     $captcha_point = \Drupal::entityTypeManager()
       ->getStorage('captcha_point')
       ->load('user_login_form');
-    $captcha_point->setCaptchaType('captcha/Math');
+    $captcha_point->setCaptchaType(CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE);
     $captcha_point->enable()->save();
 
     // Check if there is a CAPTCHA on the login form (look for the title).
@@ -48,7 +57,7 @@ class CaptchaTest extends CaptchaWebTestBase {
       'pass' => $user->pass_raw,
       'captcha_response' => '?',
     ];
-    $this->submitForm($edit, $this->t('Log in'), self::LOGIN_HTML_FORM_ID);
+    $this->submitForm($edit, 'Log in', self::LOGIN_HTML_FORM_ID);
     // Check for error message.
     $this->assertSession()->pageTextContains(self::CAPTCHA_WRONG_RESPONSE_ERROR_MESSAGE);
 
@@ -60,27 +69,27 @@ class CaptchaTest extends CaptchaWebTestBase {
   }
 
   /**
-   * Testing the response error menssage.
+   * Testing the response error message.
    */
   public function testCaptchaResponseErrorMessage() {
     // Customize the response error message.
     $this->drupalLogin($this->adminUser);
-    $customized_menssage = 'The answer you entered is wrong.';
+    $customized_message = 'The answer you entered is wrong.';
     $edit = [
-      'wrong_captcha_response_message' => $customized_menssage,
+      'wrong_captcha_response_message' => $customized_message,
     ];
     $this->drupalGet("admin/config/people/captcha");
-    $this->submitForm($edit, $this->t('Save configuration'));
+    $this->submitForm($edit, 'Save configuration');
 
     // Set a CAPTCHA on login form.
     /** @var \Drupal\captcha\Entity\CaptchaPoint $captcha_point */
     $captcha_point = \Drupal::entityTypeManager()
       ->getStorage('captcha_point')
       ->load('user_login_form');
-    $captcha_point->setCaptchaType('captcha/Math');
+    $captcha_point->setCaptchaType(CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE);
     $captcha_point->enable()->save();
 
-    // Check if the menssage is default.
+    // Check if the message is default.
     $this->drupalLogout();
     $this->drupalGet('user');
     // Try to log in, which should fail.
@@ -89,8 +98,8 @@ class CaptchaTest extends CaptchaWebTestBase {
       'pass' => $this->adminUser->pass_raw,
       'captcha_response' => '?',
     ];
-    $this->submitForm($edit, $this->t('Log in'), self::LOGIN_HTML_FORM_ID);
-    $this->assertSession()->pageTextContains($customized_menssage);
+    $this->submitForm($edit, 'Log in', self::LOGIN_HTML_FORM_ID);
+    $this->assertSession()->pageTextContains($customized_message);
 
   }
 
@@ -123,7 +132,7 @@ class CaptchaTest extends CaptchaWebTestBase {
     $comment_body = $edit['comment_body[0][value]'];
     $edit['captcha_response'] = $captcha_response;
     $this->drupalGet('comment/reply/node/' . $node->id() . '/comment');
-    $this->submitForm($edit, $this->t('Save'), 'comment-form');
+    $this->submitForm($edit, 'Save', 'comment-form');
 
     if ($should_pass) {
       // There should be no error message.
@@ -155,7 +164,7 @@ class CaptchaTest extends CaptchaWebTestBase {
     $this->drupalLogin($this->normalUser);
 
     // Test case sensitive posting.
-    $config->set('default_validation', CAPTCHA_DEFAULT_VALIDATION_CASE_SENSITIVE);
+    $config->set('default_validation', CaptchaConstants::CAPTCHA_DEFAULT_VALIDATION_CASE_SENSITIVE);
     $config->save();
 
     $this->assertCommentPosting('Test 123', TRUE, 'Case sensitive validation of right casing.');
@@ -163,7 +172,7 @@ class CaptchaTest extends CaptchaWebTestBase {
     $this->assertCommentPosting('TEST 123', FALSE, 'Case sensitive validation of wrong casing.');
 
     // Test case insensitive posting (the default).
-    $config->set('default_validation', CAPTCHA_DEFAULT_VALIDATION_CASE_INSENSITIVE);
+    $config->set('default_validation', CaptchaConstants::CAPTCHA_DEFAULT_VALIDATION_CASE_INSENSITIVE);
     $config->save();
 
     $this->assertCommentPosting('Test 123', TRUE, 'Case insensitive validation of right casing.');
@@ -194,7 +203,7 @@ class CaptchaTest extends CaptchaWebTestBase {
     $edit = $this->getCommentFormValues();
     $edit['captcha_response'] = 'Test 123';
     $this->drupalGet('comment/reply/node/' . $node->id() . '/comment');
-    $this->submitForm($edit, $this->t('Preview'));
+    $this->submitForm($edit, 'Preview');
 
     // Check that there is no CAPTCHA after preview.
     $this->assertCaptchaPresence(FALSE);
@@ -221,7 +230,7 @@ class CaptchaTest extends CaptchaWebTestBase {
     $edit = $this->getNodeFormValues();
     $edit['captcha_response'] = 'Test 123';
     $this->drupalGet('node/add/page');
-    $this->submitForm($edit, $this->t('Preview'));
+    $this->submitForm($edit, 'Preview');
 
     $this->assertCaptchaPresence(FALSE);
   }
@@ -235,7 +244,7 @@ class CaptchaTest extends CaptchaWebTestBase {
     $captcha_point = \Drupal::entityTypeManager()
       ->getStorage('captcha_point')
       ->load('user_login_form');
-    $captcha_point->setCaptchaType('captcha/Math');
+    $captcha_point->setCaptchaType(CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE);
     $captcha_point->enable()->save();
 
     // Enable the user login block.
@@ -266,13 +275,13 @@ class CaptchaTest extends CaptchaWebTestBase {
     $form_values = [
       'label' => $label,
       'formId' => $formId,
-      'captchaType' => 'captcha/Math',
+      'captchaType' => CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE,
     ];
 
     // Create intentionally long id Captcha Point.
     $this->drupalGet(self::CAPTCHA_ADMIN_PATH . '/captcha-points/add');
-    $this->submitForm($form_values, $this->t('Save'));
-    $this->assertSession()->responseContains($this->t('Captcha Point for %label form was created.', ['%label' => $formId]));
+    $this->submitForm($form_values, 'Save');
+    $this->assertSession()->responseContains($this->t('CAPTCHA Point for %label form was created.', ['%label' => $formId]));
 
     // We need to log out to test the captcha.
     $this->drupalLogout();
@@ -280,6 +289,279 @@ class CaptchaTest extends CaptchaWebTestBase {
     // Navigate to the form with a >64 char id and confirm there is Captcha.
     $this->drupalGet('captcha/test_form/long_id');
     $this->assertCaptchaPresence(TRUE);
+  }
+
+  /**
+   * Test if the correct classes from our twig template are set.
+   */
+  public function testFormCorrectClassesSet() {
+    $session = $this->assertSession();
+
+    // Set default challenge math:
+    $this->config('captcha.settings')
+      ->set('default_challenge', CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE)
+      ->save();
+
+    // Check if there is a CAPTCHA on the login form (look for the title).
+    $this->drupalGet('user');
+    $this->assertCaptchaPresence(TRUE);
+
+    // Check if the correct classes are set from our template with default
+    // challenge type set:
+    // Check if fieldset exists with correct classes set:
+    $session->elementExists('css', '#user-login-form > fieldset');
+    $session->elementAttributeContains('css', '#user-login-form > fieldset', 'class', 'captcha');
+    $session->elementAttributeContains('css', '#user-login-form > fieldset', 'class', 'captcha-type-challenge--math');
+    // The challenge type should NEVER be 'default'.
+    $session->elementAttributeNotContains('css', '#user-login-form > fieldset', 'class', 'captcha-type-challenge--default');
+
+    // Check if title exists with the correct class and standard title value:
+    $session->elementExists('css', '#user-login-form > fieldset > legend.captcha__title');
+    $session->elementTextContains('css', '#user-login-form > fieldset > legend', 'CAPTCHA');
+
+    // Check if description exists with the correct class and standard title
+    // value:
+    $session->elementExists('css', '#user-login-form > fieldset > div.captcha__description');
+    $session->elementTextContains('css', '#user-login-form > fieldset > div.captcha__description', 'This question is for testing whether or not you are a human visitor and to prevent automated spam submissions.');
+
+    // Check if the element exists with the correct class:
+    $session->elementExists('css', '#user-login-form > fieldset > div.captcha__element');
+
+    // Set challenge type "captcha/Math" explicitly and do the tests again.
+    /** @var \Drupal\captcha\Entity\CaptchaPoint $captcha_point */
+    $captcha_point = \Drupal::entityTypeManager()
+      ->getStorage('captcha_point')
+      ->load('user_login_form');
+    $captcha_point->setCaptchaType(CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE);
+    $captcha_point->enable()->save();
+
+    $this->drupalGet('user');
+
+    // Check if fieldset exists with correct classes set:
+    $session->elementExists('css', '#user-login-form > fieldset');
+    $session->elementAttributeContains('css', '#user-login-form > fieldset', 'class', 'captcha');
+    $session->elementAttributeContains('css', '#user-login-form > fieldset', 'class', 'captcha-type-challenge--math');
+    // The challenge type should NEVER be 'default'.
+    $session->elementAttributeNotContains('css', '#user-login-form > fieldset', 'class', 'captcha-type-challenge--default');
+
+    // Check if title exists with the correct class and standard title value:
+    $session->elementExists('css', '#user-login-form > fieldset > legend.captcha__title');
+    $session->elementTextContains('css', '#user-login-form > fieldset > legend', 'CAPTCHA');
+
+    // Check if description exists with the correct class and standard title
+    // value:
+    $session->elementExists('css', '#user-login-form > fieldset > div.captcha__description');
+    $session->elementTextContains('css', '#user-login-form > fieldset > div.captcha__description', 'This question is for testing whether or not you are a human visitor and to prevent automated spam submissions.');
+
+    // Check if the element exists with the correct class:
+    $session->elementExists('css', '#user-login-form > fieldset > div.captcha__element');
+  }
+
+  /**
+   * Test if the title element is not present, when title is an empty string.
+   */
+  public function testTitleNotPresent() {
+    $session = $this->assertSession();
+
+    // Set default challenge math:
+    $this->config('captcha.settings')
+      ->set('title', '')
+      ->set('default_challenge', CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE)
+      ->save();
+
+    $this->drupalGet('user');
+    $this->assertCaptchaPresence(TRUE);
+
+    // Check if the title element does not exist:
+    $session->elementNotExists('css', '#user-login-form > fieldset > legend.captcha__title');
+    // Even the fieldset should not exist:
+    $session->elementNotExists('css', '#user-login-form > fieldset.captcha');
+    // But instead a div should be used:
+    $session->elementExists('css', '#user-login-form > div.captcha');
+    // Containing the captcha element:
+    $session->elementExists('css', '#user-login-form > div.captcha > div.captcha__element');
+  }
+
+  /**
+   * Test if the description element is not present, when title is empty.
+   */
+  public function testDescriptionNotPresent() {
+    $session = $this->assertSession();
+
+    // Set default challenge math:
+    $this->config('captcha.settings')
+      ->set('description', '')
+      ->set('default_challenge', CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE)
+      ->save();
+
+    $this->drupalGet('user');
+    $this->assertCaptchaPresence(TRUE);
+
+    // Check if the description element does not exist:
+    $session->elementNotExists('css', '#user-login-form > fieldset.captcha > div.captcha__description');
+    // But the captcha element exists:
+    $session->elementExists('css', '#user-login-form > fieldset.captcha > div.captcha__element');
+  }
+
+  /**
+   * Test if the description and title element is not present, when title empty.
+   */
+  public function testDescriptionAndTitleNotPresent() {
+    $session = $this->assertSession();
+
+    // Set default challenge math:
+    $this->config('captcha.settings')
+      ->set('title', '')
+      ->set('description', '')
+      ->set('default_challenge', CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE)
+      ->save();
+
+    $this->drupalGet('user');
+    $this->assertCaptchaPresence(TRUE);
+
+    // Check if the title element does not exist:
+    $session->elementNotExists('css', '#user-login-form > fieldset > label.captcha__title');
+    $session->elementNotExists('css', '#user-login-form > div > label.captcha__title');
+    // Check if the title element does not exist:
+    $session->elementNotExists('css', '#user-login-form > fieldset > div.captcha__description');
+    $session->elementNotExists('css', '#user-login-form > div > div.captcha__description');
+    // Even the fieldset should not exist:
+    $session->elementNotExists('css', '#user-login-form > fieldset');
+    // But instead a div should be used, just containing the captcha element:
+    $session->elementExists('css', '#user-login-form > div.captcha');
+    $session->elementExists('css', '#user-login-form > div.captcha > div.captcha__element');
+  }
+
+  /**
+   * Tests the math form element and its structure.
+   */
+  public function testMathFormElement() {
+    $session = $this->assertSession();
+
+    $this->drupalLogin($this->adminUser);
+
+    $this->drupalGet('/captcha-test/test');
+    $session->statusCodeEquals(200);
+
+    $session->elementExists('css', '#captcha-test-test');
+
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"]');
+
+    // Check the first captcha form element and see if it is complete:
+    // Check captcha description:
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__description');
+    $session->elementTextContains('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__description', 'This question is for testing whether or not you are a human visitor and to prevent automated spam submissions.');
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response');
+    // Check Question label:
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response > label.form-required');
+    $session->elementTextContains('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response > label.form-required', 'Math question');
+    // Check other elements:
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response > input.form-text');
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response > div#edit-captcha-response--description');
+    $session->elementTextContains('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response > div#edit-captcha-response--description', 'Solve this simple math problem and enter the result. E.g. for 1+3, enter 4.');
+
+    // The response stays a text field, but asks touch devices for a numeric
+    // keypad.
+    $input = $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response > input');
+    $this->assertSame('text', $input->getAttribute('type'));
+    $this->assertSame('numeric', $input->getAttribute('inputmode'));
+
+    // An admin mode challenge is presolved with the sum from the label.
+    $label = $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"] > div.captcha__element > div.form-item-captcha-response > label')->getText();
+    $this->assertMatchesRegularExpression('/\((\d+) \+ (\d+) =\)/', $label);
+    preg_match('/\((\d+) \+ (\d+) =\)/', $label, $matches);
+    $this->assertSame((string) ($matches[1] + $matches[2]), $input->getAttribute('value'));
+  }
+
+  /**
+   * Tests that a wrong math answer is not shown again after submission.
+   */
+  public function testMathResponseClearedAfterWrongAnswer() {
+    $user = $this->drupalCreateUser();
+    /** @var \Drupal\captcha\Entity\CaptchaPoint $captcha_point */
+    $captcha_point = \Drupal::entityTypeManager()
+      ->getStorage('captcha_point')
+      ->load('user_login_form');
+    $captcha_point->setCaptchaType(CaptchaConstants::CAPTCHA_MATH_CAPTCHA_TYPE);
+    $captcha_point->enable()->save();
+
+    // The sum is at most 20, so 99 is always wrong.
+    $this->drupalGet('user');
+    $this->submitForm([
+      'name' => $user->getDisplayName(),
+      'pass' => $user->pass_raw,
+      'captcha_response' => '99',
+    ], 'Log in', self::LOGIN_HTML_FORM_ID);
+    $this->assertSession()->pageTextContains(self::CAPTCHA_WRONG_RESPONSE_ERROR_MESSAGE);
+    $this->assertSession()->fieldValueEquals('captcha_response', '');
+  }
+
+  /**
+   * Tests the math form element behaviour.
+   *
+   * @todo This test will fail, because the "skip CAPTCHA" permission doesn't
+   * work for Captcha form elements, but only in conjunction with captcha
+   * points. The problem is the captcha rendering on two separate levels. For
+   * more information, see
+   * https://www.drupal.org/project/captcha/issues/2941496
+   */
+  public function todoTestMathFormElementBehaviour() {
+    $session = $this->assertSession();
+
+    $this->drupalLogin($this->adminUser);
+
+    $this->drupalGet('/captcha-test/test');
+    $session->statusCodeEquals(200);
+
+    $session->elementExists('css', '#captcha-test-test');
+
+    // As our admin user has the "skip CAPTCHA" permission, they should only see
+    // the first captcha element on the page:
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"]');
+    $session->elementNotExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-false"]');
+    $session->elementNotExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-not-set"]');
+
+    $this->drupalLogout();
+    $this->drupalLogin($this->normalUser);
+    $this->drupalGet('/captcha-test/test');
+
+    // As our normal user does not have the "skip CAPTCHA" permission, they
+    // should be able to see all three captchas:
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-true"]');
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-false"]');
+    $session->elementExists('css', '#captcha-test-test > fieldset[data-drupal-selector="edit-math-captcha-admin-not-set"]');
+  }
+
+  /**
+   * Tests that the math question survives a replaced title.
+   *
+   * Webform's "Question title" replaces the captcha_response #title, which
+   * holds the question since #3221197.
+   *
+   * @see https://www.drupal.org/project/captcha/issues/3546698
+   */
+  public function testMathQuestionWithReplacedTitle() {
+    $session = $this->assertSession();
+
+    // Unchanged title: the question stays in the label, without a prefix.
+    $this->drupalGet('/captcha-test/test');
+    $label = $session->elementExists('css', '#captcha-test-test div.form-item-captcha-response label');
+    $this->assertMatchesRegularExpression('/Math question \\(\\d+ \\+ \\d+ =\\)/', $label->getText());
+    $session->elementNotExists('css', '#captcha-test-test .field-prefix');
+    $session->elementNotExists('css', '[id$="--math-question"]');
+
+    // Replaced title: the question is shown as a prefix and described.
+    $this->drupalGet('/captcha-test/title-override');
+    $session->elementTextEquals('css', '#captcha-test-title-override div.form-item-captcha-response label', 'Prove you are human');
+    $question = $session->elementExists('css', '#edit-captcha-response--math-question')->getText();
+    $this->assertMatchesRegularExpression('/^\\d+ \\+ \\d+ =$/', $question);
+    $session->elementAttributeContains('css', '#edit-captcha-response', 'aria-describedby', 'edit-captcha-response--math-question edit-captcha-response--description');
+    $session->elementExists('css', '#edit-captcha-response--description');
+
+    // The challenge can still be solved from the prefix.
+    preg_match('/(\\d+) \\+ (\\d+)/', $question, $matches);
+    $this->submitForm(['captcha_response' => (int) $matches[1] + (int) $matches[2]], 'Submit');
+    $session->pageTextContains('Form submitted!');
   }
 
 }

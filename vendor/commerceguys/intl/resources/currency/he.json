@@ -37,8 +37,9 @@
 	"HTG": {
 		"name": "גורד האיטי"
 	},
-	"ANG": {
-		"name": "גילדר של האנטילים ההולנדיים"
+	"XCG": {
+		"name": "גילדר של הקריביים",
+		"symbol": "Cg."
 	},
 	"STN": {
 		"name": "דוברה של סאו טומה ופרינסיפה"
@@ -172,6 +173,9 @@
 	"KPW": {
 		"name": "וון צפון קוריאני"
 	},
+	"ZWG": {
+		"name": "זהב של זימבבואה"
+	},
 	"PLN": {
 		"name": "זלוטי פולני"
 	},
@@ -216,13 +220,10 @@
 	"GEL": {
 		"name": "לארי גאורגי"
 	},
-	"BGN": {
-		"name": "לב בולגרי"
-	},
 	"LSL": {
 		"name": "לוטי לסותי"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "ליאון סיירה לאוני"
 	},
 	"SZL": {
@@ -337,9 +338,6 @@
 	},
 	"CUP": {
 		"name": "פסו קובני"
-	},
-	"CUC": {
-		"name": "פסו קובני להמרה"
 	},
 	"COP": {
 		"name": "פסו קולומביאני"
@@ -484,17 +482,5 @@
 	"ILS": {
 		"name": "שקל חדש",
 		"symbol": "₪"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
 	}
 }

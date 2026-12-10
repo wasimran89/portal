@@ -6,21 +6,23 @@ use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\domain\DomainNegotiatorInterface;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\domain\DomainInterface;
+use Drupal\domain\DomainNegotiationContext;
 use Drupal\domain\DomainStorageInterface;
+use Drupal\views\Attribute\ViewsAccess;
 use Drupal\views\Plugin\views\access\AccessPluginBase;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\Routing\Route;
 
 /**
  * Access plugin that provides domain-based access control.
- *
- * @ViewsAccess(
- *   id = "domain",
- *   title = @Translation("Domain"),
- *   help = @Translation("Access will be granted when accessed from an allowed domain.")
- * )
  */
+#[ViewsAccess(
+  id: 'domain',
+  title: new TranslatableMarkup('Domain'),
+  help: new TranslatableMarkup('Access will be granted when accessed from an allowed domain.')
+)]
 class Domain extends AccessPluginBase implements CacheableDependencyInterface {
 
   /**
@@ -28,38 +30,14 @@ class Domain extends AccessPluginBase implements CacheableDependencyInterface {
    */
   protected $usesOptions = TRUE;
 
-  /**
-   * Domain storage.
-   *
-   * @var \Drupal\domain\DomainStorageInterface
-   */
-  protected $domainStorage;
-
-  /**
-   * Domain negotiation.
-   *
-   * @var \Drupal\domain\DomainNegotiator
-   */
-  protected $domainNegotiator;
-
-  /**
-   * Constructs a Role object.
-   *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin_id for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\domain\DomainStorageInterface $domain_storage
-   *   The domain storage loader.
-   * @param \Drupal\domain\DomainNegotiatorInterface $domain_negotiator
-   *   The domain negotiator.
-   */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, DomainStorageInterface $domain_storage, DomainNegotiatorInterface $domain_negotiator) {
+  public function __construct(
+    array $configuration,
+    $plugin_id,
+    $plugin_definition,
+    protected DomainStorageInterface $domainStorage,
+    protected DomainNegotiationContext $domainNegotiationContext,
+  ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->domainStorage = $domain_storage;
-    $this->domainNegotiator = $domain_negotiator;
   }
 
   /**
@@ -71,7 +49,7 @@ class Domain extends AccessPluginBase implements CacheableDependencyInterface {
       $plugin_id,
       $plugin_definition,
       $container->get('entity_type.manager')->getStorage('domain'),
-      $container->get('domain.negotiator')
+      $container->get('domain.negotiation_context')
     );
   }
 
@@ -79,7 +57,7 @@ class Domain extends AccessPluginBase implements CacheableDependencyInterface {
    * {@inheritdoc}
    */
   public function access(AccountInterface $account) {
-    $id = $this->domainNegotiator->getActiveId();
+    $id = $this->domainNegotiationContext->getDomainId();
     $options = array_filter($this->options['domain']);
     return isset($options[$id]);
   }
@@ -89,7 +67,7 @@ class Domain extends AccessPluginBase implements CacheableDependencyInterface {
    */
   public function alterRouteDefinition(Route $route) {
     if ($this->options['domain']) {
-      $route->setRequirement('_domain', (string) implode('+', $this->options['domain']));
+      $route->setRequirement('_domain', implode('+', $this->options['domain']));
     }
   }
 
@@ -142,7 +120,7 @@ class Domain extends AccessPluginBase implements CacheableDependencyInterface {
     $domain = $form_state->getValue(['access_options', 'domain']);
     $domain = array_filter($domain);
 
-    if (!$domain) {
+    if ($domain === []) {
       $form_state->setError($form['domain'], $this->t('You must select at least one domain if type is "by domain"'));
     }
 
@@ -156,7 +134,8 @@ class Domain extends AccessPluginBase implements CacheableDependencyInterface {
     $dependencies = parent::calculateDependencies();
 
     foreach (array_keys($this->options['domain']) as $id) {
-      if ($domain = $this->domainStorage->load($id)) {
+      $domain = $this->domainStorage->load($id);
+      if ($domain instanceof DomainInterface) {
         $dependencies[$domain->getConfigDependencyKey()][] = $domain->getConfigDependencyName();
       }
     }
@@ -175,7 +154,7 @@ class Domain extends AccessPluginBase implements CacheableDependencyInterface {
    * {@inheritdoc}
    */
   public function getCacheContexts() {
-    return ['url.site'];
+    return ['domain'];
   }
 
   /**

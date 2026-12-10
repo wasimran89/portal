@@ -3,7 +3,6 @@
 namespace Drupal\domain_access;
 
 use Drupal\Core\Entity\FieldableEntityInterface;
-use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\domain\DomainInterface;
 
@@ -58,19 +57,6 @@ interface DomainAccessManagerInterface {
    *   Returns TRUE if the user has access to the domain.
    */
   public function checkEntityAccess(FieldableEntityInterface $entity, AccountInterface $account);
-
-  /**
-   * Get the default field value for an entity.
-   *
-   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
-   *   The entity being created.
-   * @param \Drupal\Core\Field\FieldDefinitionInterface $definition
-   *   The field being created.
-   *
-   * @return array
-   *   The default field value(s).
-   */
-  public static function getDefaultValue(FieldableEntityInterface $entity, FieldDefinitionInterface $definition);
 
   /**
    * Checks that a user belongs to the domain and has a set of permissions.

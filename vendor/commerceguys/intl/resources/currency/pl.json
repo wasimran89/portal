@@ -14,9 +14,6 @@
 	"ETB": {
 		"name": "birr etiopski"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "boliviano boliwijskie"
 	},
@@ -138,9 +135,6 @@
 	"SBD": {
 		"name": "dolar Wysp Salomona"
 	},
-	"ZWL": {
-		"name": "dolar Zimbabwe (2009)"
-	},
 	"VND": {
 		"name": "dong wietnamski"
 	},
@@ -226,8 +220,8 @@
 	"PYG": {
 		"name": "guarani paragwajskie"
 	},
-	"ANG": {
-		"name": "gulden antylski"
+	"XCG": {
+		"name": "gulden karaibski"
 	},
 	"UAH": {
 		"name": "hrywna ukraińska"
@@ -286,11 +280,8 @@
 	"HNL": {
 		"name": "lempira honduraska"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "leone sierraleoński"
-	},
-	"BGN": {
-		"name": "lew bułgarski"
 	},
 	"SZL": {
 		"name": "lilangeni Suazi"
@@ -299,7 +290,7 @@
 		"name": "lira turecka"
 	},
 	"LSL": {
-		"name": "loti lesotyjskie"
+		"name": "loti sotyjskie"
 	},
 	"AZN": {
 		"name": "manat azerski"
@@ -351,9 +342,6 @@
 	},
 	"CUP": {
 		"name": "peso kubańskie"
-	},
-	"CUC": {
-		"name": "peso kubańskie wymienialne"
 	},
 	"MXN": {
 		"name": "peso meksykańskie"
@@ -425,9 +413,6 @@
 	"SCR": {
 		"name": "rupia seszelska"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "sol peruwiański"
 	},
@@ -467,9 +452,6 @@
 	"MRU": {
 		"name": "ugija mauretańska"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "vatu wanuackie"
 	},
@@ -478,6 +460,9 @@
 	},
 	"KPW": {
 		"name": "won północnokoreański"
+	},
+	"ZWG": {
+		"name": "złoto Zimbabwe"
 	},
 	"PLN": {
 		"name": "złoty polski",

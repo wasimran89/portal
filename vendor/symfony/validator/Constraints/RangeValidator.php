@@ -12,6 +12,7 @@
 namespace Symfony\Component\Validator\Constraints;
 
 use Symfony\Component\PropertyAccess\Exception\NoSuchPropertyException;
+use Symfony\Component\PropertyAccess\Exception\UninitializedPropertyException;
 use Symfony\Component\PropertyAccess\PropertyAccess;
 use Symfony\Component\PropertyAccess\PropertyAccessorInterface;
 use Symfony\Component\Validator\Constraint;
@@ -24,17 +25,17 @@ use Symfony\Component\Validator\Exception\UnexpectedTypeException;
  */
 class RangeValidator extends ConstraintValidator
 {
-    private $propertyAccessor;
+    private ?PropertyAccessorInterface $propertyAccessor;
 
-    public function __construct(PropertyAccessorInterface $propertyAccessor = null)
+    public function __construct(?PropertyAccessorInterface $propertyAccessor = null)
     {
         $this->propertyAccessor = $propertyAccessor;
     }
 
     /**
-     * {@inheritdoc}
+     * @return void
      */
-    public function validate($value, Constraint $constraint)
+    public function validate(mixed $value, Constraint $constraint)
     {
         if (!$constraint instanceof Range) {
             throw new UnexpectedTypeException($constraint, Range::class);
@@ -44,42 +45,43 @@ class RangeValidator extends ConstraintValidator
             return;
         }
 
+        $min = $this->getLimit($constraint->minPropertyPath, $constraint->min, $constraint);
+        $max = $this->getLimit($constraint->maxPropertyPath, $constraint->max, $constraint);
+
         if (!is_numeric($value) && !$value instanceof \DateTimeInterface) {
-            $this->context->buildViolation($constraint->invalidMessage)
-                ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
-                ->setCode(Range::INVALID_CHARACTERS_ERROR)
-                ->addViolation();
+            if ($this->isParsableDatetimeString($min) && $this->isParsableDatetimeString($max)) {
+                $this->context->buildViolation($constraint->invalidDateTimeMessage)
+                    ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
+                    ->setCode(Range::INVALID_CHARACTERS_ERROR)
+                    ->addViolation();
+            } else {
+                $this->context->buildViolation($constraint->invalidMessage)
+                    ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
+                    ->setCode(Range::INVALID_CHARACTERS_ERROR)
+                    ->addViolation();
+            }
 
             return;
         }
-
-        $min = $this->getLimit($constraint->minPropertyPath, $constraint->min, $constraint);
-        $max = $this->getLimit($constraint->maxPropertyPath, $constraint->max, $constraint);
 
         // Convert strings to DateTimes if comparing another DateTime
         // This allows to compare with any date/time value supported by
         // the DateTime constructor:
         // https://php.net/datetime.formats
         if ($value instanceof \DateTimeInterface) {
-            $dateTimeClass = null;
-
             if (\is_string($min)) {
-                $dateTimeClass = $value instanceof \DateTimeImmutable ? \DateTimeImmutable::class : \DateTime::class;
-
                 try {
-                    $min = new $dateTimeClass($min);
-                } catch (\Exception $e) {
-                    throw new ConstraintDefinitionException(sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, $dateTimeClass, \get_class($constraint)));
+                    $min = new $value($min);
+                } catch (\Exception) {
+                    throw new ConstraintDefinitionException(\sprintf('The min value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $min, get_debug_type($value), get_debug_type($constraint)));
                 }
             }
 
             if (\is_string($max)) {
-                $dateTimeClass = $dateTimeClass ?: ($value instanceof \DateTimeImmutable ? \DateTimeImmutable::class : \DateTime::class);
-
                 try {
-                    $max = new $dateTimeClass($max);
-                } catch (\Exception $e) {
-                    throw new ConstraintDefinitionException(sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, $dateTimeClass, \get_class($constraint)));
+                    $max = new $value($max);
+                } catch (\Exception) {
+                    throw new ConstraintDefinitionException(\sprintf('The max value "%s" could not be converted to a "%s" instance in the "%s" constraint.', $max, get_debug_type($value), get_debug_type($constraint)));
                 }
             }
         }
@@ -87,19 +89,9 @@ class RangeValidator extends ConstraintValidator
         $hasLowerLimit = null !== $min;
         $hasUpperLimit = null !== $max;
 
-        if ($hasLowerLimit && $hasUpperLimit && ($value < $min || $value > $max)) {
+        if ($hasLowerLimit && $hasUpperLimit && ($this->isGreaterThan($min, $value) || $this->isGreaterThan($value, $max))) {
             $message = $constraint->notInRangeMessage;
             $code = Range::NOT_IN_RANGE_ERROR;
-
-            if ($value < $min && $constraint->deprecatedMinMessageSet) {
-                $message = $constraint->minMessage;
-                $code = Range::TOO_LOW_ERROR;
-            }
-
-            if ($value > $max && $constraint->deprecatedMaxMessageSet) {
-                $message = $constraint->maxMessage;
-                $code = Range::TOO_HIGH_ERROR;
-            }
 
             $violationBuilder = $this->context->buildViolation($message)
                 ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
@@ -120,7 +112,7 @@ class RangeValidator extends ConstraintValidator
             return;
         }
 
-        if ($hasUpperLimit && $value > $max) {
+        if ($hasUpperLimit && $this->isGreaterThan($value, $max)) {
             $violationBuilder = $this->context->buildViolation($constraint->maxMessage)
                 ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
                 ->setParameter('{{ limit }}', $this->formatValue($max, self::PRETTY_DATE))
@@ -139,7 +131,7 @@ class RangeValidator extends ConstraintValidator
             return;
         }
 
-        if ($hasLowerLimit && $value < $min) {
+        if ($hasLowerLimit && $this->isGreaterThan($min, $value)) {
             $violationBuilder = $this->context->buildViolation($constraint->minMessage)
                 ->setParameter('{{ value }}', $this->formatValue($value, self::PRETTY_DATE))
                 ->setParameter('{{ limit }}', $this->formatValue($min, self::PRETTY_DATE))
@@ -157,7 +149,44 @@ class RangeValidator extends ConstraintValidator
         }
     }
 
-    private function getLimit(?string $propertyPath, $default, Constraint $constraint)
+    private function isGreaterThan(mixed $value, mixed $limit): bool
+    {
+        // PHP compares numeric strings beyond the int range as floats, so only those can lose precision
+        if (!$this->isFloatString($value) && !$this->isFloatString($limit)) {
+            return $value > $limit;
+        }
+
+        if ((!\is_int($value) && !\is_string($value)) || (!\is_int($limit) && !\is_string($limit))) {
+            return $value > $limit;
+        }
+
+        $valueString = trim((string) $value, " \t\n\r\v\f");
+        $limitString = trim((string) $limit, " \t\n\r\v\f");
+
+        if (!preg_match('/^[+-]?[0-9]+$/D', $valueString) || !preg_match('/^[+-]?[0-9]+$/D', $limitString)) {
+            return $value > $limit;
+        }
+
+        $valueDigits = ltrim(ltrim($valueString, '+-'), '0');
+        $limitDigits = ltrim(ltrim($limitString, '+-'), '0');
+        $valueNegative = '' !== $valueDigits && '-' === $valueString[0];
+        $limitNegative = '' !== $limitDigits && '-' === $limitString[0];
+
+        if ($valueNegative !== $limitNegative) {
+            return $limitNegative;
+        }
+
+        $comparison = strnatcmp($valueDigits, $limitDigits);
+
+        return $valueNegative ? $comparison < 0 : $comparison > 0;
+    }
+
+    private function isFloatString(mixed $value): bool
+    {
+        return \is_string($value) && is_numeric($value) && \is_float($value + 0);
+    }
+
+    private function getLimit(?string $propertyPath, mixed $default, Constraint $constraint): mixed
     {
         if (null === $propertyPath) {
             return $default;
@@ -170,16 +199,33 @@ class RangeValidator extends ConstraintValidator
         try {
             return $this->getPropertyAccessor()->getValue($object, $propertyPath);
         } catch (NoSuchPropertyException $e) {
-            throw new ConstraintDefinitionException(sprintf('Invalid property path "%s" provided to "%s" constraint: ', $propertyPath, \get_class($constraint)).$e->getMessage(), 0, $e);
+            throw new ConstraintDefinitionException(\sprintf('Invalid property path "%s" provided to "%s" constraint: ', $propertyPath, get_debug_type($constraint)).$e->getMessage(), 0, $e);
+        } catch (UninitializedPropertyException) {
+            return null;
         }
     }
 
     private function getPropertyAccessor(): PropertyAccessorInterface
     {
-        if (null === $this->propertyAccessor) {
-            $this->propertyAccessor = PropertyAccess::createPropertyAccessor();
+        return $this->propertyAccessor ??= PropertyAccess::createPropertyAccessor();
+    }
+
+    private function isParsableDatetimeString(mixed $boundary): bool
+    {
+        if (null === $boundary) {
+            return true;
         }
 
-        return $this->propertyAccessor;
+        if (!\is_string($boundary)) {
+            return false;
+        }
+
+        try {
+            new \DateTimeImmutable($boundary);
+        } catch (\Exception) {
+            return false;
+        }
+
+        return true;
     }
 }

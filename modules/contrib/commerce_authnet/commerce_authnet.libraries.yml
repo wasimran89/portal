@@ -45,10 +45,10 @@ form-visa-checkout:
   js:
     js/commerce_authnet.visa.form.js: {}
   dependencies:
-  - core/jquery
-  - core/drupal
-  - core/jquery.once
-  - commerce_authnet/form-authnet
+    - core/jquery
+    - core/drupal
+    - core/jquery.once
+    - commerce_authnet/form-authnet
 
 form-visa-checkout-sandbox:
   version: 1
@@ -66,7 +66,7 @@ cardinalcruise-dev:
   js:
     "https://songbirdstag.cardinalcommerce.com/edge/v1/songbird.js": { type: external, attributes: { charset: utf-8 } }
   dependencies:
-  - commerce_authnet/form-accept
+    - commerce_authnet/form-accept
 
 cardinalcruise:
   version: 1
@@ -74,10 +74,26 @@ cardinalcruise:
   js:
     "https://songbird.cardinalcommerce.com/edge/v1/songbird.js": { type: external, attributes: { charset: utf-8 } }
   dependencies:
-  - commerce_authnet/form-accept
+    - commerce_authnet/form-accept
 
 credit_card_icons:
   version: VERSION
   css:
     theme:
       css/commerce_authnet.credit_card_icons.css: {}
+
+form-accept-hosted:
+  version: VERSION
+  js:
+    js/commerce_authnet.accept_hosted.form.js: {}
+  dependencies:
+    - core/drupalSettings
+    - core/drupal
+    - core/once
+
+accept-hosted-iframe-communicator:
+  version: VERSION
+  js:
+    js/commerce_authnet.accept_hosted.iframe_communicator.js: {}
+  dependencies:
+    - core/drupal

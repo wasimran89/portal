@@ -19,7 +19,7 @@ class WebformSubmissionPurgeApiTest extends KernelTestBase {
    *
    * @var array
    */
-  public static $modules = [
+  protected static $modules = [
     'system',
     'user',
     'path',
@@ -32,7 +32,7 @@ class WebformSubmissionPurgeApiTest extends KernelTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('path_alias');
     $this->installSchema('webform', ['webform']);
@@ -44,7 +44,7 @@ class WebformSubmissionPurgeApiTest extends KernelTestBase {
   /**
    * Tests webform handler prePurge and postPurge methods and associated hooks.
    */
-  public function testPurgeApis() {
+  public function testPurgeApis(): void {
     /** @var \Drupal\webform\WebformInterface $webform */
     $webform = Webform::create([
       'id' => $this->randomMachineName(),
@@ -61,14 +61,18 @@ class WebformSubmissionPurgeApiTest extends KernelTestBase {
       ]);
       $webform_submission->in_draft = FALSE;
       // 15 days ago.
-      $webform_submission->setCreatedTime(time() - (15 * 86400));
+      $webform_submission->setCompletedTime(time() - (15 * 86400));
       $webform_submission->save();
       $submission_ids[$webform_submission->id()] = $webform_submission->id();
     }
     \Drupal::entityTypeManager()->getStorage('webform_submission')->purge(10);
+    // At this point the submissions array will be shifted by a handler.
+    array_shift($submission_ids);
     $this->assertEquals($submission_ids, \Drupal::state()->get('webform_test_purge_handler_pre'));
-    $this->assertEquals($submission_ids, \Drupal::state()->get('webform_test_purge_handler_post'));
+    // At this point the submissions array will be shifted by a hook.
+    array_shift($submission_ids);
     $this->assertEquals($submission_ids, \Drupal::state()->get('webform_test_purge_hook_pre'));
+    $this->assertEquals($submission_ids, \Drupal::state()->get('webform_test_purge_handler_post'));
     $this->assertEquals($submission_ids, \Drupal::state()->get('webform_test_purge_hook_post'));
   }
 

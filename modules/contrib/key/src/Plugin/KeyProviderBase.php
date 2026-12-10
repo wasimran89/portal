@@ -45,6 +45,11 @@ abstract class KeyProviderBase extends KeyPluginBase implements KeyProviderInter
    *   The obscured key value.
    */
   protected static function obscureValue($key_value, array $options = []) {
+    // Check if key_value is a string.
+    if (!is_string($key_value)) {
+      return '';
+    }
+
     // Add default options.
     $options += [
       'replacement_character' => '*',
@@ -63,7 +68,7 @@ abstract class KeyProviderBase extends KeyPluginBase implements KeyProviderInter
     if ($options['fixed_length']) {
       $obscured_chars = str_repeat($options['replacement_character'], $options['fixed_length'] - $options['visible_right']);
     }
-    elseif (strlen($key_value) - $options['visible_right'] > 0) {
+    elseif (!is_null($key_value) && strlen($key_value) - $options['visible_right'] > 0) {
       $obscured_chars = str_repeat($options['replacement_character'], strlen($key_value) - $options['visible_right']);
     }
 

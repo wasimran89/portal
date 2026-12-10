@@ -17,7 +17,7 @@ class WebformElementPluginTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_test_element'];
+  protected static $modules = ['webform', 'webform_test_element'];
 
   /**
    * Webforms to load.
@@ -29,7 +29,7 @@ class WebformElementPluginTest extends WebformElementBrowserTestBase {
   /**
    * Tests webform element plugin.
    */
-  public function testElementPlugin() {
+  public function testElementPlugin(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalLogin($this->rootUser);

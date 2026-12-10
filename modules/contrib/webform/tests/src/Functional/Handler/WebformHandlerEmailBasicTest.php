@@ -2,10 +2,10 @@
 
 namespace Drupal\Tests\webform\Functional\Handler;
 
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Element\WebformSelectOther;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for basic email webform handler functionality.
@@ -24,7 +24,7 @@ class WebformHandlerEmailBasicTest extends WebformBrowserTestBase {
   /**
    * Test basic email handler.
    */
-  public function testBasicEmailHandler() {
+  public function testBasicEmailHandler(): void {
     $admin_user = $this->drupalCreateUser([
       'administer webform',
     ]);
@@ -119,12 +119,7 @@ class WebformHandlerEmailBasicTest extends WebformBrowserTestBase {
     ];
     $this->postSubmission($webform, $edit);
     $sent_email = $this->getLastEmail();
-    if (class_exists('\Symfony\Component\Mime\Address')) {
-      $this->assertEquals($sent_email['reply-to'], '"first_name" "last_name" <from@example.com>');
-    }
-    else {
-      $this->assertEquals($sent_email['reply-to'], '"first_name\" \"last_name" <from@example.com>');
-    }
+    $this->assertEquals($sent_email['reply-to'], '"first_name" "last_name" <from@example.com>');
     $this->assertEquals($sent_email['subject'], 'This has  & "special" \'characters\'');
     // NOTE:
     // Drupal's PhpMail::format function calls
@@ -152,6 +147,57 @@ Message:
 This has <not_removed> & "special" \'characters\'
 
 This has <not_removed> & "special" \'characters\'');
+
+    // Create an anonymous submission that references a staff member.
+    $this->drupalLogout();
+    $staff = $this->drupalCreateUser();
+    $staff->setEmail('staff@example.com');
+    $staff->save();
+
+    $webform = \Drupal::entityTypeManager()
+      ->getStorage('webform')
+      ->loadUnchanged('test_handler_email');
+    $webform->setElements([
+      'staff' => [
+        '#type' => 'webform_entity_select',
+        '#title' => 'Staff',
+        '#target_type' => 'user',
+      ],
+    ]);
+    $webform->getHandler('email')->setSettings([
+      'to_mail' => '[webform_submission:values:staff:entity:mail]',
+    ]);
+    $webform->save();
+
+    $submission = WebformSubmission::create([
+      'webform_id' => $webform->id(),
+      'uid' => 0,
+      'data' => ['staff' => $staff->id()],
+    ]);
+    $submission->save();
+
+    // Check that the email handler resolves the configured recipient.
+    $this->assertSame('staff@example.com', $this->getLastEmail()['to']);
+
+    // Check that regular tokens and an explicit FALSE hide the address.
+    $this->assertSame('', \Drupal::token()->replace(
+      '[webform_submission:values:staff:entity:mail]',
+      ['webform_submission' => $submission],
+    ));
+    $this->assertSame('', \Drupal::service('webform.token_manager')->replaceNoRenderContext(
+      '[webform_submission:values:staff:entity:mail]',
+      $submission,
+      [],
+      ['webform_entity_reference_view' => FALSE],
+    ));
+
+    // Check that TRUE allows trusted token replacement to bypass access.
+    $this->assertSame('staff@example.com', \Drupal::service('webform.token_manager')->replaceNoRenderContext(
+      '[webform_submission:values:staff:entity:mail]',
+      $submission,
+      [],
+      ['webform_entity_reference_view' => TRUE],
+    ));
   }
 
 }

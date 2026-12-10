@@ -3,6 +3,7 @@
 namespace Drupal\webform_options_limit\Plugin\WebformHandler;
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Component\Utility\Xss;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Entity\EntityInterface;
 use Drupal\Core\Form\FormStateInterface;
@@ -18,11 +19,12 @@ use Drupal\webform\Plugin\WebformElementEntityOptionsInterface;
 use Drupal\webform\Plugin\WebformHandlerBase;
 use Drupal\webform\Utility\WebformOptionsHelper;
 use Drupal\webform\WebformSubmissionInterface;
+use Drupal\webform_options_custom\Plugin\WebformOptionsCustomInterface;
 use Drupal\webform_options_limit\Plugin\WebformOptionsLimitHandlerInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 
 /**
- * Webform options and boolean (boolean) limit handler.
+ * Webform options and boolean (bool) limit handler.
  *
  * @WebformHandler(
  *   id = "options_limit",
@@ -96,7 +98,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
   /**
    * {@inheritdoc}
    */
-  public function setSourceEntity(EntityInterface $source_entity = NULL) {
+  public function setSourceEntity(?EntityInterface $source_entity = NULL) {
     $this->sourceEntity = $source_entity;
     return $this;
   }
@@ -287,8 +289,8 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
       '#type' => 'textfield',
       '#title' => $this->t('Limit reached message'),
       '#description' => $this->t('This message will be displayed when all limits are reached.')
-        . '<br/><br/>'
-        . $this->t('Leave blank to hide this message.'),
+      . '<br/><br/>'
+      . $this->t('Leave blank to hide this message.'),
       '#default_value' => $this->configuration['limit_reached_message'],
     ];
     $form['limit_settings']['limit_source_entity'] = [
@@ -354,32 +356,32 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
       '#type' => 'textfield',
       '#title' => $this->t('Multiple remaining message'),
       '#description' => $this->t('This message is displayed when the remaining submission is greater than one.')
-        . '<br/><br/>'
-        . $this->t('Leave blank to hide this message.'),
+      . '<br/><br/>'
+      . $this->t('Leave blank to hide this message.'),
       '#default_value' => $this->configuration['option_multiple_message'],
     ];
     $form['option_settings']['option_message']['option_single_message'] = [
       '#type' => 'textfield',
       '#title' => $this->t('One remaining message'),
       '#description' => $this->t('This message is displayed when there is only one remaining submission available.')
-        . '<br/><br/>'
-        . $this->t('Leave blank to hide this message.'),
+      . '<br/><br/>'
+      . $this->t('Leave blank to hide this message.'),
       '#default_value' => $this->configuration['option_single_message'],
     ];
     $form['option_settings']['option_message']['option_none_message'] = [
       '#type' => 'textfield',
       '#title' => $this->t('None remaining message'),
       '#description' => $this->t('This message is displayed when there are remaining submissions allows.')
-        . '<br/><br/>'
-        . $this->t('Leave blank to hide this message.'),
+      . '<br/><br/>'
+      . $this->t('Leave blank to hide this message.'),
       '#default_value' => $this->configuration['option_none_message'],
     ];
     $form['option_settings']['option_message']['option_unlimited_message'] = [
       '#type' => 'textfield',
       '#title' => $this->t('Unlimited message'),
       '#description' => $this->t('This message is displayed when there are not submissions limits.')
-        . '<br/><br/>'
-        . $this->t('Leave blank to hide this message.'),
+      . '<br/><br/>'
+      . $this->t('Leave blank to hide this message.'),
       '#default_value' => $this->configuration['option_unlimited_message'],
     ];
     $form['option_settings']['option_error_message'] = [
@@ -557,7 +559,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
     $element['#description'] = [
       '#type' => 'webform_message',
       '#message_type' => 'warning',
-      '#message_message' => new FormattableMarkup($this->configuration['limit_reached_message'], $args),
+      '#message_message' => (string) new FormattableMarkup($this->configuration['limit_reached_message'], $args),
     ];
   }
 
@@ -857,7 +859,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
     // Disable or remove boolean element.
     $element_key = $this->configuration['element_key'];
     $webform_submission = $this->getWebformSubmission();
-    $boolean_value = (boolean) ($webform_submission->getElementOriginalData($element_key) ?: FALSE);
+    $boolean_value = (bool) ($webform_submission->getElementOriginalData($element_key) ?: FALSE);
     if ($limit['status'] === WebformOptionsLimitHandlerInterface::LIMIT_STATUS_NONE && !$boolean_value) {
       switch ($this->configuration['option_none_action']) {
         case WebformOptionsLimitHandlerInterface::LIMIT_ACTION_DISABLE:
@@ -1145,6 +1147,11 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
     if ($webform_element instanceof WebformElementEntityOptionsInterface) {
       $this->setOptions($element);
     }
+    elseif ($webform_element instanceof WebformOptionsCustomInterface) {
+      $webform_element = $this->getWebformElement();
+      $webform_element->initialize($element);
+      $webform_element->prepare($element);
+    }
 
     return ($element) ? OptGroup::flattenOptions($element['#options']) : [];
   }
@@ -1164,9 +1171,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
    *   including the option's limit, total, remaining, and status.
    */
   protected function getOptionsLimits(array $values = []) {
-    $default_limit = isset($this->configuration['limits'][WebformOptionsLimitHandlerInterface::DEFAULT_LIMIT])
-      ? $this->configuration['limits'][WebformOptionsLimitHandlerInterface::DEFAULT_LIMIT]
-      : NULL;
+    $default_limit = $this->configuration['limits'][WebformOptionsLimitHandlerInterface::DEFAULT_LIMIT] ?? NULL;
 
     $totals = $this->getOptionsTotals($values);
 
@@ -1257,6 +1262,10 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
   protected function getOptionsReached(array $limits) {
     $element_key = $this->configuration['element_key'];
     $webform_submission = $this->getWebformSubmission();
+    if (!$webform_submission) {
+      return [];
+    }
+
     $element_values = (array) $webform_submission->getElementOriginalData($element_key) ?: [];
     $reached = [];
     foreach ($limits as $option_value => $limit) {
@@ -1296,7 +1305,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
   /**
    * Get boolean submission total for the current webform and source entity.
    *
-   * @return int
+   * @return int|null
    *   Boolean totals.
    */
   protected function getBooleanTotal() {
@@ -1344,7 +1353,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
         $query->condition('s.uid', $this->currentUser->id());
       }
       else {
-        $sids = $this->submissionStorage->getAnonymousSubmissionIds($this->currentUser);
+        $sids = $this->entityTypeManager->getStorage('webform_submission')->getAnonymousSubmissionIds($this->currentUser);
         if ($sids) {
           $query->condition('s.sid', $sids, 'IN');
           $query->condition('s.uid', 0);
@@ -1378,7 +1387,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
       return '';
     }
 
-    return new FormattableMarkup($message, [
+    return new FormattableMarkup(Xss::filterAdmin($message), [
       '@name' => $this->getElementLabel(),
       '@label' => $limit['label'],
       '@limit' => $limit['limit'] ?? '',
@@ -1411,6 +1420,7 @@ class OptionsLimitWebformHandler extends WebformHandlerBase implements WebformOp
 
     switch ($message_display) {
       case WebformOptionsLimitHandlerInterface::MESSAGE_DISPLAY_LABEL:
+      default:
         $t_args = ['@label' => $label, '@message' => $message];
         return $this->t('@label @message', $t_args);
 

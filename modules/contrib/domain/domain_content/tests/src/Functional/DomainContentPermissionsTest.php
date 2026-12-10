@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain_content\Functional;
 
 use Drupal\domain_access\DomainAccessManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Creates domain admins and test which content lists they can access.
  *
  * @group domain_content
  */
+#[Group('domain_content')]
+#[RunTestsInSeparateProcesses]
 class DomainContentPermissionsTest extends DomainContentTestBase {
 
   /**

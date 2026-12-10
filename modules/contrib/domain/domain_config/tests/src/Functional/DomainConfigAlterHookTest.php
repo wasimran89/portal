@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain_config\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests for https://www.drupal.org/node/2896434#comment-12265088.
  *
  * @group domain_config
  */
+#[Group('domain_config')]
+#[RunTestsInSeparateProcesses]
 class DomainConfigAlterHookTest extends DomainConfigTestBase {
 
   /**

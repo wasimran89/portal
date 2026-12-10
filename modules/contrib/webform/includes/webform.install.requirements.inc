@@ -6,18 +6,54 @@
  */
 
 use Drupal\Component\Render\FormattableMarkup;
+use Drupal\Core\Link;
 use Drupal\Core\Url;
+use Drupal\webform\Entity\Webform;
 use Drupal\webform\Plugin\WebformElement\ManagedFile;
 
 /**
  * Implements hook_requirements().
  */
-function webform_requirements($phase) {
-  if ($phase !== 'runtime') {
-    return [];
+function webform_requirements(string $phase): array {
+  $requirements = [];
+
+  // Below requirement are for update.php (update) and the Status Report (runtime).
+  if (in_array($phase, ['update', 'runtime'])) {
+
+    /* ************************************************************************ */
+    // Deprecated modules.
+    /* ************************************************************************ */
+
+    /** @var \Drupal\Core\Extension\ModuleExtensionList $module_extension_list */
+    $module_extension_list = \Drupal::service('extension.list.module');
+    $modules = \Drupal::configFactory()->get('core.extension')->get('module');
+    $deprecated_modules = [
+      'webform_icheck',
+      'webform_location_geocomplete',
+      'webform_location_places',
+      'webform_shortcuts',
+      'webform_toggles',
+    ];
+    $is_deprecated_module = function ($extension_name) use ($module_extension_list, $deprecated_modules) {
+      return !$module_extension_list->exists($extension_name) && in_array($extension_name, $deprecated_modules);
+    };
+    $deprecated = array_filter(array_keys($modules), $is_deprecated_module);
+    if (!empty($deprecated)) {
+      $requirements['webform_deprecated'] = [
+        'title' => t('Webform deprecated modules'),
+        'value' => t('The following webform sub-modules have been deprecated: @module_list. Please download the <a href=":url">Webform Deprecated</a> project.', [
+          '@module_list' => implode(', ', $deprecated),
+          ':url' => 'https://www.drupal.org/project/webform_deprecated',
+        ]),
+        'severity' => REQUIREMENT_ERROR,
+      ];
+    }
   }
 
-  $requirements = [];
+  // All the remain requirements are for the Status Report (runtime).
+  if ($phase !== 'runtime') {
+    return $requirements;
+  }
 
   /* ************************************************************************ */
   // Experimental modules.
@@ -45,6 +81,44 @@ function webform_requirements($phase) {
   }
 
   /* ************************************************************************ */
+  // Check handler debugging.
+  /* ************************************************************************ */
+
+  $debug_handlers = [];
+  foreach (Webform::loadMultiple() as $webform) {
+    foreach ($webform->getHandlers(NULL, TRUE) as $handler) {
+      if (empty($handler->getConfiguration()['settings']['debug'])) {
+        continue;
+      }
+
+      $debug_handlers[] = Link::fromTextAndUrl(
+        t('@webform: @handler', ['@webform' => $webform->label(), '@handler' => $handler->label()]),
+        Url::fromRoute('entity.webform.handler.edit_form', [
+          'webform' => $webform->id(),
+          'webform_handler' => $handler->getHandlerId(),
+        ]),
+      )->toString();
+    }
+  }
+  if ($debug_handlers) {
+    $description = [
+      'message' => [
+        '#markup' => t('Handler debugging can display configuration and submission data to visitors. Disable debugging for these handlers:'),
+      ],
+      'handlers' => [
+        '#theme' => 'item_list',
+        '#items' => $debug_handlers,
+      ],
+    ];
+    $requirements['webform_handler_debug'] = [
+      'title' => t('Webform: Handler debugging enabled'),
+      'value' => \Drupal::translation()->formatPlural(count($debug_handlers), '1 handler', '@count handlers'),
+      'description' => \Drupal::service('renderer')->renderInIsolation($description),
+      'severity' => REQUIREMENT_WARNING,
+    ];
+  }
+
+  /* ************************************************************************ */
   // Check HTML email handling.
   /* ************************************************************************ */
 
@@ -58,18 +132,16 @@ function webform_requirements($phase) {
       '@module' => $mail_module_name,
       '@plugin_id' => $mail_plugin_id,
     ];
-    if ($mail_plugin_definition) {
-      $t_args += [
-        '@plugin_label' => $mail_plugin_definition['label'],
-        '@plugin_description' => $mail_plugin_definition['description'],
-      ];
-    }
     $requirements['webform_email'] = [
       'title' => t('Webform: HTML email support'),
       'value' => ($mail_module_name) ? t('Provided by the @module module.', $t_args) : t('Provided by the @plugin_id mail plugin.', $t_args),
-      'description' => $mail_plugin_definition ? new FormattableMarkup('@plugin_label: @plugin_description', $t_args) : '',
       'severity' => REQUIREMENT_OK,
     ];
+    if ($mail_plugin_definition) {
+      $requirements['webform_email']['description'] = (!empty($mail_plugin_definition['description']))
+        ? new FormattableMarkup('@plugin_label: @plugin_description', ['@plugin_label' => $mail_plugin_definition['label'], '@plugin_description' => $mail_plugin_definition['description']])
+        : $mail_plugin_definition['label'];
+    }
   }
   else {
     $requirements['webform_email'] = [
@@ -108,40 +180,6 @@ function webform_requirements($phase) {
   $requirements += $libraries_manager->requirements();
 
   /* ************************************************************************ */
-  // Check Bootstrap theme.
-  /* ************************************************************************ */
-
-  if (\Drupal::config('webform.settings')->get('requirements.bootstrap')) {
-    $bootstrap_enabled = FALSE;
-    $themes = \Drupal::service('theme_handler')->listInfo();
-    foreach ($themes as $theme) {
-      if ((isset($theme->base_themes) && isset($theme->base_themes['bootstrap'])) || $theme === 'bootstrap') {
-        $bootstrap_enabled = TRUE;
-      }
-    }
-    if ($bootstrap_enabled) {
-      if (\Drupal::moduleHandler()->moduleExists('webform_bootstrap')) {
-        $requirements['webform_bootstrap'] = [
-          'title' => t('Webform: Bootstrap integration'),
-          'value' => t('Webform Bootstrap sub-module installed.'),
-        ];
-      }
-      else {
-        $t_args = [
-          ':install_href' => Url::fromRoute('system.modules_list')->toString(),
-          ':disable_href' => Url::fromRoute('webform.config.advanced')->toString(),
-        ];
-        $requirements['webform_bootstrap'] = [
-          'title' => t('Webform: Bootstrap integration'),
-          'value' => t('Webform Bootstrap Integration sub-module not installed.'),
-          'description' => t('The <a href=":install_href">Webform Bootstrap sub-module</a> helps support Webform to Bootstrap integration. <a href=":disable_href">Disable Webform Bootstrap Integration warning</a>', $t_args),
-          'severity' => REQUIREMENT_WARNING,
-        ];
-      }
-    }
-  }
-
-  /* ************************************************************************ */
   // Check Clientside validation module.
   /* ************************************************************************ */
 
@@ -164,7 +202,7 @@ function webform_requirements($phase) {
   }
 
   /* ************************************************************************ */
-  // Check jQuery UI Datepicker module.
+  // Check Webform jQuery UI Datepicker module.
   /* ************************************************************************ */
 
   $config_factory = \Drupal::configFactory();
@@ -177,25 +215,16 @@ function webform_requirements($phase) {
       break;
     }
   }
-  if ($has_datepicker) {
-    if (\Drupal::moduleHandler()->moduleExists('jquery_ui_datepicker')) {
-      $requirements['jquery_ui_datepicker'] = [
-        'title' => t('Webform: jQuery UI Datepicker'),
-        'value' => t('jQuery UI Datepicker module installed.'),
-      ];
-    }
-    else {
-      $t_args = [
-        ':href_webform' => Url::fromRoute('entity.webform.collection', [], ['query' => ['search' => 'datepicker']])->toString(),
-        ':href_datepicker' => 'https://www.drupal.org/project/jquery_ui_datepicker',
-      ];
-      $requirements['jquery_ui_datepicker'] = [
-        'title' => t('Webform: jQuery UI Datepicker'),
-        'value' => t('jQuery UI Datepicker module not installed.'),
-        'description' => t('The <a href=":href_datepicker">jQuery UI Datepicker</a> module is required to support datepickers. Disable this datepicker warning by <a href=":href_webform">removing #datepicker property from all webforms</a>.', $t_args),
-        'severity' => REQUIREMENT_WARNING,
-      ];
-    }
+  if ($has_datepicker && !\Drupal::moduleHandler()->moduleExists('webform_jqueryui_datepicker')) {
+    $t_args = [
+      ':href' => Url::fromRoute('entity.webform.collection', [], ['query' => ['search' => 'datepicker']])->toString(),
+    ];
+    $requirements['jquery_ui_datepicker'] = [
+      'title' => t('Webform: jQuery UI Datepicker'),
+      'value' => t('Webform jQuery UI Datepicker module not installed.'),
+      'description' => t('The Webform jQuery UI Datepicker module is required to support datepickers. Disable this datepicker warning by <a href=":href">removing #datepicker property from all webforms</a>.', $t_args),
+      'severity' => REQUIREMENT_WARNING,
+    ];
   }
 
   /* ************************************************************************ */
@@ -205,18 +234,48 @@ function webform_requirements($phase) {
   if (\Drupal::config('webform.settings')->get('requirements.spam')) {
     $spam_protection = FALSE;
     $installed_projects = [
-      '#prefix' => '<p><hr/></p><dl>',
+      '#prefix' => '<hr class="webform-hr"/><dl>',
       '#suffix' => '</dl>',
     ];
     $available_projects = [
-      '#prefix' => '<p><hr/></p><dl>',
+      '#prefix' => '<hr class="webform-hr"/><dl>',
       '#suffix' => '</dl>',
     ];
 
-    /** @var \Drupal\webform\WebformAddonsManagerInterface $addons_manager */
-    $addons_manager = \Drupal::service('webform.addons_manager');
-    $projects = $addons_manager->getProjects('spam');
+    $projects = [];
+
+    // Spam: Antibot.
+    $projects['antibot'] = [
+      'title' => t('Antibot'),
+      'description' => t('Prevent forms from being submitted without JavaScript enabled.'),
+    ];
+
+    // Spam: CAPTCHA.
+    $projects['captcha'] = [
+      'title' => t('CAPTCHA'),
+      'description' => t('Provides CAPTCHA for adding challenges to arbitrary forms.'),
+    ];
+
+    // Spam: reCAPTCHA.
+    $projects['recaptcha'] = [
+      'title' => t('reCAPTCHA'),
+      'description' => t('Uses the Google <a href=":href">reCAPTCHA</a> web service to improve the CAPTCHA system.', [':href' => 'https://cloud.google.com/security/products/recaptcha']),
+    ];
+
+    // Spam: Honeypot.
+    $projects['honeypot'] = [
+      'title' => t('Honeypot'),
+      'description' => t('Mitigates spam form submissions using the honeypot method.'),
+    ];
+
+    // Spam: Cleantalk.
+    $projects['cleantalk'] = [
+      'title' => t('Cleantalk'),
+      'description' => t('Protects forms from spam and bots without CAPTCHA.'),
+    ];
+
     foreach ($projects as $project_name => $project) {
+      $project['url'] = Url::fromUri('https://www.drupal.org/project/' . $project_name);
       $available_projects[$project_name] = [
         'title' => [
           '#type' => 'link',
@@ -240,14 +299,14 @@ function webform_requirements($phase) {
       $requirements['webform_spam'] = [
         'title' => t('Webform: Spam protection'),
         'value' => t('Webform Spam protection module installed.'),
-        'description' => \Drupal::service('renderer')->renderPlain($installed_projects),
+        'description' => \Drupal::service('renderer')->renderInIsolation($installed_projects),
       ];
     }
     else {
       $requirements['webform_spam'] = [
         'title' => t('Webform: Spam protection'),
         'value' => t('Webform <a href=":href">Spam protection module</a> missing. Please install one of the below modules.', [':href' => 'https://www.drupal.org/node/206787']),
-        'description' => \Drupal::service('renderer')->renderPlain($available_projects),
+        'description' => \Drupal::service('renderer')->renderInIsolation($available_projects),
         'severity' => REQUIREMENT_WARNING,
       ];
     }

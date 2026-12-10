@@ -3,7 +3,7 @@
 namespace Drupal\physical\Element;
 
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Render\Element\FormElement;
+use Drupal\Core\Render\Element\FormElementBase;
 use Drupal\physical\LengthUnit;
 
 /**
@@ -30,7 +30,7 @@ use Drupal\physical\LengthUnit;
  *
  * @FormElement("physical_dimensions")
  */
-class Dimensions extends FormElement {
+class Dimensions extends FormElementBase {
 
   /**
    * {@inheritdoc}
@@ -123,18 +123,17 @@ class Dimensions extends FormElement {
     }
 
     if (count($units) === 1) {
-      $last_visible_element = 'height';
       $unit_keys = array_keys($units);
       $unit = reset($unit_keys);
+      $unit_label = $units[$unit];
       $element['unit'] = [
         '#type' => 'value',
         '#value' => $unit,
       ];
       // Display the unit as a text element after the textfield.
-      $element['height']['#field_suffix'] = $unit;
+      $element['height']['#field_suffix'] = $unit_label;
     }
     else {
-      $last_visible_element = 'unit';
       $element['unit'] = [
         '#type' => 'select',
         '#options' => $units,
@@ -142,11 +141,6 @@ class Dimensions extends FormElement {
         '#title_display' => 'invisible',
         '#field_suffix' => '',
       ];
-    }
-
-    // Add the help text if specified.
-    if (!empty($element['#description'])) {
-      $element[$last_visible_element]['#field_suffix'] .= '<div class="description">' . $element['#description'] . '</div>';
     }
 
     return $element;

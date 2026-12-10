@@ -53,9 +53,6 @@
 	"BWP": {
 		"name": "Bocvanska pula"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Bolivijski boliviano"
 	},
@@ -71,9 +68,6 @@
 	},
 	"BND": {
 		"name": "Brunejski dolar"
-	},
-	"BGN": {
-		"name": "Bugarski lev"
 	},
 	"BIF": {
 		"name": "Burundski franak"
@@ -155,9 +149,6 @@
 	"HTG": {
 		"name": "Haićanski gurd"
 	},
-	"ANG": {
-		"name": "Holandskoantilski gulden"
-	},
 	"HNL": {
 		"name": "Honduraška lempira"
 	},
@@ -218,6 +209,10 @@
 	"CAD": {
 		"name": "Kanadski dolar"
 	},
+	"XCG": {
+		"name": "karipski gulden",
+		"symbol": "Cg."
+	},
 	"QAR": {
 		"name": "Katarski rijal"
 	},
@@ -247,9 +242,6 @@
 	},
 	"CRC": {
 		"name": "Kostarikanski kolon"
-	},
-	"CUC": {
-		"name": "Kubanski konvertibilni pezos"
 	},
 	"CUP": {
 		"name": "kubanski pezos"
@@ -300,7 +292,7 @@
 		"name": "Mauricijska rupija"
 	},
 	"MRU": {
-		"name": "Mauritanijska ugvija"
+		"name": "mauritanijska ugvija"
 	},
 	"MXN": {
 		"name": "Meksički pezos"
@@ -379,10 +371,7 @@
 		"name": "Sejšelska rupija"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
-		"name": "Sijeraleonski leone"
+		"name": "sijeraleonski leone"
 	},
 	"SGD": {
 		"name": "Singapurski dolar"
@@ -455,9 +444,6 @@
 	"UAH": {
 		"name": "Ukrajinska hrivnja"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UYU": {
 		"name": "Urugvajski pezos"
 	},
@@ -484,7 +470,7 @@
 	"CVE": {
 		"name": "Zelenortski eskudo"
 	},
-	"ZWL": {
-		"name": "Zimbabvejski dolar (2009)"
+	"ZWG": {
+		"name": "zimbabveansko zlato"
 	}
 }

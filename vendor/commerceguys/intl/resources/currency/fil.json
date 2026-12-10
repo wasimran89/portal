@@ -5,9 +5,6 @@
 	"DZD": {
 		"name": "Algerian Dinar"
 	},
-	"ANG": {
-		"name": "Antillean Guilder ng Netherlands"
-	},
 	"AOA": {
 		"name": "Angolan Kwanza"
 	},
@@ -32,9 +29,6 @@
 	"VES": {
 		"name": "Bolívar ng Venezuela"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Boliviano ng Bolivia"
 	},
@@ -48,9 +42,6 @@
 		"name": "British Pound",
 		"symbol": "£"
 	},
-	"BGN": {
-		"name": "Bulgarian Lev"
-	},
 	"BIF": {
 		"name": "Burundian Franc"
 	},
@@ -59,6 +50,10 @@
 	},
 	"CVE": {
 		"name": "Cape Verdean Escudo"
+	},
+	"XCG": {
+		"name": "Caribbean guilder",
+		"symbol": "Cg."
 	},
 	"XAF": {
 		"name": "CFA Franc BEAC",
@@ -81,9 +76,6 @@
 	},
 	"KMF": {
 		"name": "Comorian Franc"
-	},
-	"CUC": {
-		"name": "Convertible na Piso ng Cuba"
 	},
 	"CDF": {
 		"name": "Congolese Franc"
@@ -399,9 +391,6 @@
 	"SHP": {
 		"name": "Saint Helena Pound"
 	},
-	"SVC": {
-		"name": "Salvadoran Colón"
-	},
 	"WST": {
 		"name": "Samoan Tala"
 	},
@@ -415,9 +404,6 @@
 		"name": "Seychellois Rupee"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
 		"name": "Sierra Leonean Leone"
 	},
 	"SOS": {
@@ -466,9 +452,6 @@
 	"AED": {
 		"name": "United Arab Emirates Dirham"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"UZS": {
 		"name": "Uzbekistan Som"
 	},
@@ -492,8 +475,8 @@
 	"ZMW": {
 		"name": "Zambian Kwacha"
 	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
+	"ZWG": {
+		"name": "Zimbabwean Gold"
 	},
 	"PLN": {
 		"name": "Zloty ng Poland"

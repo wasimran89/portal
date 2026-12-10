@@ -134,7 +134,7 @@ interface WebformHelpManagerInterface {
    * @param string $video_id
    *   Video id.
    * @param string|null $video_display
-   *   Video displa type.
+   *   Video display type.
    * @param string|null $title
    *   Link title.
    * @param array $options
@@ -144,17 +144,6 @@ interface WebformHelpManagerInterface {
    *   A renderable array containing a link to a video.
    */
   public function buildVideoLink($video_id, $video_display = NULL, $title = NULL, array $options = []);
-
-  /**
-   * Build the add-ons section.
-   *
-   * @param bool $docs
-   *   Set to TRUE to build exportable HTML documentation.
-   *
-   * @return array
-   *   An render array containing the add-ons section.
-   */
-  public function buildAddOns($docs = FALSE);
 
   /**
    * Build the libraries section.

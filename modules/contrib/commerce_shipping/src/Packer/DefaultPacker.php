@@ -2,12 +2,12 @@
 
 namespace Drupal\commerce_shipping\Packer;
 
-use Drupal\commerce_order\Entity\OrderInterface;
-use Drupal\commerce_shipping\ProposedShipment;
-use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\StringTranslation\TranslationInterface;
+use Drupal\commerce_order\Entity\OrderInterface;
+use Drupal\commerce_shipping\ProposedShipment;
+use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\physical\Calculator;
 use Drupal\physical\Weight;
 use Drupal\physical\WeightUnit;
@@ -53,9 +53,14 @@ class DefaultPacker implements PackerInterface {
   public function pack(OrderInterface $order, ProfileInterface $shipping_profile) {
     $items = [];
     foreach ($order->getItems() as $order_item) {
+      // Skip malformed order items.
+      if (!$order_item->getUnitPrice()) {
+        continue;
+      }
       $purchased_entity = $order_item->getPurchasedEntity();
       // Ship only shippable purchasable entity types.
-      if (!$purchased_entity || !$purchased_entity->hasField('weight')) {
+      if (!$purchased_entity ||
+        !$purchased_entity->hasField('weight')) {
         continue;
       }
       // The weight will be empty if the shippable trait was added but the

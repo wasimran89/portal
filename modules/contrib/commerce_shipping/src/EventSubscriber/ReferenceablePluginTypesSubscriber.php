@@ -2,8 +2,8 @@
 
 namespace Drupal\commerce_shipping\EventSubscriber;
 
-use Drupal\commerce\Event\ReferenceablePluginTypesEvent;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\commerce\Event\ReferenceablePluginTypesEvent;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 
 class ReferenceablePluginTypesSubscriber implements EventSubscriberInterface {
@@ -13,7 +13,7 @@ class ReferenceablePluginTypesSubscriber implements EventSubscriberInterface {
   /**
    * {@inheritdoc}
    */
-  public static function getSubscribedEvents() {
+  public static function getSubscribedEvents(): array {
     return [
       'commerce.referenceable_plugin_types' => 'onPluginTypes',
     ];

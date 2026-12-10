@@ -3,54 +3,41 @@
 namespace Drupal\profile\Plugin\Menu\LocalAction;
 
 use Drupal\Core\Menu\LocalActionDefault;
-use Drupal\Core\Routing\RedirectDestinationInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
-use Drupal\Core\Routing\RouteProviderInterface;
+use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\profile\Entity\ProfileType;
 use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\HttpFoundation\Request;
 
 /**
  * Modifies the local action to add a destination.
  */
 class ProfileLocalAction extends LocalActionDefault {
 
+  use StringTranslationTrait;
+
   /**
    * The redirect destination.
    *
    * @var \Drupal\Core\Routing\RedirectDestinationInterface
    */
-  private $redirectDestination;
+  protected $redirectDestination;
 
   /**
-   * Constructs a ProfileLocalAction object.
+   * The current route match.
    *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin_id for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\Core\Routing\RouteProviderInterface $route_provider
-   *   The route provider to load routes by name.
-   * @param \Drupal\Core\Routing\RedirectDestinationInterface $redirect_destination
-   *   The redirect destination.
+   * @var \Drupal\Core\Routing\RouteMatchInterface
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, RouteProviderInterface $route_provider, RedirectDestinationInterface $redirect_destination) {
-    parent::__construct($configuration, $plugin_id, $plugin_definition, $route_provider);
-
-    $this->redirectDestination = $redirect_destination;
-  }
+  protected $routeMatch;
 
   /**
    * {@inheritdoc}
    */
   public static function create(ContainerInterface $container, array $configuration, $plugin_id, $plugin_definition) {
-    return new static(
-      $configuration,
-      $plugin_id,
-      $plugin_definition,
-      $container->get('router.route_provider'),
-      $container->get('redirect.destination')
-    );
+    $instance = parent::create($container, $configuration, $plugin_id, $plugin_definition);
+    $instance->redirectDestination = $container->get('redirect.destination');
+    $instance->routeMatch = $container->get('current_route_match');
+    return $instance;
   }
 
   /**
@@ -61,6 +48,17 @@ class ProfileLocalAction extends LocalActionDefault {
     // Append the current path as destination to the query string.
     $options['query']['destination'] = $this->redirectDestination->get();
     return $options;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  public function getTitle(?Request $request = NULL) {
+    $route_params = $this->getRouteParameters($this->routeMatch);
+    $profile_type = $profile_type = ProfileType::load($route_params['profile_type']);
+    return $profile_type ?
+      $this->t('Add @profile_type', ['@profile_type' => $profile_type->getDisplayLabel() ?: $profile_type->label()])
+      : $this->t('Add profile');
   }
 
 }

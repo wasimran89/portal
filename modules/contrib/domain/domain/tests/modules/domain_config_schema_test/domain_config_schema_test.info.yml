@@ -1,15 +1,14 @@
-name: "Domain module config schema tests"
-description: "Support module for domain config schema testing."
+name: 'Domain module config schema tests'
+description: 'Support module for domain config schema testing.'
 type: module
 package: Testing
-# version: VERSION
-core_version_requirement: ^8 || ^9
+core_version_requirement: ^10.2 || ^11
 hidden: TRUE
 
 dependencies:
   - domain
 
-# Information added by Drupal.org packaging script on 2023-02-27
-version: '8.x-1.0-beta8'
+# Information added by Drupal.org packaging script on 2026-10-21
+version: '3.0.2'
 project: 'domain'
-datestamp: 1677511317
+datestamp: 1792579712

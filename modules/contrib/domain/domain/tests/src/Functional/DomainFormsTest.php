@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests the domain record form interface.
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainFormsTest extends DomainTestBase {
 
   /**
@@ -17,6 +22,7 @@ class DomainFormsTest extends DomainTestBase {
     $admin_user = $this->drupalCreateUser($perms);
     $this->drupalLogin($admin_user);
 
+    /** @var \Drupal\domain\DomainStorageInterface $storage */
     $storage = \Drupal::entityTypeManager()->getStorage('domain');
 
     // No domains should exist.
@@ -45,7 +51,7 @@ class DomainFormsTest extends DomainTestBase {
     // Does it load correctly?
     $storage->resetCache([$default_id]);
     $new_domain = $storage->load($default_id);
-    $this->assertTrue($new_domain->id() === $default_id, 'Domain loaded properly.');
+    $this->assertEquals($default_id, $new_domain->id(), 'Domain loaded properly.');
 
     // Has a UUID been set?
     $this->assertNotEmpty($new_domain->uuid(), 'Entity UUID set properly.');
@@ -64,7 +70,7 @@ class DomainFormsTest extends DomainTestBase {
     // Check that the update succeeded.
     $storage->resetCache([$default_id]);
     $domain = $storage->load($default_id);
-    $this->assertTrue($domain->label() === 'Foo', 'Domain record updated via form.');
+    $this->assertEquals('Foo', $domain->label(), 'Domain record updated via form.');
 
     // Visit the delete domain administration page.
     $deleteUrl = 'admin/config/domain/delete/' . $new_domain->id();
@@ -73,6 +79,8 @@ class DomainFormsTest extends DomainTestBase {
     // Delete the record.
     $this->drupalGet($deleteUrl);
     $this->submitForm([], 'Delete');
+    $this->assertSession()->pageTextContains('The domain record Foo has been deleted.');
+    $this->assertSession()->statusCodeEquals(200);
     $storage->resetCache([$default_id]);
     $domain = $storage->load($default_id);
     $this->assertEmpty($domain, 'Domain record deleted.');

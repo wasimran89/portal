@@ -2,11 +2,11 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel;
 
-use Drupal\commerce_order\Entity\OrderType;
-use Drupal\commerce_product\Entity\ProductVariationType;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\DependencyInjection\ServiceModifierInterface;
 use Drupal\Tests\commerce_order\Kernel\OrderKernelTestBase;
+use Drupal\commerce_order\Entity\OrderType;
+use Drupal\commerce_product\Entity\ProductVariationType;
 
 /**
  * Provides a base class for Shipping kernel tests.

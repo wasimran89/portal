@@ -108,7 +108,7 @@ class ProductAttributeTest extends ProductBrowserTestBase {
       'variation_types[default]' => 'default',
       'values[0][entity][name][0][value]' => 'Red',
     ];
-    $this->submitForm($edit, $this->t('Save'));
+    $this->submitForm($edit, (string) $this->t('Save'));
     $this->drupalGet('admin/commerce/config/product-variation-types/default/edit/fields');
     $this->assertSession()->pageTextContains('attribute_color');
 
@@ -116,9 +116,16 @@ class ProductAttributeTest extends ProductBrowserTestBase {
     $edit = [
       'variation_types[default]' => FALSE,
     ];
-    $this->submitForm($edit, $this->t('Save'));
+    $this->submitForm($edit, 'Save');
     $this->drupalGet('admin/commerce/config/product-variation-types/default/edit/fields');
     $this->assertSession()->pageTextNotContains('attribute_color');
+
+    // Users who can't manage variation fields can't assign attributes.
+    $this->drupalLogin($this->createUser(['administer commerce_product_attribute']));
+    $this->drupalGet('admin/commerce/product-attributes/manage/color');
+    $this->assertSession()->fieldNotExists('variation_types[default]');
+    $this->submitForm([], 'Save');
+    $this->assertNull(FieldConfig::loadByName('commerce_product_variation', 'default', 'attribute_color'));
   }
 
   /**

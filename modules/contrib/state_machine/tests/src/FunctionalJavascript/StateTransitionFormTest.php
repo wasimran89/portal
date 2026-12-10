@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\state_machine\FunctionalJavascript;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\entity_test\Entity\EntityTestWithBundle;
 use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
@@ -11,6 +13,8 @@ use Drupal\FunctionalJavascriptTests\WebDriverTestBase;
  *
  * @group state_machine
  */
+#[Group('state_machine')]
+#[RunTestsInSeparateProcesses]
 class StateTransitionFormTest extends WebDriverTestBase {
 
   /**
@@ -62,7 +66,7 @@ class StateTransitionFormTest extends WebDriverTestBase {
     $this->drupalGet($first_entity->toUrl('canonical'));
     $this->assertSession()->pageTextContains('First');
 
-    $buttons = $this->xpath('//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/a');
+    $buttons = $this->getSession()->getPage()->findAll('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/a');
     $this->assertCount(2, $buttons);
     $this->assertEquals('Create', $buttons[0]->getText());
     $this->assertEquals('Cancel', $buttons[1]->getText());

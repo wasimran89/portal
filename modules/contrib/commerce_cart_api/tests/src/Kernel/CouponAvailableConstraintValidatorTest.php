@@ -36,11 +36,6 @@ class CouponAvailableConstraintValidatorTest extends OrderKernelTestBase {
 
     $this->installEntitySchema('commerce_promotion');
     $this->installEntitySchema('commerce_promotion_coupon');
-    EntityFormMode::create([
-      'id' => 'commerce_order_item.add_to_cart',
-      'label' => 'Add to cart',
-      'targetEntityType' => 'commerce_order_item',
-    ])->save();
     $this->installSchema('commerce_promotion', ['commerce_promotion_usage']);
     $this->installConfig([
       'commerce_promotion',
@@ -97,7 +92,7 @@ class CouponAvailableConstraintValidatorTest extends OrderKernelTestBase {
     $coupon->save();
     $constraints = $order->validate();
     $this->assertCount(1, $constraints);
-    $this->assertEquals(sprintf('The coupon <em class="placeholder">%s</em> is not available for this order.', $coupon->getCode()), $constraints->get(0)->getMessage());
+    $this->assertEquals(sprintf('The coupon <em class="placeholder">%s</em> is not available for this order.', $coupon->getCode()), (string) $constraints->get(0)->getMessage());
     $coupon->setEnabled(TRUE);
     $coupon->save();
 
@@ -108,7 +103,7 @@ class CouponAvailableConstraintValidatorTest extends OrderKernelTestBase {
     $constraints = $order->validate();
     $this->assertCount(1, $constraints);
     $this->assertEquals('coupons.0', $constraints->get(0)->getPropertyPath());
-    $this->assertEquals(sprintf('The coupon <em class="placeholder">%s</em> is not available for this order.', $coupon->getCode()), $constraints->get(0)->getMessage());
+    $this->assertEquals(sprintf('The coupon <em class="placeholder">%s</em> is not available for this order.', $coupon->getCode()), (string) $constraints->get(0)->getMessage());
 
     $promotion->setUsageLimit(2);
     $promotion->save();

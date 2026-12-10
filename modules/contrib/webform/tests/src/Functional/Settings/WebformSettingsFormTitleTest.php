@@ -2,9 +2,9 @@
 
 namespace Drupal\Tests\webform\Functional\Settings;
 
-use Drupal\Core\Serialization\Yaml;
-use Drupal\webform\Entity\Webform;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 use Drupal\webform\WebformInterface;
 
 /**
@@ -19,12 +19,12 @@ class WebformSettingsFormTitleTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'node'];
+  protected static $modules = ['webform', 'node'];
 
   /**
    * Tests form title.
    */
-  public function testTitle() {
+  public function testTitle(): void {
     $assert_session = $this->assertSession();
 
     $node = $this->drupalCreateNode(['title' => 'test_node']);

@@ -29,21 +29,12 @@ class ProfileFieldCopy implements ProfileFieldCopyInterface {
   use StringTranslationTrait;
 
   /**
-   * The current user.
-   *
-   * @var \Drupal\Core\Session\AccountInterface
-   */
-  protected $currentUser;
-
-  /**
    * Constructs a new ProfileFieldCopy object.
    *
-   * @param \Drupal\Core\Session\AccountInterface $current_user
+   * @param \Drupal\Core\Session\AccountInterface $currentUser
    *   The current user.
    */
-  public function __construct(AccountInterface $current_user) {
-    $this->currentUser = $current_user;
-  }
+  public function __construct(protected AccountInterface $currentUser) {}
 
   /**
    * {@inheritdoc}

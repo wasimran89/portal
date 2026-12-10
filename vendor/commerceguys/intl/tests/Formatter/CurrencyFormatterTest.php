@@ -185,7 +185,7 @@ final class CurrencyFormatterTest extends TestCase
     /**
      * Provides the number format, currency format, number style, value and expected formatted value.
      */
-    public function currencyValueProvider()
+    public static function currencyValueProvider()
     {
         return [
             ['en', 'USD', 'standard', '-5.05', '-$5.05'],
@@ -195,14 +195,16 @@ final class CurrencyFormatterTest extends TestCase
             ['bn', 'BND', 'accounting', '-50.5', '(৫০.৫০BND)'],
             ['bn', 'BND', 'standard', '500100.05', '৫,০০,১০০.০৫BND'],
             ['de-AT', 'EUR', 'standard', '-1000.02', '-€ 1.000,02'],
-            ['fr-CH', 'CHF', 'standard', '-1000.02', '-1 000.02 CHF'],
+            ['fr-CH', 'CHF', 'standard', '-1000.02', '-1\'000.02 CHF'],
+            // HUF is displayed without decimals.
+            ['hu', 'HUF', 'standard', '9505', "9\u{a0}505\u{a0}Ft"],
         ];
     }
 
     /**
      * Provides values for the formatted currency parser.
      */
-    public function formattedCurrencyProvider()
+    public static function formattedCurrencyProvider()
     {
         return [
             ['en', 'USD', '$500,100.05', '500100.05'],

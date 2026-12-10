@@ -138,11 +138,9 @@ class StoreTax implements StoreTaxInterface {
       /** @var \Drupal\commerce_tax\Entity\TaxTypeInterface[] $tax_types */
       $this->taxTypes = $tax_type_storage->loadMultiple();
       foreach ($this->taxTypes as $tax_type_id => $tax_type) {
-        if (!$tax_type->status()) {
-          unset($this->taxTypes[$tax_type_id]);
-        }
-        $tax_type_plugin = $tax_type->getPlugin();
-        if (!($tax_type_plugin instanceof LocalTaxTypeInterface) || !$tax_type_plugin->isDisplayInclusive()) {
+        // The display setting is intentionally not checked: it determines
+        // how prices are shown, not which tax is included in entered prices.
+        if (!$tax_type->status() || !($tax_type->getPlugin() instanceof LocalTaxTypeInterface)) {
           unset($this->taxTypes[$tax_type_id]);
         }
       }

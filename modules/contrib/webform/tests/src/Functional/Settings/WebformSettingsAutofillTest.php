@@ -2,8 +2,8 @@
 
 namespace Drupal\Tests\webform\Functional\Settings;
 
-use Drupal\webform\Entity\Webform;
 use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
+use Drupal\webform\Entity\Webform;
 
 /**
  * Tests for webform submission form autofill.
@@ -22,7 +22,7 @@ class WebformSettingsAutofillTest extends WebformBrowserTestBase {
   /**
    * Test webform submission form autofill.
    */
-  public function testAutofill() {
+  public function testAutofill(): void {
     $assert_session = $this->assertSession();
 
     $account = $this->drupalCreateUser();
@@ -124,7 +124,7 @@ class WebformSettingsAutofillTest extends WebformBrowserTestBase {
     $assert_session->fieldValueEquals('textfield_autofill', '{textfield_autofill}');
     $assert_session->responseNotContains('This submission has been autofilled with your previous submission.');
 
-    // Set custom automfill message.
+    // Set custom autofill message.
     $webform
       ->setSetting('autofill_message', '{autofill_message}')
       ->save();

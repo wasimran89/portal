@@ -12,42 +12,49 @@ final class Currency
      *
      * @var string
      */
-    protected $currencyCode;
+    protected string $currencyCode;
 
     /**
      * The currency name.
      *
      * @var string
      */
-    protected $name;
+    protected string $name;
 
     /**
      * The numeric currency code.
      *
      * @var string
      */
-    protected $numericCode;
+    protected string $numericCode;
 
     /**
      * The currency symbol.
      *
      * @var string
      */
-    protected $symbol;
+    protected string $symbol;
 
     /**
      * The number of fraction digits.
      *
      * @var int
      */
-    protected $fractionDigits = 2;
+    protected int $fractionDigits = 2;
+
+    /**
+     * The number of fraction digits used for display, if different.
+     *
+     * @var int|null
+     */
+    protected ?int $displayFractionDigits = null;
 
     /**
      * The locale (i.e. "en_US").
      *
      * @var string
      */
-    protected $locale;
+    protected string $locale;
 
     /**
      * Creates a new Currency instance.
@@ -72,6 +79,9 @@ final class Currency
         if (isset($definition['fraction_digits'])) {
             $this->fractionDigits = $definition['fraction_digits'];
         }
+        if (isset($definition['display_fraction_digits'])) {
+            $this->displayFractionDigits = $definition['display_fraction_digits'];
+        }
         $this->locale = $definition['locale'];
     }
 
@@ -80,7 +90,7 @@ final class Currency
      *
      * @return string
      */
-    public function __toString()
+    public function __toString(): string
     {
         return $this->currencyCode;
     }
@@ -90,7 +100,7 @@ final class Currency
      *
      * @return string
      */
-    public function getCurrencyCode()
+    public function getCurrencyCode(): string
     {
         return $this->currencyCode;
     }
@@ -102,7 +112,7 @@ final class Currency
      *
      * @return string
      */
-    public function getName()
+    public function getName(): string
     {
         return $this->name;
     }
@@ -115,7 +125,7 @@ final class Currency
      *
      * @return string
      */
-    public function getNumericCode()
+    public function getNumericCode(): string
     {
         return $this->numericCode;
     }
@@ -127,7 +137,7 @@ final class Currency
      *
      * @return string
      */
-    public function getSymbol()
+    public function getSymbol(): string
     {
         return $this->symbol;
     }
@@ -135,14 +145,29 @@ final class Currency
     /**
      * Gets the number of fraction digits.
      *
-     * Used when rounding or formatting an amount for display.
+     * Matches the ISO 4217 minor units. Used when rounding an amount, or
+     * converting it to minor units (e.g. for payment gateways).
      * Actual storage precision can be greater.
      *
      * @return int
      */
-    public function getFractionDigits()
+    public function getFractionDigits(): int
     {
         return $this->fractionDigits;
+    }
+
+    /**
+     * Gets the number of fraction digits used for display.
+     *
+     * Matches CLDR, which can differ from the ISO 4217 minor units when
+     * the minor unit isn't used in practice (e.g. HUF is displayed without
+     * decimals). Used as the default when formatting an amount.
+     *
+     * @return int
+     */
+    public function getDisplayFractionDigits(): int
+    {
+        return $this->displayFractionDigits ?? $this->fractionDigits;
     }
 
     /**
@@ -152,7 +177,7 @@ final class Currency
      *
      * @return string
      */
-    public function getLocale()
+    public function getLocale(): string
     {
         return $this->locale;
     }

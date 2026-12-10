@@ -5,12 +5,16 @@ namespace Drupal\Tests\domain_access\Functional;
 use Drupal\Core\Url;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_access\DomainAccessManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for getting all URLs for an entity.
  *
  * @group domain_access
  */
+#[Group('domain_access')]
+#[RunTestsInSeparateProcesses]
 class DomainAccessContentUrlsTest extends DomainTestBase {
 
   /**
@@ -21,7 +25,7 @@ class DomainAccessContentUrlsTest extends DomainTestBase {
     'domain_access',
     'field',
     'node',
-    'user'
+    'user',
   ];
 
   /**
@@ -31,7 +35,7 @@ class DomainAccessContentUrlsTest extends DomainTestBase {
     parent::setUp();
 
     // Create 4 domains.
-    DomainTestBase::domainCreateTestDomains(4);
+    $this->domainCreateTestDomains(4);
   }
 
   /**
@@ -55,6 +59,7 @@ class DomainAccessContentUrlsTest extends DomainTestBase {
 
     // Variables for our tests.
     $path = 'node/1';
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     $route_name = 'entity.node.canonical';
     $route_parameters = ['node' => 1];

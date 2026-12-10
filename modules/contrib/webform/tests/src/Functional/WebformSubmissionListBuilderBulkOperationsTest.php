@@ -16,7 +16,7 @@ class WebformSubmissionListBuilderBulkOperationsTest extends WebformBrowserTestB
    *
    * @var array
    */
-  public static $modules = ['node', 'webform', 'webform_test_submissions'];
+  protected static $modules = ['node', 'webform', 'webform_test_submissions'];
 
   /**
    * Webforms to load.
@@ -28,7 +28,7 @@ class WebformSubmissionListBuilderBulkOperationsTest extends WebformBrowserTestB
   /**
    * Tests results.
    */
-  public function testResults() {
+  public function testResults(): void {
     $assert_session = $this->assertSession();
 
     $admin_submission_user = $this->drupalCreateUser([

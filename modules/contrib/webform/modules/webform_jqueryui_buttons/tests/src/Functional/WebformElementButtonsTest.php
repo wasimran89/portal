@@ -16,12 +16,12 @@ class WebformElementButtonsTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform_jqueryui_buttons', 'webform_jqueryui_buttons_test'];
+  protected static $modules = ['webform_jqueryui_buttons', 'webform_jqueryui_buttons_test'];
 
   /**
    * Tests buttons elements.
    */
-  public function testBuildingOtherElements() {
+  public function testBuildingOtherElements(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalGet('/webform/test_element_buttons');

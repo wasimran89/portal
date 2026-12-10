@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain_alias\Functional;
 
 use Drupal\domain\DomainInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the domain list builder.
  *
  * @group domain_alias
  */
+#[Group('domain_alias')]
+#[RunTestsInSeparateProcesses]
 class DomainAliasListBuilderTest extends DomainAliasTestBase {
 
   /**
@@ -65,7 +69,7 @@ class DomainAliasListBuilderTest extends DomainAliasTestBase {
     $user = $user_storage->load($account->id());
     $manager = \Drupal::service('domain.element_manager');
     $values = $manager->getFieldValues($user, DomainInterface::DOMAIN_ADMIN_FIELD);
-    $this->assertTrue(count($values) === 2, 'User saved with two domain records.');
+    $this->assertCount(2, $values, 'User saved with two domain records.');
 
     $this->drupalLogin($account);
 
@@ -77,7 +81,7 @@ class DomainAliasListBuilderTest extends DomainAliasTestBase {
     $this->drupalGet($path);
     foreach ($this->getDomains() as $domain) {
       $href = 'admin/config/domain/alias/' . $domain->id();
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->assertSession()->linkByHrefExists($href, 0, 'Link found');
       }
       else {
@@ -89,7 +93,7 @@ class DomainAliasListBuilderTest extends DomainAliasTestBase {
     foreach ($this->getDomains() as $domain) {
       $path = 'admin/config/domain/alias/' . $domain->id();
       $this->drupalGet($path);
-      if (in_array($domain->id(), $ids)) {
+      if (in_array($domain->id(), $ids, TRUE)) {
         $this->assertSession()->statusCodeEquals(200);
       }
       else {

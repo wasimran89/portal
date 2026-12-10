@@ -64,8 +64,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
 
     // @see \Drupal\webform\Plugin\Field\FieldWidget\WebformEntityReferenceAutocompleteWidget::formElement
     $form['form_settings']['scheduled'] = [
-      '#type' => 'item',
-      '#input' => FALSE,
+      '#type' => 'fieldset',
       '#states' => [
         'visible' => [
           ':input[name="status"]' => ['value' => WebformInterface::STATUS_SCHEDULED],
@@ -84,7 +83,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
         '#message_close' => TRUE,
         '#message_storage' => WebformMessage::STORAGE_SESSION,
         '#message_message' => $this->t('Scheduled forms do not work as expected for anonymous users when Drupal\'s <a href=":page_cache_href">Internal Page Cache</a> module is enabled. This is a <a href=":issue_href">known issue</a>.', $t_args) . '<br/><br/>' .
-          '<strong>' . $this->t('It is strongly recommended that you install the <a href=":cache_control_override_href">Cache Control Override</a> module.', $t_args) . '</strong>',
+        '<strong>' . $this->t('It is strongly recommended that you install the <a href=":cache_control_override_href">Cache Control Override</a> module.', $t_args) . '</strong>',
       ];
     }
     $form['form_settings']['scheduled']['open'] = [
@@ -126,7 +125,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
       '#options' => [
         WebformInterface::TITLE_SOURCE_ENTITY_WEBFORM => $this->t('Source entity: Webform'),
         WebformInterface::TITLE_WEBFORM_SOURCE_ENTITY => $this->t('Webform: Source entity'),
-        WebformInterface::TITLE_WEBFORM => $this->t('Webform'),
+        WebformInterface::TITLE_WEBFORM => $this->t('Webform', [], ['context' => 'form']),
         WebformInterface::TITLE_SOURCE_ENTITY => $this->t('Source entity'),
       ],
       '#required' => TRUE,
@@ -171,6 +170,17 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
     ];
     $form_behaviors = $this->getFormBehaviors();
     $this->appendBehaviors($form['form_behaviors'], $form_behaviors, $settings, $default_settings);
+    $form['form_behaviors']['form_prepopulate_message'] = [
+      '#type' => 'webform_message',
+      '#message_type' => 'warning',
+      '#message_message' => $this->t('URL parameters can prepopulate elements that are hidden from or inaccessible to the submitter. Element access rules do not protect these values when prepopulation is enabled. Please note that individual elements, including admin-only elements, can also have prepopulation enabled.'),
+      '#weight' => $form['form_behaviors']['form_prepopulate']['#weight'] - 1,
+      '#states' => [
+        'visible' => [
+          ':input[name="form_prepopulate"]' => ['checked' => TRUE],
+        ],
+      ],
+    ];
     $form['form_behaviors']['form_prepopulate_source_entity_required']['#states'] = [
       'visible' => [':input[name="form_prepopulate_source_entity"]' => ['checked' => TRUE]],
     ];
@@ -196,7 +206,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
     if ($settings['ajax']) {
       $form['form_behaviors']['form_submit_back']['#default'] = TRUE;
       $form['form_behaviors']['form_submit_back']['#disabled'] = TRUE;
-      $form['form_behaviors']['form_submit_back']['#description'] .= '<br/><br/><em>' . $this->t('This behavior is not supoported when Ajax is enabled.') . '</em>';
+      $form['form_behaviors']['form_submit_back']['#description'] .= '<br/><br/><em>' . $this->t('This behavior is not supported when Ajax is enabled.') . '</em>';
     }
     // Disable warning about drafts.
     if ($settings['draft'] !== WebformInterface::DRAFT_NONE) {
@@ -224,8 +234,8 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
       '#type' => 'radios',
       '#title' => $this->t('When a user is denied access to this webform'),
       '#description' => $this->t('Select what happens when a user is denied access to this webform.') .
-        '<br/><br/>' .
-        $this->t('Go to <a href=":href">submission settings</a> to select what happens when a user is denied access to submissions.', [':href' => Url::fromRoute('entity.webform.settings_submissions', ['webform' => $webform->id()])->toString()]),
+      '<br/><br/>' .
+      $this->t('Go to <a href=":href">submission settings</a> to select what happens when a user is denied access to submissions.', [':href' => Url::fromRoute('entity.webform.settings_submissions', ['webform' => $webform->id()])->toString()]),
 
       '#options' => [
         WebformInterface::ACCESS_DENIED_DEFAULT => $this->t('Default (Displays the default access denied page)'),
@@ -344,7 +354,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
       '#type' => 'checkbox',
       '#title' => $this->t('Link to previous pages in preview'),
       '#description' => $this->t("If checked, the preview page will included 'Edit' buttons for each previous page.") . '<br/><br/>' .
-        '<em>' . $this->t("This setting is only available when 'Enable preview page' is enabled.") . '</em>',
+      '<em>' . $this->t("This setting is only available when 'Enable preview page' is enabled.") . '</em>',
       '#return_value' => TRUE,
       '#default_value' => $settings['wizard_preview_link'],
       '#states' => [
@@ -645,6 +655,12 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
       '#size' => 10,
       '#default_value' => $settings['form_file_limit'],
     ];
+    $form['file_settings']['form_file_limit_message'] = [
+      '#type' => 'webform_html_editor',
+      '#title' => $this->t('File upload limit per form message'),
+      '#description' => $this->t('Enter message to be displayed when file upload limit is reached. You may use %quota as a placeholder.'),
+      '#default_value' => $settings['form_file_limit_message'],
+    ];
 
     // Custom settings.
     $properties = WebformElementHelper::getProperties($webform->getElementsDecoded());
@@ -658,7 +674,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
       '#type' => 'select',
       '#title' => $this->t('Form method'),
       '#description' => $this->t('The HTTP method with which the form will be submitted.')
-        . '<br /><br /><em>' . $this->t('Selecting a custom POST or GET method will automatically disable wizards, previews, drafts, submissions, limits, purging, confirmations, emails, computed elements, and handlers.') . '</em>',
+      . '<br /><br /><em>' . $this->t('Selecting a custom POST or GET method will automatically disable wizards, previews, drafts, submissions, limits, purging, confirmations, emails, computed elements, and handlers.') . '</em>',
       '#options' => [
         '' => $this->t('POST (Default)'),
         'post' => $this->t('POST (Custom)'),
@@ -695,8 +711,8 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
       '#mode' => 'yaml',
       '#title' => $this->t('Form custom properties'),
       '#description' => $this->t('Properties do not have to prepended with a hash (#) character, the hash character will be automatically added to the custom properties.')
-        . '<br /><br />'
-        . $this->t('These properties and callbacks are not allowed: @properties.', ['@properties' => WebformArrayHelper::toString(WebformArrayHelper::addPrefix(WebformElementHelper::$ignoredProperties))]),
+      . '<br /><br />'
+      . $this->t('These properties and callbacks are not allowed: @properties.', ['@properties' => WebformArrayHelper::toString(WebformArrayHelper::addPrefix(WebformElementHelper::$ignoredProperties))]),
       '#default_value' => WebformArrayHelper::removePrefix($properties),
     ];
 
@@ -780,7 +796,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
     // Set settings.
     $webform->setSettings($values);
 
-    parent::save($form, $form_state);
+    return parent::save($form, $form_state);
   }
 
   /**
@@ -815,7 +831,7 @@ class WebformEntitySettingsFormForm extends WebformEntitySettingsBaseForm {
         'group' => $this->t('Navigation'),
         'title' => $this->t('Submit previous page when browser back button is clicked'),
         'all_description' => $this->t('Browser back button submits the previous page for all forms.'),
-        'form_description' => $this->t("If checked, the browser back button will submit the previous page and navigate back emulating the behaviour of user clicking a wizard or preview page's back button."),
+        'form_description' => $this->t("If checked, the browser back button will submit the previous page and navigate back emulating the behavior of user clicking a wizard or preview page's back button."),
       ],
       'form_unsaved' => [
         'group' => $this->t('Navigation'),

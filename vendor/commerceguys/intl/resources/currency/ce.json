@@ -1,21 +1,7 @@
 {
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
-	"LSL": {
-		"name": "Lesotho Loti"
-	},
-	"SVC": {
-		"name": "Salvadoran Colón"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
+	"XCG": {
+		"name": "Caribbean guilder",
+		"symbol": "Cg."
 	},
 	"AUD": {
 		"name": "Австралин доллар",
@@ -67,9 +53,6 @@
 	},
 	"BMD": {
 		"name": "Бермудан доллар"
-	},
-	"BGN": {
-		"name": "Болгарин лев"
 	},
 	"BOB": {
 		"name": "Боливин боливиано"
@@ -221,9 +204,6 @@
 	"CUP": {
 		"name": "Кубан песо"
 	},
-	"CUC": {
-		"name": "Кубан хийцалун песо"
-	},
 	"KWD": {
 		"name": "Кувейтан динар"
 	},
@@ -246,7 +226,7 @@
 	"LAK": {
 		"name": "Лаосан кип"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Леоне"
 	},
 	"LRD": {
@@ -320,9 +300,6 @@
 	},
 	"NGN": {
 		"name": "Нигерин найра"
-	},
-	"ANG": {
-		"name": "Нидерландин Антилин гульден"
 	},
 	"NIO": {
 		"name": "Никарагуан кордоба"

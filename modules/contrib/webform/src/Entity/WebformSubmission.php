@@ -3,14 +3,14 @@
 namespace Drupal\webform\Entity;
 
 use Drupal\Component\Render\PlainTextOutput;
-use Drupal\Core\Entity\ContentEntityInterface;
-use Drupal\Core\Serialization\Yaml;
+use Drupal\Component\Serialization\Yaml;
 use Drupal\Component\Utility\Crypt;
-use Drupal\Core\Entity\EntityStorageInterface;
-use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Entity\ContentEntityBase;
-use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityChangedTrait;
+use Drupal\Core\Entity\EntityStorageInterface;
+use Drupal\Core\Entity\EntityTypeInterface;
+use Drupal\Core\Field\BaseFieldDefinition;
 use Drupal\Core\Session\AccountInterface;
 use Drupal\Core\Site\Settings;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
@@ -116,11 +116,19 @@ class WebformSubmission extends ContentEntityBase implements WebformSubmissionIn
   protected $computedData = [];
 
   /**
+   * The webform view mode twig.
+   *
+   * @var string
+   */
+  protected $webformViewModeTwig;
+
+  /**
    * The data hashed.
    *
    * @var string
    */
   protected $dataHash;
+
   /**
    * Flag to indicated if submission is being converted from anonymous to authenticated.
    *
@@ -534,11 +542,22 @@ class WebformSubmission extends ContentEntityBase implements WebformSubmissionIn
   /**
    * {@inheritdoc}
    */
+  public function setWebform(WebformInterface $webform) {
+    static::$webform = $webform;
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function getSourceEntity($translate = FALSE) {
-    if ($this->entity_type->value && $this->entity_id->value) {
-      $entity_type = $this->entity_type->value;
-      $entity_id = $this->entity_id->value;
-      $source_entity = $this->entityTypeManager()->getStorage($entity_type)->load($entity_id);
+    $entity_type = $this->entity_type->value ?? NULL;
+    $entity_id = $this->entity_id->value ?? NULL;
+    if ($entity_type
+      && $entity_id
+      && $this->entityTypeManager()->hasDefinition($entity_type)) {
+      $source_entity = $this->entityTypeManager()
+        ->getStorage($entity_type)
+        ->load($entity_id);
 
       // If translated is set, get the translated source entity.
       if ($translate && $source_entity instanceof ContentEntityInterface) {
@@ -692,7 +711,7 @@ class WebformSubmission extends ContentEntityBase implements WebformSubmissionIn
    */
   public function isOwner(AccountInterface $account) {
     if ($account->isAnonymous()) {
-      return !empty($_SESSION['webform_submissions']) && isset($_SESSION['webform_submissions'][$this->id()]);
+      return $this->id() && !empty($_SESSION['webform_submissions']) && isset($_SESSION['webform_submissions'][$this->id()]);
     }
     else {
       return $account->id() === $this->getOwnerId();
@@ -911,7 +930,7 @@ class WebformSubmission extends ContentEntityBase implements WebformSubmissionIn
   /**
    * {@inheritdoc}
    */
-  public function access($operation, AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($operation, ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     $access = parent::access($operation, $account, TRUE)
       ->orIf($this->invokeWebformHandlers('access', $operation, $account));
     return $return_as_object ? $access : $access->isAllowed();

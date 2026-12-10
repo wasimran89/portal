@@ -14,7 +14,7 @@ class WebformWizardCustomTest extends WebformWizardTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_test_wizard_custom'];
+  protected static $modules = ['webform', 'webform_test_wizard_custom'];
 
   /**
    * Webforms to load.
@@ -26,7 +26,7 @@ class WebformWizardCustomTest extends WebformWizardTestBase {
   /**
    * Test webform custom wizard.
    */
-  public function testCustomWizard() {
+  public function testCustomWizard(): void {
     // Check current page is #1.
     $this->drupalGet('/webform/test_form_wizard_custom');
     $this->assertCurrentPage('Wizard page #1', 'wizard_1');

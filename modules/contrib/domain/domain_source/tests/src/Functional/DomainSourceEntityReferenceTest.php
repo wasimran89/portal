@@ -3,12 +3,17 @@
 namespace Drupal\Tests\domain_source\Functional;
 
 use Drupal\Tests\domain\Functional\DomainTestBase;
+use Drupal\field\FieldConfigInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain source entity reference field type.
  *
  * @group domain_source
  */
+#[Group('domain_source')]
+#[RunTestsInSeparateProcesses]
 class DomainSourceEntityReferenceTest extends DomainTestBase {
 
   /**
@@ -43,7 +48,7 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
     $this->assertSession()->pageTextContains('Domain Source');
 
     // Visit the article field display administration page.
-    $this->drupalGet('admin/structure/types/manage/article/display');
+    $this->drupalGet('admin/structure/types/manage/article/display/default');
     $this->assertSession()->statusCodeEquals(200);
 
     // Check for a domain field.
@@ -68,6 +73,9 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
     // Create 5 domains.
     $this->domainCreateTestDomains(5);
 
+    // Get the active domain.
+    $active_domain = $this->getActiveDomain();
+
     // Visit the article field display administration page.
     $this->drupalGet('node/add/article');
     $this->assertSession()->statusCodeEquals(200);
@@ -76,16 +84,16 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
     $this->assertSession()->pageTextContains('Domain Source');
 
     // We expect to find 5 domain options + none.
-    $one = $two = $two_path = NULL;
+    $two = $two_path = NULL;
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     foreach ($domains as $domain) {
       $string = 'value="' . $domain->id() . '"';
       $this->assertSession()->responseContains($string);
-      if (!isset($one)) {
-        $one = $domain->id();
-        continue;
-      }
-      if (!isset($two)) {
+      // We need to choose a domain that is not the active domain.
+      // This ensures we can test node URL generation when the source domain is
+      // different from the currently active domain.
+      if (!isset($two) && $domain->id() !== $active_domain->id()) {
         $two = $domain->id();
         $two_path = $domain->getPath();
       }
@@ -95,14 +103,16 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
     $node_storage = \Drupal::entityTypeManager()->getStorage('node');
 
     // Try to post a node, assigned to the second domain.
-    $edit['title[0][value]'] = 'Test node';
-    $edit['field_domain_source'] = $two;
+    $edit = [
+      'title[0][value]' => 'Test node',
+      'field_domain_source' => $two,
+    ];
     $this->drupalGet('node/add/article');
     $this->submitForm($edit, 'Save');
     $this->assertSession()->statusCodeEquals(200);
     $node = $node_storage->load(1);
     // Check that the value is set.
-    $value = domain_source_get($node);
+    $value = $this->container->get('domain_source.helper')->getSourceDomainId($node);
     $this->assertEquals($two, $value, 'Node saved with proper source record.');
 
     // Test the URL.
@@ -111,14 +121,16 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
     $this->assertEquals($expected_url, $url, 'URL rewritten correctly.');
 
     // Try to post a node, assigned to no domain.
-    $edit['title[0][value]'] = 'Test node';
-    $edit["field_domain_source"] = '_none';
+    $edit = [
+      'title[0][value]' => 'Test node',
+      'field_domain_source' => '_none',
+    ];
     $this->drupalGet('node/add/article');
     $this->submitForm($edit, 'Save');
     $this->assertSession()->statusCodeEquals(200);
     $node = $node_storage->load(2);
     // Check that the value is set.
-    $value = domain_source_get($node);
+    $value = $this->container->get('domain_source.helper')->getSourceDomainId($node);
     $this->assertNull($value, 'Node saved with proper source record.');
 
     // Test the url.
@@ -135,7 +147,7 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
       'menu_parent' => 'main:',
     ];
     $this->drupalGet('admin/structure/types/manage/article');
-    $this->submitForm($edit, 'Save content type');
+    $this->submitForm($edit, 'Save');
 
     // Create a third node that is assigned to a menu.
     $edit = [
@@ -151,14 +163,22 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
     $url = $node->toUrl()->toString();
     $expected_url = $two_path . 'node/3';
     $this->assertEquals($expected_url, $url, 'URL rewritten correctly.');
+
     // Load the page with a menu and check that link.
     $this->drupalGet('node/3');
     $this->assertSession()->responseContains('href="' . $url);
 
+    // Load the same page on its source domain and check that the link does not
+    // include the domain host anymore.
+    // Warning: The drupalGet below will change the active domain!
+    $this->drupalGet($url);
+    $this->assertSession()->responseContains('href="' . base_path() . 'node/3');
+
     // Remove the field from the node type and make sure nothing breaks.
     // See https://www.drupal.org/node/2892612
     $id = 'node.article.field_domain_source';
-    if ($field = \Drupal::entityTypeManager()->getStorage('field_config')->load($id)) {
+    $field = \Drupal::entityTypeManager()->getStorage('field_config')->load($id);
+    if ($field instanceof FieldConfigInterface) {
       $field->delete();
       field_purge_batch(10, $field->uuid());
       drupal_flush_all_caches();
@@ -167,7 +187,9 @@ class DomainSourceEntityReferenceTest extends DomainTestBase {
     $this->drupalGet('node/add/article');
     $this->assertSession()->statusCodeEquals(200);
     // Try to post a node, assigned to no domain.
-    $edit2['title[0][value]'] = 'Test node';
+    $edit2 = [
+      'title[0][value]' => 'Test node',
+    ];
     $this->drupalGet('node/add/article');
     $this->submitForm($edit2, 'Save');
     // Test the URL against expectations, and the rendered menu link.

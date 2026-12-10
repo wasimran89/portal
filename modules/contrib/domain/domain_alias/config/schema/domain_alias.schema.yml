@@ -6,29 +6,43 @@ domain_alias.settings:
     environments:
       type: sequence
       label: 'Development environments'
+      constraints:
+        NotBlank: []
       sequence:
-        type: string
+        type: label
         label: 'Environment'
+        translatable: false
 
 domain_alias.alias.*:
   type: config_entity
   label: 'Domain alias'
   mapping:
     id:
-      type: string
+      type: machine_name
       label: 'ID'
-    uuid:
-      type: string
-      label: 'UUID'
     domain_id:
-      type: string
+      type: machine_name
       label: 'Domain ID'
     pattern:
       type: string
       label: 'Pattern'
+      constraints:
+        DomainAliasPattern: []
+        DomainAliasUniquePattern: []
     redirect:
       type: integer
       label: 'Redirect'
+      constraints:
+        Choice:
+          choices:
+            - 0
+            - 301
+            - 302
     environment:
       type: string
       label: 'Environment'
+      constraints:
+        DomainAliasEnvironment: []
+    weight:
+      type: weight
+      label: 'Weight'

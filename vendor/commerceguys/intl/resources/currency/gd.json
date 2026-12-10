@@ -141,9 +141,6 @@
 	"SGD": {
 		"name": "Dolar Singeapòrach"
 	},
-	"ZWL": {
-		"name": "Dolar Sìombabuthach (2009)"
-	},
 	"SRD": {
 		"name": "Dolar Suranamach"
 	},
@@ -213,8 +210,9 @@
 	"PYG": {
 		"name": "Guaraní Paraguaidheach"
 	},
-	"ANG": {
-		"name": "Gulden Eileanan Aintilia nan Tìrean Ìsle"
+	"XCG": {
+		"name": "Gulden Caraibeach",
+		"symbol": "Cg."
 	},
 	"UAH": {
 		"name": "Hryvnia Ucràineach"
@@ -261,9 +259,6 @@
 	"HNL": {
 		"name": "Lempira Hondùrach"
 	},
-	"SLL": {
-		"name": "Leone Siarra Leòmhannach"
-	},
 	"SLE": {
 		"name": "Leone Siarra Leòmhannach ùr"
 	},
@@ -272,9 +267,6 @@
 	},
 	"RON": {
 		"name": "Leu Romàineach"
-	},
-	"BGN": {
-		"name": "Lev Bulgarach"
 	},
 	"SZL": {
 		"name": "Lilangeni Suasaidheach"
@@ -306,6 +298,9 @@
 	"BTN": {
 		"name": "Ngultrum Butànach"
 	},
+	"ZWG": {
+		"name": "Òr Sìombabuthach"
+	},
 	"MRU": {
 		"name": "Ouguiya Moratàineach"
 	},
@@ -329,9 +324,6 @@
 	},
 	"PHP": {
 		"name": "Peso Filipineach"
-	},
-	"CUC": {
-		"name": "Peso iompachail Cùbach"
 	},
 	"MXN": {
 		"name": "Peso Meagsagach",
@@ -437,7 +429,7 @@
 		"name": "Rupiah Innd-Innseach"
 	},
 	"ILS": {
-		"name": "Sheqel ùr Iosraeleach",
+		"name": "Secel ùr Iosraeleach",
 		"symbol": "₪"
 	},
 	"KES": {

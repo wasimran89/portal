@@ -54,6 +54,10 @@
 		"name": "以色列新謝克爾",
 		"symbol": "₪"
 	},
+	"XCG": {
+		"name": "加勒比盾",
+		"symbol": "Cg."
+	},
 	"CAD": {
 		"name": "加幣",
 		"symbol": "CA$"
@@ -66,9 +70,6 @@
 	},
 	"QAR": {
 		"name": "卡達里亞爾"
-	},
-	"CUC": {
-		"name": "古巴可轉換披索"
 	},
 	"CUP": {
 		"name": "古巴披索"
@@ -146,8 +147,8 @@
 	"BZD": {
 		"name": "貝里斯元"
 	},
-	"ZWL": {
-		"name": "辛巴威元 (2009)"
+	"ZWG": {
+		"name": "辛巴威金"
 	},
 	"AMD": {
 		"name": "亞美尼亞德拉姆"
@@ -223,9 +224,6 @@
 	},
 	"RUB": {
 		"name": "俄羅斯盧布"
-	},
-	"BGN": {
-		"name": "保加利亞新列弗"
 	},
 	"ZAR": {
 		"name": "南非蘭特"
@@ -342,9 +340,6 @@
 	"SYP": {
 		"name": "敘利亞鎊"
 	},
-	"ANG": {
-		"name": "荷屬安地列斯盾"
-	},
 	"MZN": {
 		"name": "莫三比克梅蒂卡爾"
 	},
@@ -396,7 +391,7 @@
 		"name": "新台幣",
 		"symbol": "NT$"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "獅子山利昂"
 	},
 	"CHF": {
@@ -486,14 +481,5 @@
 	},
 	"SRD": {
 		"name": "蘇利南元"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	}
 }

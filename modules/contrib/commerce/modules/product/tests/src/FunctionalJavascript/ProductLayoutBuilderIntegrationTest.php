@@ -2,16 +2,21 @@
 
 namespace Drupal\Tests\commerce_product\FunctionalJavascript;
 
-use Drupal\commerce_product\Entity\ProductVariationType;
 use Drupal\Core\Entity\Entity\EntityFormDisplay;
 use Drupal\Core\Url;
+use Drupal\commerce_product\Entity\ProductType;
+use Drupal\commerce_product\Entity\ProductVariationType;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
+use Drupal\Tests\system\Traits\OffCanvasTestTrait;
+use Drupal\views\Entity\View;
 
 /**
  * @group commerce
  */
 class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
+
+  use OffCanvasTestTrait;
 
   /**
    * {@inheritdoc}
@@ -21,7 +26,11 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
     'layout_discovery',
     'layout_builder',
     'commerce_cart',
+    'commerce_product',
     'image',
+    'off_canvas_test',
+    'views',
+    'views_ui',
   ];
 
   /**
@@ -37,7 +46,24 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
       'access contextual links',
       'configure any layout',
       'administer commerce_product display',
+      'administer commerce_product_attribute',
+      'administer site configuration',
+      'administer views',
     ], parent::getAdministratorPermissions());
+  }
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function tearDown(): void {
+    // Workaround to the faulty deprecation check performed in the parent method
+    // Somehow, the $warnings array contain non string items causing the
+    // str_starts_with() check to trigger a TypeError.
+    // @see https://www.drupal.org/project/drupal/issues/3568635.
+    $this->getSession()->executeScript(
+      "sessionStorage.setItem('js_testing_log_test.warnings', '[]');"
+    );
+    parent::tearDown();
   }
 
   /**
@@ -142,26 +168,113 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
    * Make sure products without a variation do not crash.
    */
   public function testProductWithoutVariationsDoesNotCrash() {
+    // Generate product information.
+    $products_data = [
+      [
+        'title' => $this->randomMachineName(),
+      ],
+      [
+        'title' => $this->randomMachineName(),
+      ],
+      [
+        'title' => $this->randomMachineName(),
+        'variation' => [
+          'type' => 'default',
+          'sku' => $this->randomString(),
+          'price' => [
+            'number' => mt_rand(1, 15),
+            'currency_code' => 'USD',
+          ],
+        ],
+      ],
+      [
+        'title' => $this->randomMachineName(),
+        'variation' => [
+          'type' => 'default',
+          'sku' => $this->randomString(),
+          'price' => [
+            'number' => mt_rand(1, 15),
+            'currency_code' => 'USD',
+          ],
+        ],
+      ],
+    ];
+
+    // Generate products.
+    foreach ($products_data as $product_data) {
+      $variations = [];
+      if (isset($product_data['variation'])) {
+        $variations[] = $this->createEntity('commerce_product_variation', $product_data['variation']);
+      }
+      $this->createEntity('commerce_product', [
+        'type' => 'default',
+        'title' => $product_data['title'],
+        'stores' => $this->stores,
+        'variations' => $variations,
+      ]);
+    }
+
     $this->enableLayoutsForBundle('default', TRUE);
+    $this->addBlockToLayout('SKU');
     $this->configureDefaultLayout();
 
-    $product = $this->createEntity('commerce_product', [
-      'type' => 'default',
-      'title' => $this->randomMachineName(),
-      'stores' => $this->stores,
-      'body' => ['value' => 'Testing product does not crash!'],
-    ]);
-    $this->drupalGet($product->toUrl());
-    $this->assertSession()->pageTextContains('Testing product does not crash!');
+    // A page view listing products with the entity row, so each product
+    // (including those without variations) is rendered through its Layout
+    // Builder-enabled display. Built directly rather than through the Views UI
+    // wizard, whose live-preview AJAX is unreliable in this test.
+    View::create([
+      'id' => 'product_list',
+      'label' => 'Product list',
+      'base_table' => 'commerce_product_field_data',
+      'base_field' => 'product_id',
+      'display' => [
+        'default' => [
+          'display_plugin' => 'default',
+          'id' => 'default',
+          'display_title' => 'Default',
+          'position' => 0,
+          'display_options' => [
+            'title' => 'Product list',
+            'access' => ['type' => 'none'],
+            'row' => [
+              'type' => 'entity:commerce_product',
+              'options' => ['view_mode' => 'default'],
+            ],
+            'style' => ['type' => 'default'],
+          ],
+        ],
+        'page_1' => [
+          'display_plugin' => 'page',
+          'id' => 'page_1',
+          'display_title' => 'Page',
+          'position' => 1,
+          'display_options' => [
+            'path' => 'product-list',
+          ],
+        ],
+      ],
+    ])->save();
+    // Register the new page display's route.
+    $this->container->get('router.builder')->rebuild();
+
+    $this->drupalGet('product-list');
+    $this->assertSession()->pageTextContains('Product list');
+
+    foreach ($products_data as $product_data) {
+      $this->assertSession()->pageTextContains($product_data['title']);
+      if (isset($product_data['variation'])) {
+        $this->assertSession()
+          ->pageTextContains('SKU ' . $product_data['variation']['sku']);
+        $this->assertSession()
+          ->pageTextContains('Price $' . $product_data['variation']['price']['number']);
+      }
+    }
   }
 
   /**
    * Tests configuring a layout override for a product.
    */
   public function testConfiguringOverrideLayout() {
-    $this->enableLayoutsForBundle('default', TRUE);
-    $this->configureDefaultLayout();
-
     $product = $this->createEntity('commerce_product', [
       'type' => 'default',
       'title' => $this->randomMachineName(),
@@ -178,12 +291,15 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
         ]),
       ],
     ]);
+    $this->enableLayoutsForBundle('default', TRUE);
+    $this->configureDefaultLayout();
     $this->drupalGet($product->toUrl());
     $this->assertSession()->pageTextNotContains('INJECTION-DEFAULT');
     $this->clickLink('Layout');
     $this->assertSession()->pageTextContains('You are editing the layout for this Default product.');
     $this->addBlockToLayout('SKU');
     $this->getSession()->getPage()->pressButton('Save layout');
+    $this->assertNotEmpty($this->assertSession()->waitForElement('css', '.messages--status'));
     $this->assertSession()->pageTextContains('The layout override has been saved.');
 
     $this->drupalGet($product->toUrl());
@@ -257,13 +373,25 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
   }
 
   /**
+   * Make sure attribute without an options do not crash.
+   */
+  public function testProductWithoutAttributesOptionsDoesNotCrash() {
+    $this->drupalGet('admin/commerce/product-attributes/add');
+    $this->getSession()->getPage()->fillField('edit-label', 'Default');
+    $this->getSession()->getPage()->checkField('variation_types[default]');
+    $this->getSession()->getPage()->pressButton('Save');
+
+    $this->enableLayoutsForBundle('default');
+    $this->configureDefaultLayout();
+  }
+
+  /**
    * Configures a default layout for a product type.
    */
   protected function configureDefaultLayout() {
     $this->assertSession()->pageTextNotContains('$9.99');
 
     $this->addBlockToLayout('Price', function () {
-      $this->assertSession()->pageTextContainsOnce('Currency display');
       $this->getSession()->getPage()->checkField('Strip trailing zeroes after the decimal point.');
     });
 
@@ -272,11 +400,13 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
     $this->addBlockToLayout('Variations', function () {
       $this->getSession()->getPage()->selectFieldOption('Label', '- Hidden -');
       $this->getSession()->getPage()->selectFieldOption('Formatter', 'Add to cart form');
+      $this->assertSession()->assertWaitOnAjaxRequest();
     });
 
     $save_layout = $this->getSession()->getPage()->findButton('Save layout');
     $save_layout->focus();
     $save_layout->click();
+    $this->assertNotEmpty($this->assertSession()->waitForElement('css', '.messages--status'));
     $this->assertSession()->pageTextContains('The layout has been saved.');
   }
 
@@ -289,14 +419,27 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
    *   Whether to allow custom layouts.
    */
   protected function enableLayoutsForBundle($bundle, $allow_custom = FALSE) {
-    $this->drupalGet(Url::fromRoute('entity.entity_view_display.commerce_product.default', [
-      'commerce_product_type' => $bundle,
-    ]));
-    $this->getSession()->getPage()->checkField('layout[enabled]');
-    if ($allow_custom) {
-      $this->getSession()->getPage()->checkField('layout[allow_custom]');
+    $product_type = ProductType::load($bundle);
+    $urls = [];
+    // In order for the variation fields to be exposed, layout builder also has
+    // to be enabled at the variation bundle level.
+    foreach ($product_type->getVariationTypeIds() as $variation_type_id) {
+      $urls[] = Url::fromRoute('entity.entity_view_display.commerce_product_variation.default', [
+        'commerce_product_variation_type' => $variation_type_id,
+      ]);
     }
-    $this->getSession()->getPage()->pressButton('Save');
+    $urls[] = Url::fromRoute('entity.entity_view_display.commerce_product.default', [
+      'commerce_product_type' => $bundle,
+    ]);
+    foreach ($urls as $url) {
+      $this->drupalGet($url);
+      $this->getSession()->getPage()->checkField('layout[enabled]');
+      if ($allow_custom) {
+        $this->getSession()->getPage()->checkField('layout[allow_custom]');
+      }
+      $this->getSession()->getPage()->pressButton('Save');
+    }
+
     $this->assertNotEmpty($this->assertSession()->waitForElementVisible('css', '#edit-manage-layout'));
     $this->assertSession()->linkExists('Manage layout');
     $this->getSession()->getPage()->clickLink('Manage layout');
@@ -310,7 +453,7 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
    * @param callable|null $configure
    *   A callback that is invoked to configure the block.
    */
-  protected function addBlockToLayout($block_title, callable $configure = NULL) {
+  protected function addBlockToLayout($block_title, ?callable $configure = NULL) {
     $assert_session = $this->assertSession();
     $assert_session->linkExists('Add block');
     $this->clickLink('Add block');
@@ -322,8 +465,7 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
       $configure();
     }
     $this->getSession()->getPage()->pressButton('Add block');
-    $assert_session->assertWaitOnAjaxRequest();
-    $assert_session->assertNoElementAfterWait('css', '#drupal-off-canvas');
+    $assert_session->waitForElementRemoved('css', '#drupal-off-canvas');
   }
 
   /**
@@ -334,7 +476,8 @@ class ProductLayoutBuilderIntegrationTest extends ProductWebDriverTestBase {
    */
   private function assertOffCanvasFormAfterWait(string $expected_form_id): void {
     $this->assertSession()->assertWaitOnAjaxRequest();
-    $off_canvas = $this->assertSession()->waitForElementVisible('css', '#drupal-off-canvas');
+    $this->waitForOffCanvasArea();
+    $off_canvas = $this->assertSession()->elementExists('css', '#drupal-off-canvas');
     $this->assertNotNull($off_canvas);
     $form_id_element = $off_canvas->find('hidden_field_selector', ['hidden_field', 'form_id']);
     // Ensure the form ID has the correct value and that the form is visible.

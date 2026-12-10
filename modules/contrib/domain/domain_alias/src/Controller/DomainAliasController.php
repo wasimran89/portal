@@ -22,7 +22,9 @@ class DomainAliasController extends ControllerBase {
   public function addAlias(DomainInterface $domain) {
     // The entire purpose of this controller is to add the values from
     // the parent domain entity.
-    $values['domain_id'] = $domain->id();
+    $values = [
+      'domain_id' => $domain->id(),
+    ];
 
     // Create the stub alias with reference to the parent domain.
     $alias = $this->entityTypeManager()->getStorage('domain_alias')->create($values);
@@ -44,6 +46,19 @@ class DomainAliasController extends ControllerBase {
     $list = $this->entityTypeManager()->getListBuilder('domain_alias');
     $list->setDomain($domain);
     return $list->render();
+  }
+
+  /**
+   * Provides title of the listing page for aliases.
+   *
+   * @param \Drupal\domain\DomainInterface $domain
+   *   An domain record entity.
+   *
+   * @return string
+   *   Title for aliases listing page for the domain.
+   */
+  public function listingTitle(DomainInterface $domain) {
+    return $this->t('Aliases for %domain', ['%domain' => $domain->label()]);
   }
 
 }

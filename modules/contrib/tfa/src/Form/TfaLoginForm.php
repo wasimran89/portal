@@ -3,7 +3,6 @@
 namespace Drupal\tfa\Form;
 
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Url;
 use Drupal\tfa\TfaLoginContextTrait;
 use Drupal\tfa\TfaLoginTrait;
 use Drupal\user\Form\UserLoginForm;
@@ -26,11 +25,11 @@ class TfaLoginForm extends UserLoginForm {
   protected $destination;
 
   /**
-   * The private temporary store.
+   * The current session.
    *
-   * @var \Drupal\Core\TempStore\PrivateTempStore
+   * @var \Symfony\Component\HttpFoundation\Session\SessionInterface
    */
-  protected $privateTempStore;
+  protected $session;
 
   /**
    * {@inheritdoc}
@@ -46,6 +45,7 @@ class TfaLoginForm extends UserLoginForm {
 
     $instance->destination = $container->get('redirect.destination');
     $instance->privateTempStore = $container->get('tempstore.private')->get('tfa');
+    $instance->session = $container->get('session');
 
     return $instance;
   }
@@ -74,6 +74,9 @@ class TfaLoginForm extends UserLoginForm {
       return;
     }
 
+    // Regenerate the session ID to prevent against session fixation attacks.
+    $this->session->migrate();
+
     // Similar to tfa_user_login() but not required to force user logout.
     /** @var \Drupal\user\UserInterface $user */
     $user = $this->userStorage->load($uid);
@@ -95,7 +98,20 @@ class TfaLoginForm extends UserLoginForm {
         $this->loginWithTfa($form_state);
       }
       else {
-        $this->loginWithoutTfa($form_state);
+        if ($this->canLoginWithoutTfa($this->logger('tfa'))) {
+          $this->doUserLogin();
+          $redirect_config = $this->config('tfa.settings')->get('users_without_tfa_redirect');
+          if ($redirect_config && $user->hasPermission("setup own tfa")) {
+            // Redirect user directly to the TFA account setup overview page.
+            if ($this->getRequest()->query->has('destination')) {
+              $this->getRequest()->query->remove('destination');
+            }
+            $form_state->setRedirect('tfa.overview', ['user' => $user->id()]);
+          }
+          else {
+            $form_state->setRedirect('<front>');
+          }
+        }
       }
     }
   }
@@ -130,43 +146,7 @@ class TfaLoginForm extends UserLoginForm {
       $form_state->setRedirect('tfa.entry', $parameters);
 
       // Store UID in order to later verify access to entry form.
-      $this->privateTempStore->set('tfa-entry-uid', $user->id());
-    }
-  }
-
-  /**
-   * Handle the case where TFA is not yet set up.
-   *
-   * If the user has any remaining logins, then finalize the login with a
-   * message to set up TFA. Otherwise, leave the user logged out.
-   *
-   * @param \Drupal\Core\Form\FormStateInterface $form_state
-   *   The state of the login form.
-   */
-  public function loginWithoutTfa(FormStateInterface $form_state) {
-    // User may be able to skip TFA, depending on module settings and number of
-    // prior attempts.
-    $remaining = $this->remainingSkips();
-    if ($remaining) {
-      $user = $this->getUser();
-      $tfa_setup_link = Url::fromRoute('tfa.overview', [
-        'user' => $user->id(),
-      ])->toString();
-      $message = $this->formatPlural(
-        $remaining - 1,
-        'You are required to <a href="@link">setup two-factor authentication</a>. You have @remaining attempt left. After this you will be unable to login.',
-        'You are required to <a href="@link">setup two-factor authentication</a>. You have @remaining attempts left. After this you will be unable to login.',
-        ['@remaining' => $remaining - 1, '@link' => $tfa_setup_link]
-      );
-      $this->messenger()->addError($message);
-      $this->hasSkipped();
-      $this->doUserLogin();
-      $form_state->setRedirect('<front>');
-    }
-    else {
-      $message = $this->config('tfa.settings')->get('help_text');
-      $this->messenger()->addError($message);
-      $this->logger('tfa')->notice('@name has no more remaining attempts for bypassing the second authentication factor.', ['@name' => $this->getUser()->getAccountName()]);
+      $this->tempStoreUid($user->id());
     }
   }
 

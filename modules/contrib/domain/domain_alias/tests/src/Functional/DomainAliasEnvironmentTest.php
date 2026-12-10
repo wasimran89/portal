@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain_alias\Functional;
 
 use Drupal\user\RoleInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for the domain alias environment handler.
  *
  * @group domain_alias
  */
+#[Group('domain_alias')]
+#[RunTestsInSeparateProcesses]
 class DomainAliasEnvironmentTest extends DomainAliasTestBase {
 
   /**
@@ -31,15 +35,18 @@ class DomainAliasEnvironmentTest extends DomainAliasTestBase {
    * Test for environment matching.
    */
   public function testDomainAliasEnvironments() {
+    /** @var \Drupal\domain\DomainStorageInterface $domain_storage */
     $domain_storage = \Drupal::entityTypeManager()->getStorage('domain');
-    $alias_loader = \Drupal::entityTypeManager()->getStorage('domain_alias');
-    $domains = $domain_storage->loadMultipleSorted();
+    /** @var \Drupal\domain_alias\DomainAliasStorageInterface $alias_storage */
+    $alias_storage = \Drupal::entityTypeManager()->getStorage('domain_alias');
+    /** @var \Drupal\domain\DomainInterface[] $domains */
+    $domains = $domain_storage->loadMultiple();
     // Our patterns should map to example.com, one.example.com, two.example.com.
     $patterns = [
       '*.' . $this->baseHostname, 'four.' . $this->baseHostname,
-      'five.' . $this->baseHostname
+      'five.' . $this->baseHostname,
     ];
-    $domain = NULL;
+
     foreach ($domains as $domain) {
       $values = [
         'domain_id' => $domain->id(),
@@ -50,28 +57,30 @@ class DomainAliasEnvironmentTest extends DomainAliasTestBase {
       $this->createDomainAlias($values);
     }
     // Test the environment loader.
-    $local = $alias_loader->loadByEnvironment('local');
-    $this->assertTrue(count($local) === 3, 'Three aliases set to local');
+    $local = $alias_storage->loadByEnvironment('local');
+    $this->assertCount(3, $local, 'Three aliases set to local');
     // Test the environment matcher. $domain here is two.example.com.
-    $match = $alias_loader->loadByEnvironmentMatch($domain, 'local');
-    $this->assertTrue(count($match) === 1, 'One environment match loaded');
-    $alias = current($match);
-    $this->assertTrue($alias->getPattern() === 'five.' . $this->baseHostname, 'Proper pattern match loaded.');
+    $test_domain = end($domains);
+    $matches = $alias_storage->loadByEnvironmentMatch($test_domain, 'local');
+    $this->assertCount(1, $matches, 'One environment match loaded');
+    $alias = current($matches);
+    $this->assertEquals('five.' . $this->baseHostname, $alias->getPattern(), 'Proper pattern match loaded.');
 
     // Set one alias to a different environment.
     $alias->set('environment', 'testing')->save();
-    $local = $alias_loader->loadByEnvironment('local');
-    $this->assertTrue(count($local) === 2, 'Two aliases set to local');
+    $local = $alias_storage->loadByEnvironment('local');
+    $this->assertCount(2, $local, 'Two aliases set to local');
     // Test the environment matcher. $domain here is two.example.com.
-    $matches = $alias_loader->loadByEnvironmentMatch($domain, 'local');
-    $this->assertTrue(count($matches) === 0, 'No environment matches loaded');
+    $matches = $alias_storage->loadByEnvironmentMatch($test_domain, 'local');
+    $this->assertCount(0, $matches, 'No environment matches loaded');
 
     // Test the environment matcher. $domain here is one.example.com.
-    $domain = $domain_storage->load('one_example_com');
-    $matches = $alias_loader->loadByEnvironmentMatch($domain, 'local');
-    $this->assertTrue(count($matches) === 1, 'One environment match loaded');
+    /** @var \Drupal\domain\DomainInterface $test_domain */
+    $test_domain = $domain_storage->load('one_example_com');
+    $matches = $alias_storage->loadByEnvironmentMatch($test_domain, 'local');
+    $this->assertCount(1, $matches, 'One environment match loaded');
     $alias = current($matches);
-    $this->assertTrue($alias->getPattern() === 'four.' . $this->baseHostname, 'Proper pattern match loaded.');
+    $this->assertEquals('four.' . $this->baseHostname, $alias->getPattern(), 'Proper pattern match loaded.');
 
     // Now load a page and check things.
     // Since we cannot read the service request, we place a block
@@ -81,13 +90,13 @@ class DomainAliasEnvironmentTest extends DomainAliasTestBase {
     // To get around block access, let the anon user view the block.
     user_role_grant_permissions(RoleInterface::ANONYMOUS_ID, ['administer domains']);
     // For a non-aliased request, the url list should be normal.
-    $this->drupalGet($domain->getPath());
+    $this->drupalGet($test_domain->getPath());
     foreach ($domains as $domain) {
       $this->assertSession()->assertEscaped($domain->getHostname());
       $this->assertSession()->linkByHrefExists($domain->getPath(), 0, 'Link found: ' . $domain->getPath());
     }
     // For an aliased request (four.example.com), the list should be aliased.
-    $url = $domain->getScheme() . $alias->getPattern();
+    $url = $test_domain->getScheme() . $alias->getPattern() . $GLOBALS['base_path'];
     $this->drupalGet($url);
     foreach ($matches as $match) {
       $this->assertSession()->assertEscaped($match->getPattern());

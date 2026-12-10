@@ -2,7 +2,6 @@
 
 namespace Drupal\Tests\webform\Functional;
 
-use Drupal\Component\Render\FormattableMarkup;
 use Drupal\user\Entity\User;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
@@ -19,7 +18,7 @@ class WebformSubmissionViewTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['filter', 'node', 'webform'];
+  protected static $modules = ['node', 'webform'];
 
   /**
    * Webforms to load.
@@ -31,21 +30,25 @@ class WebformSubmissionViewTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
 
     // Create filters.
     $this->createFilters();
+    \Drupal::configFactory()->getEditable('webform.settings')
+      ->set('text_format.allowed_formats', ['plain_text', 'full_html'])
+      ->save();
   }
 
   /**
    * Tests view submissions.
    */
-  public function testView() {
+  public function testView(): void {
     $assert_session = $this->assertSession();
 
     $admin_submission_user = $this->drupalCreateUser([
       'administer webform submission',
+      'access user profiles',
     ]);
 
     /* ********************************************************************** */
@@ -53,6 +56,7 @@ class WebformSubmissionViewTest extends WebformBrowserTestBase {
     $account = User::load(1);
 
     $webform_element = Webform::load('test_element');
+    $this->drupalLogin($this->rootUser);
     $sid = $this->postSubmission($webform_element);
     $submission = WebformSubmission::load($sid);
 
@@ -88,11 +92,11 @@ class WebformSubmissionViewTest extends WebformBrowserTestBase {
       'language_select' => 'English (en)',
     ];
     foreach ($elements as $label => $value) {
-      $assert_session->responseContains("<label>$label</label>" . PHP_EOL . "        $value", new FormattableMarkup('Found @label: @value', ['@label' => $label, '@value' => $value]));
+      $assert_session->responseContains("<label>$label</label>" . PHP_EOL . "        $value");
     }
 
     // Check details element.
-    $assert_session->responseContains('<summary role="button" aria-controls="test_element--standard_elements" aria-expanded="true" aria-pressed="true">Standard Elements</summary>');
+    $assert_session->responseContains('<summary role="button" aria-controls="test_element--standard_elements" aria-expanded="true">Standard Elements</summary>');
 
     // Check empty details element removed.
     $assert_session->responseNotContains('Markup Elements');

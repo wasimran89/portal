@@ -2,6 +2,9 @@
 	"AFN": {
 		"name": "Afgani afgan"
 	},
+	"ZWG": {
+		"name": "Ari i Zimbabves"
+	},
 	"MGA": {
 		"name": "Arieri malagez"
 	},
@@ -14,9 +17,6 @@
 	},
 	"ETB": {
 		"name": "Bira etiopiane"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
 	},
 	"VES": {
 		"name": "Bolivari venezuelas"
@@ -189,8 +189,9 @@
 	"CHF": {
 		"name": "Franga zvicerane"
 	},
-	"ANG": {
-		"name": "Gilderi antilian holandez"
+	"XCG": {
+		"name": "gilder karaibian",
+		"symbol": "ANG"
 	},
 	"PYG": {
 		"name": "Guarani paraguaian"
@@ -237,7 +238,7 @@
 		"name": "Koruna e Çekisë"
 	},
 	"ZMW": {
-		"name": "Kuaça e Zambikut"
+		"name": "Kuaça e Zambisë"
 	},
 	"MWK": {
 		"name": "Kuaça malaviane"
@@ -258,17 +259,14 @@
 	"HNL": {
 		"name": "Lempira hondurase"
 	},
-	"SLL": {
-		"name": "Leoni i Sierra-Leones"
+	"SLE": {
+		"name": "Leoni i Siera-Leones"
 	},
 	"MDL": {
 		"name": "Leuja moldave"
 	},
 	"RON": {
 		"name": "Leuja rumune"
-	},
-	"BGN": {
-		"name": "Leva bullgare"
 	},
 	"SZL": {
 		"name": "Lilangeni i Suazilandës"
@@ -323,9 +321,6 @@
 	},
 	"CUP": {
 		"name": "Pesoja kubaneze"
-	},
-	"CUC": {
-		"name": "Pesoja kubaneze e shkëmbyeshme"
 	},
 	"MXN": {
 		"name": "Pesoja meksikane",
@@ -398,14 +393,8 @@
 	"PKR": {
 		"name": "Rupia pakistaneze"
 	},
-	"SVC": {
-		"name": "Salvadoran Colón"
-	},
 	"GHS": {
 		"name": "Sejda ganeze"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
 	},
 	"PEN": {
 		"name": "Sola peruane"
@@ -485,14 +474,8 @@
 	"KPW": {
 		"name": "Uoni koreano-verior"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "Vatuja e Vanuatusë"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
 	},
 	"PLN": {
 		"name": "Zllota polake"

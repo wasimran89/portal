@@ -2,8 +2,8 @@
 
 namespace Drupal\commerce_shipping;
 
-use Drupal\commerce_shipping\Entity\ShipmentInterface;
 use Drupal\Core\Entity\ContentEntityStorageInterface;
+use Drupal\commerce_shipping\Entity\ShipmentInterface;
 
 /**
  * Defines the interface for shipping method storage.

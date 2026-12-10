@@ -3,10 +3,7 @@
  * JavaScript behaviors for jquery.inputmask integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // Revert: Set currency prefix to empty by default #2066.
   // @see https://github.com/RobinHerbots/Inputmask/issues/2066
   if (window.Inputmask) {
@@ -40,6 +37,36 @@
         digits: 2,
         digitsOptional: false,
         clearMaskOnLostFocus: false
+      },
+      decimal: {
+        prefix: '',
+        groupSeparator: ',',
+        alias: 'numeric',
+        placeholder: '0',
+        autoGroup: true,
+        digits: 3,
+        digitsOptional: true,
+        clearMaskOnLostFocus: false
+      },
+      decimal_negative: {
+        prefix: '',
+        groupSeparator: ',',
+        alias: 'numeric',
+        placeholder: '0',
+        autoGroup: true,
+        digits: 3,
+        digitsOptional: true,
+        clearMaskOnLostFocus: false
+      },
+      decimal_positive_negative: {
+        prefix: '',
+        groupSeparator: ',',
+        alias: 'numeric',
+        placeholder: '0',
+        autoGroup: true,
+        digits: 3,
+        digitsOptional: true,
+        clearMaskOnLostFocus: false
       }
     });
   }
@@ -50,13 +77,13 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformInputMask = {
-    attach: function (context) {
+    attach(context) {
       if (!$.fn.inputmask) {
         return;
       }
 
-      $(context).find('input.js-webform-input-mask').once('webform-input-mask').inputmask();
+      $(once('webform-input-mask', 'input.js-webform-input-mask', context)).inputmask();
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

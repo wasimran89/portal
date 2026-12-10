@@ -2,6 +2,8 @@
 
 namespace Drupal\Tests\state_machine\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use Drupal\Core\Entity\Entity\EntityViewDisplay;
 use Drupal\Core\Url;
 use Drupal\entity_test\Entity\EntityTestWithBundle;
@@ -12,6 +14,8 @@ use Drupal\Tests\BrowserTestBase;
  *
  * @group state_machine
  */
+#[Group('state_machine')]
+#[RunTestsInSeparateProcesses]
 class StateTransitionFormTest extends BrowserTestBase {
 
   /**
@@ -60,14 +64,14 @@ class StateTransitionFormTest extends BrowserTestBase {
     $this->drupalGet('/state-machine-test');
     $this->assertSession()->pageTextContains('First');
     $this->assertSession()->pageTextContains('New');
-    $buttons = $this->xpath('//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/input');
+    $buttons = $this->getSession()->getPage()->findAll('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/input');
     $this->assertCount(2, $buttons);
     $this->assertEquals('Create', $buttons[0]->getValue());
     $this->assertEquals('Cancel', $buttons[1]->getValue());
 
     $this->assertSession()->pageTextContains('Second');
     $this->assertSession()->pageTextContains('Validation');
-    $buttons = $this->xpath('//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-2"]/div/input');
+    $buttons = $this->getSession()->getPage()->findAll('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-2"]/div/input');
     $this->assertCount(1, $buttons);
     $this->assertEquals('Validate', $buttons[0]->getValue());
 
@@ -75,7 +79,7 @@ class StateTransitionFormTest extends BrowserTestBase {
     $buttons[0]->click();
     $this->assertSession()->pageTextContains('First');
     $this->assertSession()->pageTextContains('New');
-    $buttons = $this->xpath('//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/input');
+    $buttons = $this->getSession()->getPage()->findAll('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/input');
     $this->assertCount(2, $buttons);
     $this->assertEquals('Create', $buttons[0]->getValue());
     $this->assertEquals('Cancel', $buttons[1]->getValue());
@@ -83,7 +87,7 @@ class StateTransitionFormTest extends BrowserTestBase {
 
     $this->assertSession()->pageTextContains('Second');
     $this->assertSession()->pageTextContains('Fulfillment');
-    $buttons = $this->xpath('//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-2"]/div/input');
+    $buttons = $this->getSession()->getPage()->findAll('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-2"]/div/input');
     $this->assertCount(1, $buttons);
     $this->assertEquals('Fulfill', $buttons[0]->getValue());
   }
@@ -112,7 +116,7 @@ class StateTransitionFormTest extends BrowserTestBase {
     $first_entity->save();
     $this->drupalGet($first_entity->toUrl('canonical'));
     $this->assertSession()->pageTextContains('First');
-    $buttons = $this->xpath('//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/a');
+    $buttons = $this->getSession()->getPage()->findAll('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/a');
     $this->assertCount(2, $buttons);
     $this->assertEquals('Create', $buttons[0]->getText());
     $this->assertEquals('Cancel', $buttons[1]->getText());
@@ -126,9 +130,9 @@ class StateTransitionFormTest extends BrowserTestBase {
     $this->assertSession()->pageTextContains('Test entity with bundle: First');
     $this->assertSession()->pageTextContains('This action cannot be undone.');
     $this->assertSession()->linkExists('Cancel');
-    $this->submitForm([], t('Confirm'));
+    $this->submitForm([], 'Confirm');
 
-    $buttons = $this->xpath('//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/a');
+    $buttons = $this->getSession()->getPage()->findAll('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]/div/a');
     $this->assertCount(1, $buttons);
     $this->assertEquals('Fulfill', $buttons[0]->getText());
 
@@ -148,6 +152,43 @@ class StateTransitionFormTest extends BrowserTestBase {
       $this->drupalGet($route);
       $this->assertSession()->statusCodeEquals($expected_status_code);
     }
+  }
+
+  /**
+   * Tests that transitions require edit access to the state field.
+   */
+  public function testFieldEditAccess() {
+    $view_display = EntityViewDisplay::create([
+      'targetEntityType' => 'entity_test_with_bundle',
+      'bundle' => 'first',
+      'mode' => 'default',
+      'status' => TRUE,
+    ]);
+    $view_display->setComponent('field_state', [
+      'type' => 'state_transition_form',
+      'settings' => [
+        'require_confirmation' => TRUE,
+      ],
+    ]);
+    $view_display->save();
+    // The test module denies editing the state field of "Locked" entities.
+    $entity = EntityTestWithBundle::create([
+      'type' => 'first',
+      'name' => 'Locked',
+    ]);
+    $entity->save();
+
+    $this->drupalGet($entity->toUrl('canonical'));
+    $this->assertSession()->pageTextContains('Locked');
+    $this->assertSession()->elementNotExists('xpath', '//form[@id="state-machine-transition-form-entity-test-with-bundle-field-state-1"]');
+
+    $route = Url::fromRoute('entity.entity_test_with_bundle.state_transition_form', [
+      'entity_test_with_bundle' => $entity->id(),
+      'field_name' => 'field_state',
+      'transition_id' => 'create',
+    ]);
+    $this->drupalGet($route);
+    $this->assertSession()->statusCodeEquals(403);
   }
 
 }

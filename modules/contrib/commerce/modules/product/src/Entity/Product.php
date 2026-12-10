@@ -8,8 +8,8 @@ use Drupal\commerce_product\Event\ProductDefaultVariationEvent;
 use Drupal\commerce_product\Event\ProductEvents;
 use Drupal\commerce_product\Plugin\Field\ComputedDefaultVariation;
 use Drupal\Core\Cache\Cache;
-use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityChangedTrait;
+use Drupal\Core\Entity\EntityPublishedTrait;
 use Drupal\Core\Entity\EntityStorageInterface;
 use Drupal\Core\Entity\EntityTypeInterface;
 use Drupal\Core\Field\BaseFieldDefinition;
@@ -239,7 +239,7 @@ class Product extends CommerceContentEntityBase implements ProductInterface {
       $default_variation = NULL;
       foreach ($this->getVariations() as $variation) {
         // Return the first active variation.
-        if ($variation->isPublished() && $variation->access('view')) {
+        if ($variation->access('view')) {
           $default_variation = $variation;
           break;
         }
@@ -298,14 +298,21 @@ class Product extends CommerceContentEntityBase implements ProductInterface {
    * {@inheritdoc}
    */
   public static function postDelete(EntityStorageInterface $storage, array $entities) {
-    // Delete the product variations of a deleted product.
+    parent::postDelete($storage, $entities);
+
+    // Delete the product variations of a deleted product. Variations belonging
+    // to other products might be referenced, those must not be deleted.
     $variations = [];
     foreach ($entities as $entity) {
       if (empty($entity->variations)) {
         continue;
       }
       foreach ($entity->variations as $item) {
-        $variations[$item->target_id] = $item->entity;
+        /** @var \Drupal\commerce_product\Entity\ProductVariationInterface $variation */
+        $variation = $item->entity;
+        if ($variation && in_array($variation->getProductId(), [NULL, $entity->id()])) {
+          $variations[$item->target_id] = $variation;
+        }
       }
     }
     $variation_storage = \Drupal::service('entity_type.manager')->getStorage('commerce_product_variation');
@@ -372,6 +379,7 @@ class Product extends CommerceContentEntityBase implements ProductInterface {
       ->setCardinality(BaseFieldDefinition::CARDINALITY_UNLIMITED)
       ->setSetting('target_type', 'commerce_product_variation')
       ->setSetting('handler', 'default')
+      ->addConstraint('ProductVariations')
       ->setDisplayOptions('view', [
         'type' => 'commerce_add_to_cart',
         'weight' => 10,

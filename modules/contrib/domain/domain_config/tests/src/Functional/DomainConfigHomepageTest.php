@@ -3,12 +3,16 @@
 namespace Drupal\Tests\domain_config\Functional;
 
 use Drupal\user\RoleInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the domain config system handling of home page routes.
  *
  * @group domain_config
  */
+#[Group('domain_config')]
+#[RunTestsInSeparateProcesses]
 class DomainConfigHomepageTest extends DomainConfigTestBase {
 
   /**
@@ -32,6 +36,7 @@ class DomainConfigHomepageTest extends DomainConfigTestBase {
     // Create four new domains programmatically.
     $this->domainCreateTestDomains(5);
     // Get the domain list.
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     $node1 = $this->drupalCreateNode([
       'type' => 'article',
@@ -49,7 +54,7 @@ class DomainConfigHomepageTest extends DomainConfigTestBase {
       'promoted' => TRUE,
     ]);
     $homepages = $this->getHomepages();
-    $domain = NULL;
+
     foreach ($domains as $domain) {
       foreach (['en', 'es'] as $langcode) {
         $prefix = '';
@@ -62,15 +67,16 @@ class DomainConfigHomepageTest extends DomainConfigTestBase {
         $expected = $domain->getPath() . $prefix . $homepages[$domain->id()][$langcode];
         $expected_home = $this->drupalGet($expected);
 
-        $this->assertEquals($home, $expected_home, 'Proper home page loaded (' . $domain->id() . ').');
+        $this->assertEquals($expected_home, $home, 'Proper home page loaded (' . $domain->id() . ').');
       }
     }
     // Explicit test for https://www.drupal.org/project/domain/issues/3154402
     // Create and login user.
+    $test_domain = end($domains);
     $perms = ['bypass node access', 'access administration pages'];
     $admin_user = $this->drupalCreateUser($perms);
     $this->drupalLogin($admin_user);
-    $this->drupalGet($domain->getPath() . 'node/' . $node3->id() . '/delete');
+    $this->drupalGet($test_domain->getPath() . 'node/' . $node3->id() . '/delete');
     $this->getSession()->getPage()->pressButton('Delete');
     $this->drupalLogout();
 
@@ -89,7 +95,7 @@ class DomainConfigHomepageTest extends DomainConfigTestBase {
         $expected = $domain->getPath() . $prefix . $homepages[$domain->id()][$langcode];
         $expected_home = $this->drupalGet($expected);
 
-        $this->assertEquals($home, $expected_home, 'Proper home page loaded (' . $domain->id() . ').');
+        $this->assertEquals($expected_home, $home, 'Proper home page loaded (' . $domain->id() . ').');
       }
     }
   }
@@ -100,7 +106,7 @@ class DomainConfigHomepageTest extends DomainConfigTestBase {
   private function getHomepages() {
     $homepages = [
       'example_com' => ['en' => 'node', 'es' => 'node'],
-      'one_example_com' => ['en' => 'node/1', 'es' => 'node'],
+      'one_example_com' => ['en' => 'node/1', 'es' => 'node/1'],
       'two_example_com' => ['en' => 'node', 'es' => 'node'],
       'three_example_com' => ['en' => 'node', 'es' => 'node'],
       'four_example_com' => ['en' => 'node/2', 'es' => 'node/2'],

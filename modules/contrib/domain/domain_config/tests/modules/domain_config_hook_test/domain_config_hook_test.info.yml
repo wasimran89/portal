@@ -1,13 +1,11 @@
-name: "Domain config hook test"
-description: "Support module for domain config testing."
+name: 'Domain config hook test'
+description: 'Support module for domain config testing.'
 type: module
 package: Testing
-# version: VERSION
-core_version_requirement: ^8 || ^9
+core_version_requirement: ^10.2 || ^11
 hidden: TRUE
 
 dependencies: []
-
 # This module represents several services that could be provided by multiple modules in the Drupal community.
 # The following are not playing nice together:
 #   - A page cache policy service that uses the config factory.
@@ -17,7 +15,7 @@ dependencies: []
 
 # When this module is functioning correctly, when a user logs in, there will not be a state key set.
 
-# Information added by Drupal.org packaging script on 2023-02-27
-version: '8.x-1.0-beta8'
+# Information added by Drupal.org packaging script on 2026-10-21
+version: '3.0.2'
 project: 'domain'
-datestamp: 1677511317
+datestamp: 1792579712

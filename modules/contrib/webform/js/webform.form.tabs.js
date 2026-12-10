@@ -3,10 +3,7 @@
  * JavaScript behaviors for form tabs using Tabby.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see https://github.com/cferdinandi/tabby
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.formTabs = Drupal.webform.formTabs || {};
@@ -23,17 +20,18 @@
    * @see \Drupal\webform\Utility\WebformFormHelper::buildTabs
    */
   Drupal.behaviors.webformFormTabs = {
-    attach: function (context) {
+    attach(context) {
       if (!window.Tabby) {
         return;
       }
 
-      $(context).find('div.webform-tabs').once('webform-tabs').each(function () {
+      $(once('webform-tabs', 'div.webform-tabs', context)).each(function () {
         // Set active tab and clear the location hash once it is set.
         var tabIndex = 0;
         if (location.hash) {
-          tabIndex = $('a[href="' + Drupal.checkPlain(location.hash) + '"]').data('tab-index');
-          if (typeof tabIndex !== 'undefined') {
+          var hashTabIndex = $('a[href="' + Drupal.checkPlain(location.hash) + '"]').data('tab-index');
+          if (typeof hashTabIndex !== 'undefined') {
+            tabIndex = hashTabIndex;
             location.hash = '';
           }
         }
@@ -47,4 +45,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

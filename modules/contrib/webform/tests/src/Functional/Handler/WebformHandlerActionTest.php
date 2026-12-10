@@ -2,10 +2,10 @@
 
 namespace Drupal\Tests\webform\Functional\Handler;
 
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Entity\Webform;
 use Drupal\webform\Entity\WebformSubmission;
 use Drupal\webform\WebformSubmissionInterface;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 
 /**
  * Tests for action webform handler functionality.
@@ -24,7 +24,7 @@ class WebformHandlerActionTest extends WebformBrowserTestBase {
   /**
    * Test action handler.
    */
-  public function testActionHandler() {
+  public function testActionHandler(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalLogin($this->rootUser);

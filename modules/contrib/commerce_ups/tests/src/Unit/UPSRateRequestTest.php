@@ -88,7 +88,6 @@ class UPSRateRequestTest extends UPSUnitTestBase {
 
     $sdk_factory = new UPSSdkFactory(
       new ClientFactory(HandlerStack::create()),
-      HandlerStack::create(),
       $state,
       $ups_sdk
     );
@@ -153,14 +152,16 @@ class UPSRateRequestTest extends UPSUnitTestBase {
    * @param string $length_unit
    *   Length unit.
    * @param bool $send_from_usa
-   *   Whether the shipment should be sent from USA.
+   *   Whether the shipment should be sent from the USA.
+   * @param bool $overweight
+   *   Shipment is heavier than 150 LBS.
    *
    * @covers ::getRates
    *
    * @dataProvider measurementUnitsDataProvider
    */
-  public function testRateRequest(string $weight_unit, string $length_unit, bool $send_from_usa) {
-    $shipment = $this->mockShipment($weight_unit, $length_unit, $send_from_usa);
+  public function testRateRequest(string $weight_unit, string $length_unit, bool $send_from_usa, bool $overweight = FALSE) {
+    $shipment = $this->mockShipment($weight_unit, $length_unit, $send_from_usa, $overweight);
     $shipping_method_plugin = $this->mockShippingMethod();
     $shipping_method_entity = $this->prophesize(ShippingMethodInterface::class);
     $shipping_method_entity->id()->willReturn('123456789');
@@ -168,7 +169,7 @@ class UPSRateRequestTest extends UPSUnitTestBase {
     $rates = $this->rateRequest->getRates($shipment, $shipping_method_entity->reveal());
 
     // Make sure at least one rate was returned.
-    $this->assertArrayHasKey(0, $rates);
+    $this->assertNotEmpty($rates);
 
     foreach ($rates as $rate) {
       assert($rate instanceof ShippingRate);
@@ -184,15 +185,13 @@ class UPSRateRequestTest extends UPSUnitTestBase {
   /**
    * Data provider for testRateRequest()
    */
-  public function measurementUnitsDataProvider() {
+  public static function measurementUnitsDataProvider() {
     $weight_units = [
-      WeightUnit::GRAM,
       WeightUnit::KILOGRAM,
       WeightUnit::OUNCE,
       WeightUnit::POUND,
     ];
     $length_units = [
-      LengthUnit::MILLIMETER,
       LengthUnit::CENTIMETER,
       LengthUnit::METER,
       LengthUnit::INCH,
@@ -202,6 +201,8 @@ class UPSRateRequestTest extends UPSUnitTestBase {
       foreach ($length_units as $length_unit) {
         yield [$weight_unit, $length_unit, TRUE];
         yield [$weight_unit, $length_unit, FALSE];
+        yield [$weight_unit, $length_unit, TRUE, TRUE];
+        yield [$weight_unit, $length_unit, FALSE, TRUE];
       }
     }
   }

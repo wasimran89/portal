@@ -71,13 +71,13 @@ class WebformTable extends WebformElementBase {
   /**
    * {@inheritdoc}
    */
-  public function prepare(array &$element, WebformSubmissionInterface $webform_submission = NULL) {
+  public function prepare(array &$element, ?WebformSubmissionInterface $webform_submission = NULL) {
     $this->prepareTableHeader($element);
     parent::prepare($element, $webform_submission);
   }
 
   /**
-   * Prepare webform talble header for rendering.
+   * Prepare webform table header for rendering.
    *
    * @param array &$element
    *   A webform table element.
@@ -219,6 +219,7 @@ class WebformTable extends WebformElementBase {
           '#title' => $this->t('Header attributes (YAML)'),
           '#decode_value' => TRUE,
           '#error_no_message' => TRUE,
+          '#access' => $this->currentUser->hasPermission('edit webform source'),
         ],
       ],
     ];

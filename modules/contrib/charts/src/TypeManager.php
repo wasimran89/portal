@@ -2,16 +2,16 @@
 
 namespace Drupal\charts;
 
-use Drupal\charts\Event\ChartsEvents;
-use Drupal\charts\Event\TypesInfoEvent;
-use Drupal\charts\Plugin\chart\Library\ChartInterface;
-use Drupal\charts\Plugin\chart\Type\Type;
 use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\Core\Plugin\Discovery\ContainerDerivativeDiscoveryDecorator;
 use Drupal\Core\Plugin\Discovery\YamlDiscovery;
+use Drupal\charts\Event\ChartsEvents;
+use Drupal\charts\Event\TypesInfoEvent;
+use Drupal\charts\Plugin\chart\Library\ChartInterface;
+use Drupal\charts\Plugin\chart\Type\Type;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
 /**
@@ -34,6 +34,7 @@ class TypeManager extends DefaultPluginManager {
     'axis' => ChartInterface::DUAL_AXIS,
     'axis_inverted' => FALSE,
     'stacking' => FALSE,
+    'coordinate' => FALSE,
     'class' => Type::class,
   ];
 
@@ -95,7 +96,7 @@ class TypeManager extends DefaultPluginManager {
 
     // Allow other modules to alter the definition list.
     $event = new TypesInfoEvent($definitions);
-    $this->eventDispatcher->dispatch(ChartsEvents::TYPE_INFO, $event);
+    $this->eventDispatcher->dispatch($event, ChartsEvents::TYPE_INFO);
     $definitions = $event->getTypes();
 
     return $definitions;

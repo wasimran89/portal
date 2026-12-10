@@ -2,10 +2,10 @@
 
 namespace Drupal\Tests\commerce_shipping\Unit\Plugin\Commerce\PackageType;
 
+use Drupal\Tests\UnitTestCase;
 use Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageType;
 use Drupal\physical\Length;
 use Drupal\physical\Weight;
-use Drupal\Tests\UnitTestCase;
 
 /**
  * @coversDefaultClass \Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageType

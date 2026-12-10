@@ -5,6 +5,7 @@ commerce_tax.verify:
     _title: 'Verify tax number'
   requirements:
     _access: 'TRUE'
+    _csrf_token: 'TRUE'
   options:
     _admin_route: TRUE
 

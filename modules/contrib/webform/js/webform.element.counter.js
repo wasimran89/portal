@@ -3,10 +3,7 @@
  * JavaScript behaviors for jQuery Text Counter integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see https://github.com/ractoon/jQuery-Text-Counter#options
   Drupal.webform = Drupal.webform || {};
   Drupal.webform.counter = Drupal.webform.counter || {};
@@ -18,12 +15,12 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformCounter = {
-    attach: function (context) {
+    attach(context) {
       if (!$.fn.textcounter) {
         return;
       }
 
-      $(context).find('.js-webform-counter').once('webform-counter').each(function () {
+      $(once('webform-counter', '.js-webform-counter', context)).each(function () {
         var options = {
           type: $(this).data('counter-type'),
           max: $(this).data('counter-maximum'),
@@ -51,10 +48,28 @@
 
         options = $.extend(options, Drupal.webform.counter.options);
 
+        // Allow custom options.
+        if ($(this).attr('data-options')) {
+          options = $.extend(true, options, JSON.parse($(this).attr('data-options')));
+        }
+
+        // The text counter plugin builds counter HTML from string options.
+        // @see https://github.com/ractoon/jQuery-Text-Counter#options
+        // Prevent custom options from changing element names used to build HTML.
+        delete options.countContainerElement;
+        delete options.errorTextElement;
+
+        // Escape remaining text and class options before they are used in HTML.
+        Object.keys(options).forEach(function (key) {
+          if (typeof options[key] === 'string') {
+            options[key] = Drupal.checkPlain(options[key]);
+          }
+        });
+
         $(this).textcounter(options);
       });
 
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

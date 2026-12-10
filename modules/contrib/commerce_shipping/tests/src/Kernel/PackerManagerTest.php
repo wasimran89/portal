@@ -2,11 +2,11 @@
 
 namespace Drupal\Tests\commerce_shipping\Kernel;
 
-use Drupal\commerce_product\Entity\ProductVariation;
 use Drupal\commerce_order\Entity\Order;
 use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\commerce_order\Entity\OrderItem;
 use Drupal\commerce_price\Price;
+use Drupal\commerce_product\Entity\ProductVariation;
 use Drupal\commerce_shipping\Packer\PackerInterface;
 use Drupal\commerce_shipping\PackerManager;
 use Drupal\commerce_shipping\ProposedShipment;
@@ -84,7 +84,7 @@ class PackerManagerTest extends ShippingKernelTestBase {
    * ::covers packToShipments.
    */
   public function testPackToShipments() {
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
     $first_variation = ProductVariation::create([
       'type' => 'default',
       'sku' => 'test-product-01',

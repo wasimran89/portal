@@ -1,7 +1,7 @@
-commerce_authnet.cca_validation:
-  path: '/admin/commerce-authnet/cca-validation.json'
+commerce_authnet.iframe_communicator:
+  path: '/commerce-authnet/accept-hosted-iframe-communicator'
   defaults:
-    _controller: '\Drupal\commerce_authnet\Controller\CcaValidation::validateJwt'
-    _title: 'CCA Validation'
+    _controller: '\Drupal\commerce_authnet\Controller\AcceptHostedIframeCommunicator::page'
+    _title: 'iFrame communicator'
   requirements:
     _access: 'TRUE'

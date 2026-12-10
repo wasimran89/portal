@@ -6,12 +6,16 @@ use Drupal\Core\Url;
 use Drupal\Tests\domain\Functional\DomainTestBase;
 use Drupal\domain_access\DomainAccessManagerInterface;
 use Drupal\domain_source\DomainSourceElementManagerInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests behavior for getting all URLs for an entity.
  *
  * @group domain_source
  */
+#[Group('domain_source')]
+#[RunTestsInSeparateProcesses]
 class DomainSourceContentUrlsTest extends DomainTestBase {
 
   /**
@@ -23,7 +27,7 @@ class DomainSourceContentUrlsTest extends DomainTestBase {
     'domain_source',
     'field',
     'node',
-    'user'
+    'user',
   ];
 
   /**
@@ -33,7 +37,7 @@ class DomainSourceContentUrlsTest extends DomainTestBase {
     parent::setUp();
 
     // Create 4 domains.
-    DomainTestBase::domainCreateTestDomains(4);
+    $this->domainCreateTestDomains(4);
   }
 
   /**
@@ -49,7 +53,7 @@ class DomainSourceContentUrlsTest extends DomainTestBase {
       DomainAccessManagerInterface::DOMAIN_ACCESS_FIELD => [
         'example_com',
         'one_example_com',
-        'two_example_com'
+        'two_example_com',
       ],
       DomainAccessManagerInterface::DOMAIN_ACCESS_ALL_FIELD => 0,
       DomainSourceElementManagerInterface::DOMAIN_SOURCE_FIELD => $id,
@@ -58,6 +62,7 @@ class DomainSourceContentUrlsTest extends DomainTestBase {
 
     // Variables for our tests.
     $path = 'node/1';
+    /** @var \Drupal\domain\DomainInterface[] $domains */
     $domains = \Drupal::entityTypeManager()->getStorage('domain')->loadMultiple();
     $source = $domains[$id];
     $expected = $source->getPath() . $path;
@@ -69,17 +74,18 @@ class DomainSourceContentUrlsTest extends DomainTestBase {
 
     // Get the link using Url::fromRoute().
     $url = Url::fromRoute($route_name, $route_parameters, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromRoute');
+    $this->assertEquals($expected, $url, 'fromRoute');
 
     // Get the link using Url::fromUserInput()
     $url = Url::fromUserInput($uri_path, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUserInput');
+    $this->assertEquals($expected, $url, 'fromUserInput');
 
     // Get the link using Url::fromUri()
     $url = Url::fromUri($uri, $options)->toString();
-    $this->assertTrue($url === $expected, 'fromUri');
+    $this->assertEquals($expected, $url, 'fromUri');
 
     // Get the path processor service.
+    /** @var \Drupal\domain_access\DomainAccessManagerInterface $paths */
     $paths = \Drupal::service('domain_access.manager');
     $urls = $paths->getContentUrls($node);
     $expected = [
@@ -88,7 +94,7 @@ class DomainSourceContentUrlsTest extends DomainTestBase {
       'two_example_com' => $domains['two_example_com']->getPath() . 'node/1',
     ];
 
-    $this->assertTrue($expected === $urls);
+    $this->assertEquals($expected, $urls);
   }
 
 }

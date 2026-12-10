@@ -2,15 +2,17 @@
 
 namespace Drupal\domain_access\Plugin\views\access;
 
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\views\Attribute\ViewsAccess;
+
 /**
  * Access plugin that provides domain-editing access control.
- *
- * @ViewsAccess(
- *   id = "domain_access_admin",
- *   title = @Translation("Domain Access: Administer domain editors"),
- *   help = @Translation("Access will be granted to domains on which the user may assign editors.")
- * )
  */
+#[ViewsAccess(
+  id: 'domain_access_admin',
+  title: new TranslatableMarkup('Domain Access: Administer domain editors'),
+  help: new TranslatableMarkup('Access will be granted to domains on which the user may assign editors.')
+)]
 class DomainAccessEditor extends DomainAccessContent {
 
   /**

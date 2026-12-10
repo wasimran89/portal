@@ -3,23 +3,15 @@
  * JavaScript behaviors for range element integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Display HTML5 range output in a left/right aligned number input.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformRangeOutputNumber = {
-    attach: function (context) {
-      $(context).find('.js-form-type-range').once('webform-range-output-number').each(function () {
-        // Handle browser that don't support the HTML5 range input.
-        if (Modernizr.inputtypes.range === false) {
-          return;
-        }
-
+    attach(context) {
+      $(once('webform-range-output-number', '.js-form-type-range', context)).each(function () {
         var $element = $(this);
         var $input = $element.find('input[type="range"]');
         var $output = $element.find('input[type="number"]');
@@ -50,13 +42,8 @@
    * @see https://stackoverflow.com/questions/33794123/absolute-positioning-in-relation-to-a-inputtype-range
    */
   Drupal.behaviors.webformRangeOutputBubble = {
-    attach: function (context) {
-      $(context).find('.js-form-type-range').once('webform-range-output-bubble').each(function () {
-        // Handle browser that don't support the HTML5 range input.
-        if (Modernizr.inputtypes.range === false) {
-          return;
-        }
-
+    attach(context) {
+      $(once('webform-range-output-bubble', '.js-form-type-range', context)).each(function () {
         var $element = $(this);
         var $input = $element.find('input[type="range"]');
         var $output = $element.find('output');
@@ -145,4 +132,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

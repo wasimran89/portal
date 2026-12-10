@@ -3,12 +3,16 @@
 namespace Drupal\Tests\token\Functional\Tree;
 
 use Drupal\Tests\token\Functional\TokenTestBase;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests token tree on help page.
  *
  * @group token
  */
+#[Group('token')]
+#[RunTestsInSeparateProcesses]
 class HelpPageTest extends TokenTestBase {
 
   use TokenTreeTestTrait;
@@ -26,7 +30,12 @@ class HelpPageTest extends TokenTestBase {
   public function setUp(): void {
     parent::setUp();
 
-    $this->account = $this->drupalCreateUser(['access administration pages']);
+    // On Drupal 10.2 there is new permission to access help pages.
+    $permissions = ['access help pages'];
+    if (version_compare(\Drupal::VERSION, '10.2', '<')) {
+      $permissions = ['access administration pages'];
+    }
+    $this->account = $this->drupalCreateUser($permissions);
     $this->drupalLogin($this->account);
   }
 

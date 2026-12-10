@@ -8,6 +8,26 @@ domain_access.settings:
     node_advanced_tab_open:
       type: boolean
       label: 'Open the Domain Access details by default.'
+    access_fields_removal:
+      type: boolean
+      label: 'Allow removal of domain access fields from entity types.'
+    per_bundle_grants:
+      type: boolean
+      label: 'Enable per-bundle node access grants.'
+condition.plugin.domain_access:
+  type: condition.plugin
+  mapping:
+    domains:
+      type: sequence
+      sequence:
+        type: machine_name
+field.field.*.*.*.third_party.domain_access:
+  type: mapping
+  label: 'Domain access default value settings'
+  mapping:
+    add_current_domain:
+      type: boolean
+      label: 'Add current domain to default values'
 action.configuration.domain_access_all_action:
   type: action_configuration_default
   label: 'Assign content to all affiliates'
@@ -25,26 +45,38 @@ action.configuration.domain_access_add_action:
   label: 'Configuration for the add domain(s) to content action'
   mapping:
     domain_id:
-      type: string
+      type: sequence
       label: 'The ID(s) of the domain(s) to add'
+      sequence:
+        type: string
+        label: 'Domain id'
 action.configuration.domain_access_remove_action:
   type: mapping
   label: 'Configuration for the remove domain(s) from content action'
   mapping:
     domain_id:
-      type: string
+      type: sequence
       label: 'The ID(s) of the domain(s) to remove'
+      sequence:
+        type: string
+        label: 'Domain id'
 action.configuration.domain_access_add_editor_action:
   type: mapping
   label: 'Configuration for the add domain(s) to users action'
   mapping:
     domain_id:
-      type: string
+      type: sequence
       label: 'The ID(s) of the domain(s) to add'
+      sequence:
+        type: string
+        label: 'Domain id'
 action.configuration.domain_access_remove_editor_action:
   type: mapping
   label: 'Configuration for the remove domain(s) from users action'
   mapping:
     domain_id:
-      type: string
+      type: sequence
       label: 'The ID(s) of the domain(s) to remove'
+      sequence:
+        type: string
+        label: 'Domain id'

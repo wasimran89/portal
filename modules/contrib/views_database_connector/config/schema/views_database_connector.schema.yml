@@ -1,0 +1,7 @@
+views.field.standard_vdc:
+  type: views_field
+  label: 'Standard VDC'
+  mapping:
+    render_html:
+      type: boolean
+      label: 'Render the field as HTML'

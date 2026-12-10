@@ -2,9 +2,9 @@
 
 namespace Drupal\Tests\webform\Functional\Field;
 
+use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\field\Entity\FieldConfig;
 use Drupal\field\Entity\FieldStorageConfig;
-use Drupal\Tests\webform\Functional\WebformBrowserTestBase;
 use Drupal\webform\Entity\Webform;
 
 /**
@@ -17,12 +17,12 @@ class WebformFieldTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  public static $modules = ['node', 'field_ui'];
+  protected static $modules = ['node', 'field_ui'];
 
   /**
    * Tests the webform (entity reference) field.
    */
-  public function testWebformField() {
+  public function testWebformField(): void {
     $assert_session = $this->assertSession();
 
     /** @var \Drupal\Core\Entity\EntityDisplayRepositoryInterface $display_repository */
@@ -61,7 +61,7 @@ class WebformFieldTest extends WebformBrowserTestBase {
     // Add category to 'contact' webform.
     /** @var \Drupal\webform\WebformInterface $webform */
     $webform = Webform::load('contact');
-    $webform->set('category', '{Some category}');
+    $webform->set('categories', ['{Some category}']);
     $webform->save();
 
     // Check that webform select menu included optgroup.

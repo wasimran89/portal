@@ -13,6 +13,7 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Theme\ThemeManagerInterface;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
 
 /**
  * Class EditInPlaceFormBase.
@@ -91,34 +92,48 @@ abstract class EditInPlaceFormBase extends FormBase {
         '#type' => 'hidden',
         '#value' => $data[self::VAR_AJAX_REPLACE_ID],
       ],
-      'actions' => [
-        '#type' => 'fieldgroup',
-        'save' => [
-          '#type' => 'button',
-          '#value' => 'Save',
-          '#attributes' => [
-            'class' => [
-              'edit-in-place-save'
-            ]
-          ],
-          '#ajax' => array(
-            'callback' => [$this,'inPlaceAction'],
-            'event' => 'click',
-          ),
-        ],
-        'cancel' => [
-          '#type' => 'button',
-          '#value' => 'Cancel',
-          '#attributes' => [
-            'class' => [
-              'edit-in-place-cancel'
-            ],
-            '#submit' => ['EditInPlaceFormBase::cancelCallback'],
-          ]
-        ],
-      ]
+      'actions' => $this->buildActions(),
     ];
     return $form;
+  }
+
+
+  /**
+   * Builds the action buttons wrapper.
+   *
+   * Use the stable container render element instead of the deprecated fieldgroup
+   * element, avoiding version-specific branching for Drupal 10.3, 11, and 12.
+   *
+   * @return array
+   *   The actions render array.
+   */
+  protected function buildActions(): array {
+    return [
+      '#type' => 'container',
+      'save' => [
+        '#type' => 'button',
+        '#value' => $this->t('Save'),
+        '#attributes' => [
+          'class' => [
+            'edit-in-place-save',
+          ],
+        ],
+        '#ajax' => [
+          'callback' => [$this, 'inPlaceAction'],
+          'event' => 'click',
+        ],
+      ],
+      'cancel' => [
+        '#type' => 'button',
+        '#value' => $this->t('Cancel'),
+        '#attributes' => [
+          'class' => [
+            'edit-in-place-cancel',
+          ],
+        ],
+        '#submit' => ['EditInPlaceFormBase::cancelCallback'],
+      ],
+    ];
   }
 
   public function cancelCallback(){}
@@ -215,7 +230,7 @@ abstract class EditInPlaceFormBase extends FormBase {
     if ($access !== TRUE) {
       return $access;
     }
-    $data = $this->processRequest();
+    $data = $this->processRequest($form_state);
     return $this->processResponse($data);
   }
 
@@ -225,31 +240,29 @@ abstract class EditInPlaceFormBase extends FormBase {
    * @return array
    *    Array of parameters needed to process a response.
    */
-  protected function processRequest() {
-    // Get data from ajax request.
-    $field_name = \Drupal::requestStack()->getCurrentRequest()->get(self::VAR_FIELD_NAME);
-    $entity_type = \Drupal::requestStack()->getCurrentRequest()->get(self::VAR_ENTITY_TYPE);
-    $entity_id = \Drupal::requestStack()->getCurrentRequest()->get(self::VAR_ENTITY_ID);
-    $ajax_replace = \Drupal::requestStack()->getCurrentRequest()->get(self::VAR_AJAX_REPLACE_ID);
-    $parent_ids = \Drupal::requestStack()->getCurrentRequest()->get(self::VAR_PARENT_IDS);
-    $label_substitution = \Drupal::requestStack()->getCurrentRequest()->get(self::VAR_LABEL_SUBSTITUTION);
+  protected function processRequest(FormStateInterface $form_state): array {
+    $build_info = $form_state->getBuildInfo();
+    $form_data = $build_info['args'][0] ?? [];
+    $field_name = $form_data[self::VAR_FIELD_NAME] ?? NULL;
+    $entity_type = $form_data[self::VAR_ENTITY_TYPE] ?? NULL;
+    $entity_id = $form_data[self::VAR_ENTITY_ID] ?? NULL;
+    $ajax_replace = $form_data[self::VAR_AJAX_REPLACE_ID] ?? NULL;
+    $label_substitution = $form_data[self::VAR_LABEL_SUBSTITUTION] ?? NULL;
+    $parent_ids = array_keys($form_data['choice_lists'] ?? []);
 
-
-    if (!empty($parent_ids)) {
-      $parent_ids = explode(', ', $parent_ids);
-
-      // Retrieve the selected values.
+    $request_data = \Drupal::requestStack()->getCurrentRequest()->request->all();
+    if ($parent_ids) {
       $field_values = [];
-      foreach($parent_ids as $parent_id) {
-        $field_values = array_merge($field_values, \Drupal::requestStack()->getCurrentRequest()->get('in_place_field'.$parent_id, []));
+      foreach ($parent_ids as $parent_id) {
+        $values = $request_data['in_place_field' . $parent_id] ?? [];
+        $field_values = array_merge($field_values, (array) $values);
       }
     }
     else {
-      $field_values = \Drupal::requestStack()->getCurrentRequest()->get($field_name);
+      $field_values = $field_name ? ($request_data[$field_name] ?? NULL) : NULL;
     }
 
-    // Get the current langcode.
-    $replace_data = explode('-', $ajax_replace);
+    $replace_data = explode('-', (string) $ajax_replace);
     $entity_langcode = end($replace_data);
 
     return [
@@ -275,36 +288,46 @@ abstract class EditInPlaceFormBase extends FormBase {
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
    */
-  protected function loadEntity($data, AjaxResponse $error_response): EntityInterface {
+  protected function loadEntity(array $data, AjaxResponse &$error_response): ?EntityInterface {
     $field_name = $data[self::VAR_FIELD_NAME];
     $entity_type = $data[self::VAR_ENTITY_TYPE];
     $entity_id = $data[self::VAR_ENTITY_ID];
     $lang_code = $data[self::VAR_ENTITY_LANG_CODE];
-    $entity = NULL;
+
     if (empty($field_name) || empty($entity_type) || empty($entity_id)) {
       $error_response = $this->getResponse(self::ERROR_INVALID_DATA, [
         self::VAR_FIELD_NAME => $field_name,
         self::VAR_ENTITY_TYPE => $entity_type,
         self::VAR_ENTITY_ID => $entity_id,
       ]);
+      return NULL;
     }
 
-    // try to load entity.
     try {
-      /** @var EntityInterface $entity */
       $entity = $this->entityTypeManager->getStorage($entity_type)->load($entity_id);
-      if (!empty($entity) && method_exists($entity, 'getTranslation') && $entity->hasTranslation($lang_code)) {
+      if ($entity instanceof FieldableEntityInterface && method_exists($entity, 'hasTranslation') && $entity->hasTranslation($lang_code)) {
         $entity = $entity->getTranslation($lang_code);
       }
     }
-    catch(\Exception $e){}
+    catch (\Exception $e) {
+      $entity = NULL;
+    }
 
-    if (empty($entity)) {
+    if (!$entity instanceof FieldableEntityInterface || !$entity->hasField($field_name)) {
       $error_response = $this->getResponse(self::ERROR_ENTITY_CANNOT_BE_LOADED, [
         self::VAR_ENTITY_TYPE => $entity_type,
         self::VAR_ENTITY_ID => $entity_id,
       ]);
+      return NULL;
     }
+
+    if (!$entity->access('update') || !$entity->get($field_name)->access('edit')) {
+      $error_response = $this->getResponse(self::ERROR_UPDATE_NOT_ALLOWED, [
+        'username' => \Drupal::currentUser()->getAccountName(),
+      ]);
+      return NULL;
+    }
+
     return $entity;
   }
 

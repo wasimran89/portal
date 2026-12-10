@@ -2,8 +2,9 @@
 
 namespace Drupal\Tests\physical\Unit;
 
-use Drupal\physical\Volume;
+use PHPUnit\Framework\Attributes\Group;
 use Drupal\Tests\UnitTestCase;
+use Drupal\physical\Volume;
 
 /**
  * Tests the volume class.
@@ -11,6 +12,7 @@ use Drupal\Tests\UnitTestCase;
  * @coversDefaultClass \Drupal\physical\Volume
  * @group physical
  */
+#[Group('physical')]
 class VolumeTest extends UnitTestCase {
 
   /**
@@ -18,7 +20,7 @@ class VolumeTest extends UnitTestCase {
    *
    * @var \Drupal\physical\Volume
    */
-  protected $volume;
+  protected Volume $volume;
 
   /**
    * {@inheritdoc}

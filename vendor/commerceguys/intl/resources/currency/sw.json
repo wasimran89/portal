@@ -15,9 +15,6 @@
 	"ETB": {
 		"name": "Birr ya Uhabeshi"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "Bolivar ya Venezuela"
 	},
@@ -41,6 +38,9 @@
 	},
 	"MKD": {
 		"name": "Denar ya Masedonia"
+	},
+	"ZWG": {
+		"name": "Dhahabu ya Zimbabwe"
 	},
 	"DZD": {
 		"name": "Dinar ya Aljeria"
@@ -203,8 +203,9 @@
 	"PYG": {
 		"name": "Guarani ya Paragwai"
 	},
-	"ANG": {
-		"name": "Guilder ya Antili za Kiholanzi"
+	"XCG": {
+		"name": "Guilder ya Karibe",
+		"symbol": "Cg."
 	},
 	"UAH": {
 		"name": "Hryvnia ya Ukraine"
@@ -251,7 +252,7 @@
 	"HNL": {
 		"name": "Lempira ya Hondurasi"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Leone ya Siera Leoni"
 	},
 	"MDL": {
@@ -259,9 +260,6 @@
 	},
 	"RON": {
 		"name": "Leu ya Romania"
-	},
-	"BGN": {
-		"name": "Lev ya Bulgaria"
 	},
 	"SZL": {
 		"name": "Lilangeni ya Uswazi"
@@ -342,9 +340,6 @@
 	"CUP": {
 		"name": "Peso ya Kuba"
 	},
-	"CUC": {
-		"name": "Peso ya Kuba Inayoweza Kubadilishwa"
-	},
 	"MXN": {
 		"name": "Peso ya Meksiko",
 		"symbol": "MX$"
@@ -420,9 +415,6 @@
 	"IDR": {
 		"name": "Rupiah ya Indonesia"
 	},
-	"SVC": {
-		"name": "Salvadoran Colón"
-	},
 	"ILS": {
 		"name": "Shekeli Mpya ya Israel",
 		"symbol": "₪"
@@ -440,9 +432,6 @@
 	},
 	"UGX": {
 		"name": "Shilingi ya Uganda"
-	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
 	},
 	"PEN": {
 		"name": "Sol ya Peru"
@@ -468,9 +457,6 @@
 	"MNT": {
 		"name": "Tugrik ya Mongolia"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "Vatu ya Vanuatu"
 	},
@@ -492,9 +478,6 @@
 	"EUR": {
 		"name": "Yuro",
 		"symbol": "€"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
 	},
 	"PLN": {
 		"name": "Zloty ya Poland"

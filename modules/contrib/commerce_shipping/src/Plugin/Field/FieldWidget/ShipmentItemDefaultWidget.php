@@ -2,10 +2,10 @@
 
 namespace Drupal\commerce_shipping\Plugin\Field\FieldWidget;
 
-use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\Core\Field\FieldItemListInterface;
 use Drupal\Core\Field\WidgetBase;
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\commerce_shipping\ShipmentItem;
 
 /**
  * Plugin implementation of 'commerce_shipment_item_default'.

@@ -5,14 +5,14 @@
 
 .authnet-overlay {
   position: fixed;
+  z-index: 9999999;
   top: 0;
   right: 0;
   bottom: 0;
   left: 0;
-  background-color: #000;
-  opacity: .75;
-  z-index: 9999999;
-  color: #fff;
   text-align: center;
+  opacity: 0.75;
+  color: #fff;
+  background-color: #000;
   font-size: 2em;
 }

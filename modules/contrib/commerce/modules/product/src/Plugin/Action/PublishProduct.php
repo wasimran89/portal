@@ -28,7 +28,7 @@ class PublishProduct extends ActionBase {
   /**
    * {@inheritdoc}
    */
-  public function access($object, AccountInterface $account = NULL, $return_as_object = FALSE) {
+  public function access($object, ?AccountInterface $account = NULL, $return_as_object = FALSE) {
     /** @var \Drupal\commerce_product\Entity\ProductInterface $object */
     $result = $object
       ->access('update', $account, TRUE)

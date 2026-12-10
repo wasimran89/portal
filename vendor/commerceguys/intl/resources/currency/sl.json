@@ -34,7 +34,7 @@
 		"name": "bahamski dolar"
 	},
 	"BHD": {
-		"name": "bahranski dinar"
+		"name": "bahrajnski dinar"
 	},
 	"BDT": {
 		"name": "bangladeška taka"
@@ -53,12 +53,6 @@
 	},
 	"BWP": {
 		"name": "bocvanska pula"
-	},
-	"BGN": {
-		"name": "bolgarski lev"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
 	},
 	"BOB": {
 		"name": "bolivijski boliviano"
@@ -81,14 +75,6 @@
 	"BTN": {
 		"name": "butanski ngultrum"
 	},
-	"XAF": {
-		"name": "CFA frank BEAC",
-		"symbol": "FCFA"
-	},
-	"XPF": {
-		"name": "CFP frank",
-		"symbol": "CFPF"
-	},
 	"CZK": {
 		"name": "češka krona"
 	},
@@ -100,6 +86,9 @@
 	},
 	"AED": {
 		"name": "dirham Združenih arabskih emiratov"
+	},
+	"STN": {
+		"name": "dobra Svetega Tomaža in Princa"
 	},
 	"TTD": {
 		"name": "dolar Trinidada in Tobaga"
@@ -116,6 +105,9 @@
 	"ERN": {
 		"name": "eritrejska nakfa"
 	},
+	"SZL": {
+		"name": "esvatinski lilangeni"
+	},
 	"ETB": {
 		"name": "etiopski bir"
 	},
@@ -131,6 +123,10 @@
 	},
 	"PHP": {
 		"name": "filipinski peso"
+	},
+	"XPF": {
+		"name": "frank CFP",
+		"symbol": "CFPF"
 	},
 	"SHP": {
 		"name": "funt Sv. Helene"
@@ -157,7 +153,7 @@
 		"name": "gvinejski frank"
 	},
 	"HTG": {
-		"name": "haitski gurd"
+		"name": "haitijski gurd"
 	},
 	"HNL": {
 		"name": "honduraška lempira"
@@ -218,6 +214,10 @@
 	"CAD": {
 		"name": "kanadski dolar"
 	},
+	"XCG": {
+		"name": "karibski gulden",
+		"symbol": "Cg."
+	},
 	"QAR": {
 		"name": "katarski rial"
 	},
@@ -249,9 +249,6 @@
 	"CRC": {
 		"name": "kostariški kolon"
 	},
-	"CUC": {
-		"name": "kubanski konvertibilni peso"
-	},
 	"CUP": {
 		"name": "kubanski peso"
 	},
@@ -273,11 +270,14 @@
 	"LYD": {
 		"name": "libijski dinar"
 	},
+	"MOP": {
+		"name": "macajska pataka"
+	},
+	"MGA": {
+		"name": "madagaskarski ariari"
+	},
 	"HUF": {
 		"name": "madžarski forint"
-	},
-	"MOP": {
-		"name": "makavska pataka"
 	},
 	"MKD": {
 		"name": "makedonski denar"
@@ -290,9 +290,6 @@
 	},
 	"MYR": {
 		"name": "malezijski ringit"
-	},
-	"MGA": {
-		"name": "malgaški ariarij"
 	},
 	"MAD": {
 		"name": "maroški dirham"
@@ -310,7 +307,7 @@
 		"name": "mjanmarski kjat"
 	},
 	"MDL": {
-		"name": "moldavijski leu"
+		"name": "moldavski lev"
 	},
 	"MNT": {
 		"name": "mongolski tugrik"
@@ -328,16 +325,10 @@
 		"name": "nigerijska naira"
 	},
 	"NIO": {
-		"name": "nikaraška zlata kordova"
-	},
-	"ANG": {
-		"name": "nizozemsko-antilski gulden"
+		"name": "nikaragovska kordova"
 	},
 	"NOK": {
 		"name": "norveška krona"
-	},
-	"TRY": {
-		"name": "nova turška lira"
 	},
 	"TWD": {
 		"name": "novi tajvanski dolar"
@@ -361,10 +352,10 @@
 		"name": "perujski sol"
 	},
 	"PLN": {
-		"name": "poljski novi zlot"
+		"name": "poljski zlot"
 	},
 	"RON": {
-		"name": "romunski leu"
+		"name": "romunski lev"
 	},
 	"RWF": {
 		"name": "ruandski frank"
@@ -378,9 +369,6 @@
 	"WST": {
 		"name": "samoanska tala"
 	},
-	"STN": {
-		"name": "saotomejska dobra"
-	},
 	"SAR": {
 		"name": "saudski rial"
 	},
@@ -390,11 +378,8 @@
 	"KPW": {
 		"name": "severnokorejski von"
 	},
-	"SLL": {
-		"name": "sieraleonski leone"
-	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
+		"name": "sierraleonski leone"
 	},
 	"SGD": {
 		"name": "singapurski dolar"
@@ -411,14 +396,15 @@
 	"RSD": {
 		"name": "srbski dinar"
 	},
+	"XAF": {
+		"name": "srednjeafriški frank CFA",
+		"symbol": "FCFA"
+	},
 	"SDG": {
 		"name": "sudanski funt"
 	},
 	"SRD": {
 		"name": "surinamski dolar"
-	},
-	"SZL": {
-		"name": "svazijski lilangeni"
 	},
 	"LKR": {
 		"name": "šrilanška rupija"
@@ -445,16 +431,16 @@
 		"name": "tunizijski dinar"
 	},
 	"TMT": {
-		"name": "turkmenistanski novi manat"
+		"name": "turkmenistanski manat"
+	},
+	"TRY": {
+		"name": "turška lira"
 	},
 	"UGX": {
 		"name": "ugandski šiling"
 	},
 	"UAH": {
 		"name": "ukrajinska grivna"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"UYU": {
 		"name": "urugvajski peso"
@@ -469,7 +455,7 @@
 		"name": "venezuelski bolivar"
 	},
 	"VND": {
-		"name": "vientnamski dong",
+		"name": "vietnamski dong",
 		"symbol": "₫"
 	},
 	"XCD": {
@@ -485,7 +471,7 @@
 	"CVE": {
 		"name": "zelenortski eskudo"
 	},
-	"ZWL": {
-		"name": "zimbabvejski dolar (2009)"
+	"ZWG": {
+		"name": "zimbabvejsko zlato"
 	}
 }

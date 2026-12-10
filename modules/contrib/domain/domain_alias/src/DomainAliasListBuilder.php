@@ -2,14 +2,23 @@
 
 namespace Drupal\domain_alias;
 
-use Drupal\domain\DomainInterface;
-use Drupal\Core\Config\Entity\ConfigEntityListBuilder;
+use Drupal\Core\Config\Entity\DraggableListBuilder;
+use Drupal\Core\Entity\DraggableListBuilderTrait;
 use Drupal\Core\Entity\EntityInterface;
+use Drupal\Core\Entity\Query\QueryInterface;
+use Drupal\domain\DomainInterface;
 
 /**
  * User interface for the domain alias overview screen.
  */
-class DomainAliasListBuilder extends ConfigEntityListBuilder {
+class DomainAliasListBuilder extends DraggableListBuilder {
+
+  use DraggableListBuilderTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected const SORT_KEY = 'weight';
 
   /**
    * A domain object loaded from the controller.
@@ -21,10 +30,20 @@ class DomainAliasListBuilder extends ConfigEntityListBuilder {
   /**
    * {@inheritdoc}
    */
+  public function getFormId() {
+    return 'domain_alias_admin_overview_form';
+  }
+
+  /**
+   * {@inheritdoc}
+   */
   public function buildHeader() {
-    $header['label'] = $this->t('Pattern');
-    $header['redirect'] = $this->t('Redirect');
-    $header['environment'] = $this->t('Environment');
+    $header = [
+      'label' => $this->t('Pattern'),
+      'redirect' => $this->t('Redirect'),
+      'environment' => $this->t('Environment'),
+    ];
+
     return $header + parent::buildHeader();
   }
 
@@ -37,8 +56,8 @@ class DomainAliasListBuilder extends ConfigEntityListBuilder {
     if ($entity instanceof DomainAliasInterface) {
       $row['label'] = $entity->label();
       $redirect = $entity->getRedirect();
-      $row['redirect'] = empty($redirect) ? $this->t('None') : $redirect;
-      $row['environment'] = $entity->getEnvironment();
+      $row['redirect'] = ['#plain_text' => empty($redirect) ? $this->t('None') : $redirect];
+      $row['environment'] = ['#plain_text' => $entity->getEnvironment()];
     }
     $row += parent::buildRow($entity);
 
@@ -48,37 +67,11 @@ class DomainAliasListBuilder extends ConfigEntityListBuilder {
   /**
    * {@inheritdoc}
    */
-  public function render() {
-    $build = [
-      '#theme' => 'table',
-      '#header' => $this->buildHeader(),
-      '#rows' => [],
-      '#empty' => $this->t('No aliases have been created for this domain.'),
-    ];
-    foreach ($this->load() as $entity) {
-      if ($row = $this->buildRow($entity)) {
-        $build['#rows'][$entity->id()] = $row;
-      }
-    }
-    return $build;
-  }
-
-  /**
-   * Loads entity IDs using a pager sorted by the entity id.
-   *
-   * @return array
-   *   An array of entity IDs.
-   */
-  protected function getEntityIds() {
-    $query = $this->getStorage()->getQuery()
-      ->condition('domain_id', $this->getDomainId())
-      ->sort($this->entityType->getKey('id'));
-
-    // Only add the pager if a limit is specified.
-    if ($this->limit) {
-      $query->pager($this->limit);
-    }
-    return $query->execute();
+  protected function getEntityListQuery(): QueryInterface {
+    $query = parent::getEntityListQuery();
+    $query->accessCheck(FALSE);
+    $query->condition('domain_id', $this->getDomainId());
+    return $query;
   }
 
   /**
@@ -94,12 +87,12 @@ class DomainAliasListBuilder extends ConfigEntityListBuilder {
   /**
    * Gets the domain context for this list.
    *
-   * @return \Drupal\domain\DomainInterface
+   * @return int|string|null
    *   The domain that is context for this list.
    */
   public function getDomainId() {
-    // @TODO: check for a use-case where we might need to derive the id?
-    return !empty($this->domain) ? $this->domain->id() : NULL;
+    // @todo check for a use-case where we might need to derive the id?
+    return $this->domain instanceof DomainInterface ? $this->domain->id() : NULL;
   }
 
 }

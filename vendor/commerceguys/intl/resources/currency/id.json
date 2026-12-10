@@ -15,9 +15,6 @@
 	"ETB": {
 		"name": "Birr Etiopia"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "Bolivar Venezuela"
 	},
@@ -148,15 +145,15 @@
 	"TTD": {
 		"name": "Dolar Trinidad dan Tobago"
 	},
-	"ZWL": {
-		"name": "Dolar Zimbabwe (2009)"
-	},
 	"VND": {
 		"name": "Dong Vietnam",
 		"symbol": "₫"
 	},
 	"AMD": {
 		"name": "Dram Armenia"
+	},
+	"ZWG": {
+		"name": "Emas Zimbabwe"
 	},
 	"CVE": {
 		"name": "Escudo Tanjung Verde"
@@ -210,8 +207,9 @@
 	"PYG": {
 		"name": "Guarani Paraguay"
 	},
-	"ANG": {
-		"name": "Guilder Antilla Belanda"
+	"XCG": {
+		"name": "Guilder Karibia",
+		"symbol": "Cg."
 	},
 	"UAH": {
 		"name": "Hryvnia Ukraina"
@@ -258,7 +256,7 @@
 	"HNL": {
 		"name": "Lempira Honduras"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Leone Sierra Leone"
 	},
 	"MDL": {
@@ -266,9 +264,6 @@
 	},
 	"RON": {
 		"name": "Leu Rumania"
-	},
-	"BGN": {
-		"name": "Lev Bulgaria"
 	},
 	"SZL": {
 		"name": "Lilangeni Swaziland"
@@ -323,9 +318,6 @@
 	},
 	"COP": {
 		"name": "Peso Kolombia"
-	},
-	"CUC": {
-		"name": "Peso Konvertibel Kuba"
 	},
 	"CUP": {
 		"name": "Peso Kuba"
@@ -447,9 +439,6 @@
 	"UGX": {
 		"name": "Shilling Uganda"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "Sol Peru"
 	},
@@ -473,9 +462,6 @@
 	},
 	"MNT": {
 		"name": "Tugrik Mongolia"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"VUV": {
 		"name": "Vatu Vanuatu"

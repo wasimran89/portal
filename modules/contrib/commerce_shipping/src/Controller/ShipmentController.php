@@ -2,8 +2,8 @@
 
 namespace Drupal\commerce_shipping\Controller;
 
-use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\Core\Entity\Controller\EntityController;
+use Drupal\commerce_order\Entity\OrderInterface;
 
 /**
  * Provides the add-page and title callbacks for shipments.

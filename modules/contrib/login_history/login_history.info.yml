@@ -7,7 +7,7 @@ configure: login_history.settings
 dependencies:
   - drupal:views
 
-# Information added by Drupal.org packaging script on 2024-07-30
-version: '2.0.0'
+# Information added by Drupal.org packaging script on 2026-12-02
+version: '2.0.1'
 project: 'login_history'
-datestamp: 1722357904
+datestamp: 1796233637

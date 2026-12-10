@@ -3,10 +3,7 @@
  * JavaScript behaviors for announcing changes.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Provide Webform announce attribute behavior.
    *
@@ -23,11 +20,12 @@
    *   Attaches the behavior to [data-webform-announce] attribute.
    */
   Drupal.behaviors.webformAnnounce = {
-    attach: function (context) {
-      $('[data-webform-announce]', context).once('data-webform-announce').each(function () {
-        Drupal.announce($(this).data('webform-announce'));
-      });
-    }
+    attach(context) {
+      $(once('data-webform-announce', '[data-webform-announce]', context)).each(
+        function () {
+          Drupal.announce(Drupal.checkPlain($(this).data('webform-announce')));
+        },
+      );
+    },
   };
-
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

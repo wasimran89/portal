@@ -1,5 +1,5 @@
 domain_config_ui.settings:
-  title: Domain config forms
+  title: Config forms
   route_name: domain_config_ui.settings
   base_route: domain.admin
 domain_config_ui.settings_tab:

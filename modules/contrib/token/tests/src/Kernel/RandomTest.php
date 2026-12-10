@@ -2,12 +2,17 @@
 
 namespace Drupal\Tests\token\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests random tokens.
  *
  * @group token
  */
-class RandomTest extends KernelTestBase {
+#[Group('token')]
+#[RunTestsInSeparateProcesses]
+class RandomTest extends TokenKernelTestBase {
 
   function testRandomTokens() {
     $tokens = [

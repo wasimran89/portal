@@ -5,22 +5,24 @@ namespace Drupal\domain_access\Plugin\views\access;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Cache\CacheableDependencyInterface;
 use Drupal\Core\Session\AccountInterface;
-use Drupal\views\Plugin\views\access\AccessPluginBase;
-use Symfony\Component\DependencyInjection\ContainerInterface;
-use Symfony\Component\Routing\Route;
+use Drupal\Core\StringTranslation\TranslatableMarkup;
+use Drupal\domain\DomainInterface;
 use Drupal\domain\DomainStorageInterface;
 use Drupal\domain_access\DomainAccessManagerInterface;
 use Drupal\user\UserStorageInterface;
+use Drupal\views\Attribute\ViewsAccess;
+use Drupal\views\Plugin\views\access\AccessPluginBase;
+use Symfony\Component\DependencyInjection\ContainerInterface;
+use Symfony\Component\Routing\Route;
 
 /**
  * Access plugin that provides domain-editing access control.
- *
- * @ViewsAccess(
- *   id = "domain_access_editor",
- *   title = @Translation("Domain Access: Edit domain content"),
- *   help = @Translation("Access will be granted to domains on which the user may edit content.")
- * )
  */
+#[ViewsAccess(
+  id: 'domain_access_editor',
+  title: new TranslatableMarkup('Domain Access: Edit domain content'),
+  help: new TranslatableMarkup('Access will be granted to domains on which the user may edit content.')
+)]
 class DomainAccessContent extends AccessPluginBase implements CacheableDependencyInterface {
 
   /**
@@ -42,48 +44,15 @@ class DomainAccessContent extends AccessPluginBase implements CacheableDependenc
    */
   protected $allPermission = 'publish to any domain';
 
-  /**
-   * Domain storage.
-   *
-   * @var \Drupal\domain\DomainStorageInterface
-   */
-  protected $domainStorage;
-
-  /**
-   * User storage.
-   *
-   * @var \Drupal\user\UserStorageInterface
-   */
-  protected $userStorage;
-
-  /**
-   * Domain Access manager.
-   *
-   * @var \Drupal\domain_access\DomainAccessManagerInterface
-   */
-  protected $manager;
-
-  /**
-   * Constructs the access object.
-   *
-   * @param array $configuration
-   *   A configuration array containing information about the plugin instance.
-   * @param string $plugin_id
-   *   The plugin_id for the plugin instance.
-   * @param mixed $plugin_definition
-   *   The plugin implementation definition.
-   * @param \Drupal\domain\DomainStorageInterface $domain_storage
-   *   The domain storage service.
-   * @param \Drupal\user\UserStorageInterface $user_storage
-   *   The user storage service.
-   * @param \Drupal\domain_access\DomainAccessManagerInterface $manager
-   *   The domain access manager service.
-   */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, DomainStorageInterface $domain_storage, UserStorageInterface $user_storage, DomainAccessManagerInterface $manager) {
+  public function __construct(
+    array $configuration,
+    $plugin_id,
+    $plugin_definition,
+    protected DomainStorageInterface $domainStorage,
+    protected UserStorageInterface $userStorage,
+    protected DomainAccessManagerInterface $manager,
+  ) {
     parent::__construct($configuration, $plugin_id, $plugin_definition);
-    $this->domainStorage = $domain_storage;
-    $this->userStorage = $user_storage;
-    $this->manager = $manager;
   }
 
   /**
@@ -117,19 +86,22 @@ class DomainAccessContent extends AccessPluginBase implements CacheableDependenc
       return TRUE;
     }
 
+    $domain = NULL;
     // The routine below determines what domain (if any) was passed to the View.
     if (isset($this->view->element['#arguments'])) {
       foreach ($this->view->element['#arguments'] as $value) {
-        if ($domain = $this->domainStorage->load($value)) {
+        $domain = $this->domainStorage->load($value);
+        if ($domain instanceof DomainInterface) {
           break;
         }
       }
     }
 
     // Domain found, check user permissions.
-    if (!empty($domain)) {
+    if ($domain instanceof DomainInterface) {
       return $this->manager->hasDomainPermissions($account, $domain, [$this->permission]);
     }
+
     return FALSE;
   }
 
@@ -137,11 +109,13 @@ class DomainAccessContent extends AccessPluginBase implements CacheableDependenc
    * {@inheritdoc}
    */
   public function alterRouteDefinition(Route $route) {
-    if ($domains = $this->domainStorage->loadMultiple()) {
+    $list = [];
+    $domains = $this->domainStorage->loadMultiple();
+    if (!is_null($domains)) {
       $list = array_keys($domains);
     }
-    $list[] = 'all_affiliates';
-    $route->setRequirement('_domain_access_views', (string) implode('+', $list));
+    $list += ['all_affiliates'];
+    $route->setRequirement('_domain_access_views', implode('+', $list));
     $route->setDefault('domain_permission', $this->permission);
     $route->setDefault('domain_all_permission', $this->allPermission);
   }

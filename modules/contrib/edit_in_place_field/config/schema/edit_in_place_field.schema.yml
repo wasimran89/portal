@@ -1,0 +1,36 @@
+field.formatter.settings.edit_in_place_field_text:
+  type: field.formatter.settings.string
+  label: 'Edit in place string formatter settings'
+
+field.formatter.settings.edit_in_place_field_long_text:
+  type: mapping
+  label: 'Edit in place long string formatter settings'
+  mapping: { }
+
+field.formatter.settings.edit_in_place_field_entity_reference:
+  type: mapping
+  label: 'Edit in place entity reference formatter settings'
+  mapping:
+    link:
+      type: boolean
+      label: 'Link label to the referenced entity'
+    label_substitution:
+      type: string
+      label: 'Label substitution'
+
+field.formatter.settings.edit_in_place_field_reference_with_parent:
+  type: mapping
+  label: 'Edit in place entity reference filtered by parent formatter settings'
+  mapping:
+    link:
+      type: boolean
+      label: 'Link label to the referenced entity'
+    reference_parent_field_name:
+      type: string
+      label: 'Parent field machine name'
+    label_substitution:
+      type: string
+      label: 'Label substitution'
+    parent_label_substitution:
+      type: string
+      label: 'Parent label substitution'

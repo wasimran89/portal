@@ -52,7 +52,7 @@ class StoreTaxTest extends OrderKernelTestBase {
     parent::setUp();
 
     $this->installConfig(['commerce_tax']);
-    $user = $this->createUser(['mail' => $this->randomString() . '@example.com']);
+    $user = $this->createUser();
 
     $this->store->set('address', [
       'country_code' => 'FR',
@@ -105,7 +105,8 @@ class StoreTaxTest extends OrderKernelTestBase {
     $tax_type = $this->storeTax->getDefaultTaxType($this->store);
     $this->assertNull($tax_type);
 
-    // Confirm that non-display-inclusive tax types are not returned.
+    // Confirm that non-display-inclusive tax types are returned, since the
+    // display setting doesn't affect the tax included in entered prices.
     $this->taxType->setStatus(TRUE);
     $this->taxType->setPluginConfiguration([
       'display_inclusive' => FALSE,
@@ -113,7 +114,8 @@ class StoreTaxTest extends OrderKernelTestBase {
     $this->taxType->save();
     $this->storeTax->clearCaches();
     $tax_type = $this->storeTax->getDefaultTaxType($this->store);
-    $this->assertNull($tax_type);
+    $this->assertNotNull($tax_type);
+    $this->assertEquals($this->taxType->id(), $tax_type->id());
 
     // Confirm that non-applicable tax types are not returned.
     $second_store = $this->createStore('Second store', 'admin2@example.com', 'online', FALSE, 'US');

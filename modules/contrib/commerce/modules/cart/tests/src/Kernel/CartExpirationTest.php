@@ -132,8 +132,8 @@ class CartExpirationTest extends CartKernelTestBase {
     $this->orderStorage->resetCache();
     $orders = $this->orderStorage->getQuery()->accessCheck(FALSE)->execute();
     $this->assertEquals(2, count($orders));
-    $this->assertNull($this->reloadEntity($cart1));
-    $this->assertNull($this->reloadEntity($cart2));
+    $this->assertNull($this->orderStorage->load($cart1->id()));
+    $this->assertNull($this->orderStorage->load($cart2->id()));
   }
 
   /**
@@ -185,7 +185,7 @@ class CartExpirationTest extends CartKernelTestBase {
     $orders = $this->orderStorage->getQuery()->accessCheck(FALSE)->execute();
     $this->assertEquals(1, count($orders));
     $this->assertNotNull($this->reloadEntity($cart1));
-    $this->assertNull($this->reloadEntity($cart2));
+    $this->assertNull($this->orderStorage->load($cart2->id()));
   }
 
   /**
@@ -235,7 +235,7 @@ class CartExpirationTest extends CartKernelTestBase {
     $this->orderStorage->resetCache();
     $orders = $this->orderStorage->getQuery()->accessCheck(FALSE)->execute();
     $this->assertEquals(0, count($orders));
-    $this->assertNull($this->reloadEntity($cart2));
+    $this->assertNull($this->orderStorage->load($cart2->id()));
   }
 
 }

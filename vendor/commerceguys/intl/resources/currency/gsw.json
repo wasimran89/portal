@@ -54,9 +54,6 @@
 	"VES": {
 		"name": "Bolivar"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "Boliviano"
 	},
@@ -70,11 +67,12 @@
 	"BND": {
 		"name": "Brunei-Dollar"
 	},
-	"BGN": {
-		"name": "Bulgarische Lew"
-	},
 	"BIF": {
 		"name": "Burundi-Franc"
+	},
+	"XCG": {
+		"name": "Caribbean guilder",
+		"symbol": "Cg."
 	},
 	"XAF": {
 		"name": "CFA-Franc (Äquatoriaal)",
@@ -90,9 +88,6 @@
 	},
 	"CRC": {
 		"name": "Costa Rica Colon"
-	},
-	"CUC": {
-		"name": "Cuban Convertible Peso"
 	},
 	"MKD": {
 		"name": "Denar"
@@ -237,7 +232,7 @@
 	"HNL": {
 		"name": "Lempira"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "Leone"
 	},
 	"LBP": {
@@ -298,9 +293,6 @@
 	},
 	"NIO": {
 		"name": "Nicaragua-Córdoba"
-	},
-	"ANG": {
-		"name": "Niderländischi-Antille-Gulde"
 	},
 	"TWD": {
 		"name": "Nöii Taiwan-Dollar",
@@ -389,9 +381,6 @@
 	"SCR": {
 		"name": "Seyschelle-Rupie"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"SGD": {
 		"name": "Singapur-Dollar"
 	},
@@ -462,17 +451,11 @@
 	"TND": {
 		"name": "Tuneesische Dinar"
 	},
-	"TMT": {
-		"name": "Turkmenistani Manat"
-	},
 	"AED": {
 		"name": "UAE Dirham"
 	},
 	"UGX": {
 		"name": "Uganda-Schilling"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"UYU": {
 		"name": "Uruguayische Peso"
@@ -490,9 +473,6 @@
 	"JPY": {
 		"name": "Yen",
 		"symbol": "¥"
-	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
 	},
 	"PLN": {
 		"name": "Zloty"

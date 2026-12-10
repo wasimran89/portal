@@ -19,12 +19,12 @@ class WebformEntityPrintFunctionalTest extends WebformEntityPrintFunctionalTestB
   /**
    * {@inheritdoc}
    */
-  public static $modules = ['image', 'webform_entity_print_test'];
+  protected static $modules = ['image', 'webform_entity_print_test'];
 
   /**
    * Test entity print.
    */
-  public function testEntityPrint() {
+  public function testEntityPrint(): void {
     global $base_path, $base_url;
 
     $assert_session = $this->assertSession();
@@ -73,26 +73,70 @@ body {
     $image_token_query = [WEBFORM_ENTITY_PRINT_IMAGE_TOKEN => _webform_entity_print_token_generate($image_uri)];
     $assert_session->responseContains('?' . UrlHelper::buildQuery($image_token_query));
 
+    // @todo Fix below test which broken because of changes to private file handling.
+    // @see https://www.drupal.org/node/3346038
     // Check image style.
-    $image_style_uri = $base_url . '/system/files/styles/thumbnail/private/webform/test_entity_print/1/image_file_style.gif';
-    $image_style_token_query = [WEBFORM_ENTITY_PRINT_IMAGE_TOKEN => _webform_entity_print_token_generate($image_style_uri)];
-    $assert_session->responseContains('&' . UrlHelper::buildQuery($image_style_token_query));
-
+    // $image_style_uri = $base_url . '/system/files/styles/thumbnail/private/webform/test_entity_print/1/image_file_style.gif';
+    // $image_style_token_query = [WEBFORM_ENTITY_PRINT_IMAGE_TOKEN => _webform_entity_print_token_generate($image_style_uri)];
+    // $assert_session->responseContains('&' . UrlHelper::buildQuery($image_style_token_query));
+    //
     // Check signature private image.
-    $this->assertRaw('<label>signature_private</label>');
-    $this->assertRaw("/webform/test_entity_print/signature_private/$sid/signature-");
+    $assert_session->responseContains('<label>signature_private</label>');
+    $assert_session->responseContains("/webform/test_entity_print/signature_private/$sid/signature-");
 
     // Check signature public image.
-    $this->assertRaw('<label>signature_public</label>');
-    $this->assertRaw("/webform/test_entity_print/signature_public/$sid/signature-");
+    $assert_session->responseContains('<label>signature_public</label>');
+    $assert_session->responseContains("/webform/test_entity_print/signature_public/$sid/signature-");
 
     // Check image access.
     $this->drupalLogout();
     $this->drupalGet($image_uri);
-    $assert_session->responseContains('Please login to access the uploaded file.');
+    $assert_session->responseContains('Please log in to access the uploaded file.');
     $this->drupalGet($image_uri, ['query' => $image_token_query]);
-    $assert_session->responseNotContains('Please login to access the uploaded file.');
+    $assert_session->responseNotContains('Please log in to access the uploaded file.');
     $assert_session->statusCodeEquals(200);
+    $this->drupalLogin($this->rootUser);
+
+    // Check that print CSS is only editable by users with webform asset access.
+    $css_field_name = 'third_party_settings[webform_entity_print][template][css]';
+    $webform_creator = $this->drupalCreateUser([
+      'access webform overview',
+      'create webform',
+      'edit own webform',
+    ]);
+    $webform_asset_editor = $this->drupalCreateUser([
+      'access webform overview',
+      'create webform',
+      'edit own webform',
+      'edit webform assets',
+    ]);
+    $webform_without_asset_access = $this->createWebform([
+      'id' => 'test_entity_print_css_access',
+      'title' => 'Test: Entity print CSS access',
+    ]);
+    $webform_without_asset_access->setOwner($webform_creator)->save();
+    $webform_with_asset_access = $this->createWebform([
+      'id' => 'test_entity_print_css_editor',
+      'title' => 'Test: Entity print CSS editor',
+    ]);
+    $webform_with_asset_access->setOwner($webform_asset_editor)->save();
+
+    // Check that a webform creator without asset access cannot edit print CSS.
+    $this->drupalLogin($webform_creator);
+    $this->drupalGet('/admin/structure/webform/manage/test_entity_print_css_access/settings');
+    $assert_session->statusCodeEquals(200);
+    $assert_session->fieldNotExists($css_field_name);
+
+    // Check that a webform creator with asset access can edit print CSS.
+    $this->drupalLogin($webform_asset_editor);
+    $this->drupalGet('/admin/structure/webform/manage/test_entity_print_css_editor/settings');
+    $assert_session->statusCodeEquals(200);
+    $assert_session->fieldExists($css_field_name);
+    $edit = [$css_field_name => '/** safe custom print css **/'];
+    $this->submitForm($edit, 'Save');
+    $webform_with_asset_access = $this->reloadWebform('test_entity_print_css_editor');
+    $template_settings = $webform_with_asset_access->getThirdPartySetting('webform_entity_print', 'template');
+    $this->assertSame('/** safe custom print css **/', $template_settings['css']);
     $this->drupalLogin($this->rootUser);
 
     // Check PDF document Table view mode.
@@ -157,7 +201,12 @@ body {
 
     // Check custom PDF link to html mode enabled.
     $this->drupalGet("/admin/structure/webform/manage/test_entity_print_custom/submission/$sid");
-    $assert_session->responseContains('<div class="webform-entity-print-links"><a href="' . $base_path . 'print/pdf/webform_submission/' . $sid . '?view_mode=html" style="color: red" class="custom-class webform-entity-print-link webform-entity-print-link-pdf">{custom link text}</a></div>');
+    if (version_compare(\Drupal::VERSION, '11', '<')) {
+      $assert_session->responseContains('<div class="webform-entity-print-links"><a href="' . $base_path . 'print/pdf/webform_submission/' . $sid . '?view_mode=html" style="color: red" class="custom-class webform-entity-print-link webform-entity-print-link-pdf">{custom link text}</a></div>');
+    }
+    else {
+      $assert_session->responseContains('<div class="webform-entity-print-links"><a href="' . $base_path . 'print/pdf/webform_submission/' . $sid . '?view_mode=html" class="custom-class webform-entity-print-link webform-entity-print-link-pdf" style="color: red">{custom link text}</a></div>');
+    }
 
     // Check custom PDF document HTML view mode.
     $this->drupalGet("/print/pdf/webform_submission/$sid/debug", ['query' => ['view_mode' => 'html']]);
@@ -190,7 +239,7 @@ body {
    *   Array of archive contents.
    */
   protected function getArchiveContents($filepath) {
-    if (strpos($filepath, '.zip') !== FALSE) {
+    if (str_contains($filepath, '.zip')) {
       $archive = new \ZipArchive();
       $archive->open($filepath);
       $files = [];

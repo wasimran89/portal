@@ -2,6 +2,8 @@
 
 namespace Drupal\commerce_shipping\Plugin\Commerce\TaxType;
 
+use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Form\FormStateInterface;
 use Drupal\commerce\EntityUuidMapperInterface;
 use Drupal\commerce_order\Adjustment;
 use Drupal\commerce_order\Entity\OrderInterface;
@@ -11,8 +13,6 @@ use Drupal\commerce_shipping\Entity\ShipmentInterface;
 use Drupal\commerce_shipping\ShippingOrderManagerInterface;
 use Drupal\commerce_tax\Plugin\Commerce\TaxType\LocalTaxTypeInterface;
 use Drupal\commerce_tax\Plugin\Commerce\TaxType\TaxTypeBase;
-use Drupal\Core\Entity\EntityTypeManagerInterface;
-use Drupal\Core\Form\FormStateInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 
@@ -261,7 +261,9 @@ class Shipping extends TaxTypeBase {
     foreach ($this->getShipments($order) as $shipment) {
       $display_inclusive = $tax_type_plugin->isDisplayInclusive();
       $tax_amount = $this->calculateTaxAmount($shipment, $percentage->getNumber(), $display_inclusive);
-      $tax_amount = $this->rounder->round($tax_amount);
+      if ($tax_type_plugin->shouldRound()) {
+        $tax_amount = $this->rounder->round($tax_amount);
+      }
 
       $shipment->addAdjustment(new Adjustment([
         'type' => 'tax',
@@ -311,7 +313,9 @@ class Shipping extends TaxTypeBase {
         $percentage = $rate->getPercentage($order->getCalculationDate());
         $display_inclusive = $tax_type_plugin->isDisplayInclusive();
         $tax_amount = $this->calculateTaxAmount($shipment, $percentage->getNumber(), $display_inclusive);
-        $tax_amount = $this->rounder->round($tax_amount);
+        if ($tax_type_plugin->shouldRound()) {
+          $tax_amount = $this->rounder->round($tax_amount);
+        }
 
         $shipment->addAdjustment(new Adjustment([
           'type' => 'tax',
@@ -351,12 +355,20 @@ class Shipping extends TaxTypeBase {
       return $b->getPercentage() <=> $a->getPercentage();
     });
     $highest_adjustment = reset($tax_adjustments_by_source);
+    $tax_type_storage = $this->entityTypeManager->getStorage('commerce_tax_type');
 
     foreach ($this->getShipments($order) as $shipment) {
       $display_inclusive = $highest_adjustment->isIncluded();
+      [$tax_type_id, $zone_id, $rate_id] = explode('|', $highest_adjustment->getSourceId());
+      /** @var \Drupal\commerce_tax\Entity\TaxTypeInterface $tax_type */
+      $tax_type = $tax_type_storage->load($tax_type_id);
       $percentage = $highest_adjustment->getPercentage();
       $tax_amount = $this->calculateTaxAmount($shipment, $percentage, $display_inclusive);
-      $tax_amount = $this->rounder->round($tax_amount);
+      $tax_type_plugin = $tax_type?->getPlugin();
+      if ($tax_type_plugin instanceof LocalTaxTypeInterface &&
+        $tax_type_plugin->shouldRound()) {
+        $tax_amount = $this->rounder->round($tax_amount);
+      }
 
       $definition = ['amount' => $tax_amount] + $highest_adjustment->toArray();
       $shipment->addAdjustment(new Adjustment($definition));
@@ -383,6 +395,7 @@ class Shipping extends TaxTypeBase {
       return;
     }
 
+    $tax_type_storage = $this->entityTypeManager->getStorage('commerce_tax_type');
     // Group order items by tax percentage.
     $groups = [];
     foreach ($order->getItems() as $order_item) {
@@ -424,11 +437,19 @@ class Shipping extends TaxTypeBase {
 
     foreach ($this->getShipments($order) as $shipment) {
       foreach ($groups as $percentage => $group) {
+        /** @var \Drupal\commerce_order\Adjustment $existing_adjustment */
         $existing_adjustment = $group['tax_adjustment'];
         $display_inclusive = $existing_adjustment->isIncluded();
+        [$tax_type_id, $zone_id, $rate_id] = explode('|', $existing_adjustment->getSourceId());
+        /** @var \Drupal\commerce_tax\Entity\TaxTypeInterface $tax_type */
+        $tax_type = $tax_type_storage->load($tax_type_id);
+        $tax_type_plugin = $tax_type?->getPlugin();
         $tax_amount = $this->calculateTaxAmount($shipment, $percentage, $display_inclusive);
         $tax_amount = $tax_amount->multiply($group['ratio']);
-        $tax_amount = $this->rounder->round($tax_amount);
+        if ($tax_type_plugin instanceof LocalTaxTypeInterface &&
+          $tax_type_plugin->shouldRound()) {
+          $tax_amount = $this->rounder->round($tax_amount);
+        }
 
         $definition = ['amount' => $tax_amount] + $existing_adjustment->toArray();
         $shipment->addAdjustment(new Adjustment($definition));

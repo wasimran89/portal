@@ -6,6 +6,7 @@ use Drupal\commerce_order\Entity\OrderInterface;
 use Drupal\commerce_payment\Plugin\Commerce\PaymentGateway\OnsitePaymentGatewayInterface;
 use Drupal\commerce_price\Price;
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\ContentEntityInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
@@ -74,6 +75,13 @@ class OrderCreateResource extends ResourceBase {
   protected $moduleHandler;
 
   /**
+   * The configuration factory.
+   *
+   * @var \Drupal\Core\Config\ConfigFactoryInterface
+   */
+  protected $configFactory;
+
+  /**
    * Constructs a new object.
    *
    * @param array $configuration
@@ -92,12 +100,15 @@ class OrderCreateResource extends ResourceBase {
    *   The time service.
    * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
    *   Module handler service.
+   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
+   *   The configuration factory.
    */
-  public function __construct(array $configuration, $plugin_id, $plugin_definition, array $serializer_formats, LoggerInterface $logger, EntityTypeManagerInterface $entity_type_manager, TimeInterface $time, ModuleHandlerInterface $module_handler) {
+  public function __construct(array $configuration, $plugin_id, $plugin_definition, array $serializer_formats, LoggerInterface $logger, EntityTypeManagerInterface $entity_type_manager, TimeInterface $time, ModuleHandlerInterface $module_handler, ConfigFactoryInterface $config_factory) {
     parent::__construct($configuration, $plugin_id, $plugin_definition, $serializer_formats, $logger);
     $this->entityTypeManager = $entity_type_manager;
     $this->time = $time;
     $this->moduleHandler = $module_handler;
+    $this->configFactory = $config_factory;
   }
 
   /**
@@ -112,7 +123,8 @@ class OrderCreateResource extends ResourceBase {
       $container->get('logger.factory')->get('commerce_decoupled_checkout'),
       $container->get('entity_type.manager'),
       $container->get('datetime.time'),
-      $container->get('module_handler')
+      $container->get('module_handler'),
+      $container->get('config.factory')
     );
   }
 
@@ -124,7 +136,8 @@ class OrderCreateResource extends ResourceBase {
    *      'type' => 'default', // optional. Order bundle name. Defaults to "default".
    *      'email' => 'customer@example.com', // optional. Defaults to user email.
    *      'store' => 1, // optional. Store ID. Defaults to the default store in the system.
-   *      'field_name' => 'value', // optional. Any additional order field value.
+   *      // Additional order fields must be enabled in the module settings.
+   *      'field_name' => 'value', // optional. An enabled custom order field.
    *      'order_items' => [ // optional.
    *        [
    *          'type' => 'default', // optional. Order item bundle name. Defaults to "default".
@@ -207,6 +220,16 @@ class OrderCreateResource extends ResourceBase {
   protected function validateInput(array $data) {
     try {
 
+      // Reject unexpected order properties before creating any users, profiles,
+      // or order items so an invalid request cannot leave orphaned entities.
+      $unsupported_order_fields = array_diff(
+        array_keys($data['order'] ?? []),
+        $this->getAllowedOrderFields()
+      );
+      if ($unsupported_order_fields) {
+        throw new \Exception('Validation error: The following order fields cannot be set via the order create endpoint: ' . implode(', ', $unsupported_order_fields) . '.');
+      }
+
       // Make sure input contains user email.
       if (empty($data['user']['mail'])) {
         throw new \Exception('Validation error: User mail is required.');
@@ -255,6 +278,30 @@ class OrderCreateResource extends ResourceBase {
       $this->logger->error($exception->getMessage());
       throw new NotAcceptableHttpException($exception->getMessage());
     }
+  }
+
+  /**
+   * Gets order fields that clients may submit to the create resource.
+   *
+   * The default fields are the four properties documented by this resource.
+   * Administrators can explicitly allow additional custom order fields.
+   *
+   * @return string[]
+   *   The allowed order field machine names.
+   */
+  protected function getAllowedOrderFields() {
+    // Cast the stored value because command-line configuration changes can
+    // accidentally save a single field name as a scalar instead of a list.
+    $configured_fields = (array) ($this->configFactory
+      ->get('commerce_decoupled_checkout.settings')
+      ->get('allowed_order_fields') ?: []);
+
+    return array_merge([
+      'type',
+      'email',
+      'store',
+      'order_items',
+    ], $configured_fields);
   }
 
   /**
@@ -343,8 +390,11 @@ class OrderCreateResource extends ResourceBase {
       $profile = $this->entityTypeManager->getStorage('profile')
         ->create($data['profile']);
 
-      // Make sure the user profile entity is valid before saving.
-      $this->validateEntity($profile);
+      // Make sure the user profile entity is valid before saving. Ignore uid
+      // violations because the resource itself sets the owner above to the
+      // newly created inactive user, which Drupal's reference handlers reject
+      // for anonymous requests.
+      $this->validateEntity($profile, ['uid']);
 
       $profile->save();
     } catch (\Exception $exception) {
@@ -410,7 +460,7 @@ class OrderCreateResource extends ResourceBase {
         }
 
         // Make sure the order item entity is valid before saving.
-        $this->validateEntity($order_items[$key]);
+        $this->validateEntity($order_items[$key], ['purchased_entity']);
 
         // Save recently created commerce order item entity.
         $order_items[$key]->save();
@@ -440,13 +490,17 @@ class OrderCreateResource extends ResourceBase {
    */
   protected function getOrder(array $data, UserInterface $user, $order_data) {
     try {
+      $data['order'] = $data['order'] ?? [];
 
       // Make sure order type is set.
       $data['order']['type'] = !empty($data['order']['type']) ? $data['order']['type'] : $this->defaultOrderType;
       $data['order']['email'] = !empty($data['order']['email']) ? $data['order']['email'] : $user->getEmail();
       $data['order']['uid'] = $user->id();
       $data['order']['placed'] = $this->time->getRequestTime();
-      foreach($order_data as $order_data_key => $order_datum) {
+
+      // Trusted values prepared by the resource and its alter hook are merged
+      // after validation so existing integrations can still enrich the order.
+      foreach ($order_data as $order_data_key => $order_datum) {
         $data['order'][$order_data_key] = $order_datum;
       }
 
@@ -472,8 +526,13 @@ class OrderCreateResource extends ResourceBase {
       $order = $this->entityTypeManager->getStorage('commerce_order')
         ->create($data['order']);
 
-      // Make sure the order entity is valid before saving.
-      $this->validateEntity($order);
+      // Make sure the order entity is valid before saving. Ignore uid,
+      // store_id, billing_profile and order_number violations because the
+      // resource itself populates them with trusted values. The order number is
+      // intentionally generated after the first save, so it is still empty at
+      // this point. Drupal's reference handlers may also reject the default
+      // store, inactive users and profiles for anonymous requests.
+      $this->validateEntity($order, ['uid', 'store_id', 'billing_profile', 'order_number']);
 
       // Save the order object to the database.
       $order->save();
@@ -601,15 +660,43 @@ class OrderCreateResource extends ResourceBase {
    *
    * @param \Drupal\Core\Entity\ContentEntityInterface $entity
    *   Entity object.
+   * @param string[] $ignored_fields
+   *   Field machine names whose constraint violations should be skipped. This
+   *   is used for reference fields that the resource itself populates after
+   *   creating the referenced entity, such as the profile uid or the order
+   *   billing profile, because Drupal's entity reference handlers may reject
+   *   newly created inactive entities during anonymous requests. Client values
+   *   for these fields are already removed by the allowlist in
+   *   ::getAllowedOrderFields(), so ignoring them here does not bypass any
+   *   user-submitted data.
    *
    * @throws \Exception
    */
-  protected function validateEntity(ContentEntityInterface $entity) {
+  protected function validateEntity(ContentEntityInterface $entity, array $ignored_fields = []) {
     /** @var \Drupal\Core\Entity\EntityConstraintViolationListInterface $violations */
-    $violations = $entity->validate()->getEntityViolations();
+    // Use the full violation list so every field constraint is enforced, not
+    // just entity-level constraints. This catches invalid values in custom
+    // fields that administrators may allow through the order create endpoint.
+    $violations = $entity->validate();
     if ($violations->count() > 0) {
+      // Collect every validation message so the caller gets the full picture
+      // instead of only the first failure, but drop violations for fields that
+      // the resource itself has set to trusted values.
+      $messages = [];
       foreach ($violations as $violation) {
-        throw new \Exception($entity->getEntityTypeId() . ' validation error: ' . $violation->getMessage());
+        $property_path = $violation->getPropertyPath();
+        foreach ($ignored_fields as $field) {
+          // A property path for a field usually starts with the field name (for
+          // example "uid.0.entity" or "billing_profile"), so matching the
+          // beginning of the path is enough to identify field-level violations.
+          if (strpos($property_path, $field) === 0) {
+            continue 2;
+          }
+        }
+        $messages[] = $violation->getMessage();
+      }
+      if (!empty($messages)) {
+        throw new \Exception($entity->getEntityTypeId() . ' validation error: ' . implode('; ', $messages));
       }
     }
   }

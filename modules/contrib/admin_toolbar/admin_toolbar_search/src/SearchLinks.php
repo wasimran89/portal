@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Drupal\admin_toolbar_search;
 
 use Drupal\Core\Cache\Cache;
@@ -7,15 +9,17 @@ use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Cache\Context\CacheContextsManager;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
+use Drupal\Core\Extension\ModuleExtensionList;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Language\LanguageInterface;
 use Drupal\Core\Routing\RouteProviderInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
 use Drupal\Core\Url;
 use Drupal\system\Entity\Menu;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 
 /**
- * Extra search links.
+ * Additional search links and keywords for Admin Toolbar Search.
  */
 class SearchLinks {
 
@@ -64,6 +68,15 @@ class SearchLinks {
   protected $config;
 
   /**
+   * The list of extensions available in the Drupal installation.
+   *
+   * @var \Drupal\Core\Extension\ModuleExtensionList
+   *
+   * @see \Drupal\system\Form\ModuleListForm::moduleExtensionList
+   */
+  protected ModuleExtensionList $moduleExtensionList;
+
+  /**
    * Constructs a SearchLinks object.
    *
    * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
@@ -77,27 +90,45 @@ class SearchLinks {
    * @param \Drupal\Core\Cache\CacheBackendInterface $toolbar_cache
    *   Cache backend instance to use.
    * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   Config factory mservice.
+   *   Config factory service.
+   * @param \Drupal\Core\Extension\ModuleExtensionList $module_extension_list
+   *   The list of available modules.
    */
-  public function __construct(EntityTypeManagerInterface $entity_type_manager, ModuleHandlerInterface $module_handler, RouteProviderInterface $route_provider, CacheContextsManager $cache_context_manager, CacheBackendInterface $toolbar_cache, ConfigFactoryInterface $config_factory) {
+  public function __construct(
+    EntityTypeManagerInterface $entity_type_manager,
+    ModuleHandlerInterface $module_handler,
+    RouteProviderInterface $route_provider,
+    CacheContextsManager $cache_context_manager,
+    #[Autowire(service: 'cache.toolbar')]
+    CacheBackendInterface $toolbar_cache,
+    ConfigFactoryInterface $config_factory,
+    ModuleExtensionList $module_extension_list,
+  ) {
     $this->entityTypeManager = $entity_type_manager;
     $this->moduleHandler = $module_handler;
     $this->routeProvider = $route_provider;
     $this->cacheContextManager = $cache_context_manager;
     $this->toolbarCache = $toolbar_cache;
     $this->config = $config_factory->get('admin_toolbar_tools.settings');
+    $this->moduleExtensionList = $module_extension_list;
   }
 
   /**
-   * Gets extra links for admin toolbar search feature.
+   * Gets additional links and keywords for the admin toolbar search feature.
    *
-   * @return array
+   * @return array<mixed>
    *   An array of link data for the JSON used for search.
    *
    * @throws \Drupal\Component\Plugin\Exception\InvalidPluginDefinitionException
    * @throws \Drupal\Component\Plugin\Exception\PluginNotFoundException
    */
   public function getLinks() {
+    // If the 'admin_toolbar_tools' module is disabled, the following code
+    // should not be executed.
+    if (!$this->moduleHandler->moduleExists('admin_toolbar_tools')) {
+      return [];
+    }
+
     $max_bundle_number = $this->config->get('max_bundle_number');
     $additional_keys = $this->cacheContextManager->convertTokensToKeys([
       'languages:' . LanguageInterface::TYPE_INTERFACE,
@@ -111,7 +142,7 @@ class SearchLinks {
     }
 
     $links = [];
-    $cache_tags = [];
+    $cache_tags = ['config:core.extension'];
     $content_entities = $this->getBundleableEntitiesList();
 
     // Adds common links to entities.
@@ -120,18 +151,26 @@ class SearchLinks {
       $content_entity = $entities['content_entity'];
       // Load the remaining items that were not loaded by the toolbar.
       $content_entity_bundle_storage = $this->entityTypeManager->getStorage($content_entity_bundle);
-      $bundles_ids = $content_entity_bundle_storage->getQuery()->range($max_bundle_number)->execute();
+      $bundles_ids = $content_entity_bundle_storage->getQuery()
+        ->sort('weight')
+        ->sort($this->entityTypeManager->getDefinition($content_entity_bundle)->getKey('label') ?: '')
+        ->range($max_bundle_number)
+        ->accessCheck()
+        ->execute();
       if (!empty($bundles_ids)) {
         $bundles = $this->entityTypeManager
           ->getStorage($content_entity_bundle)
           ->loadMultiple($bundles_ids);
         foreach ($bundles as $machine_name => $bundle) {
           $cache_tags = Cache::mergeTags($cache_tags, $bundle->getEntityType()->getListCacheTags());
-          $tparams = [
+          // Add the cache tags of the bundle, invalidated when only one of its
+          // translations is saved, to refresh the translated labels.
+          $cache_tags = Cache::mergeTags($cache_tags, $bundle->getCacheTags());
+          $label_params = [
             '@entity_type' => $bundle->getEntityType()->getLabel(),
             '@bundle' => $bundle->label(),
           ];
-          $label_base = $this->t('@entity_type > @bundle', $tparams);
+          $label_base = $this->t('@entity_type > @bundle', $label_params);
           $params = [$content_entity_bundle => $machine_name];
           if ($this->routeExists('entity.' . $content_entity_bundle . '.overview_form')) {
             // Some bundles have an overview/list form that make a better root
@@ -187,8 +226,20 @@ class SearchLinks {
                 ];
               }
             }
+            // Add operation link: Manage permissions.
+            if ($this->routeExists('entity.' . $content_entity_bundle . '.entity_permissions_form')) {
+              $url = Url::fromRoute('entity.' . $content_entity_bundle . '.entity_permissions_form', $params);
+              if ($url->access()) {
+                $url_string = $url->toString();
+                $links[] = [
+                  'labelRaw' => $label_base . ' > ' . $this->t('Manage permissions'),
+                  'value' => $url_string,
+                ];
+              }
+            }
+            // Add operation link: Devel.
             if ($this->moduleHandler->moduleExists('devel') && $this->routeExists('entity.' . $content_entity_bundle . '.devel_load')) {
-              $url = Url::fromRoute($route_name = 'entity.' . $content_entity_bundle . '.devel_load', $params);
+              $url = Url::fromRoute('entity.' . $content_entity_bundle . '.devel_load', $params);
               if ($url->access()) {
                 $url_string = $url->toString();
                 $links[] = [
@@ -221,14 +272,22 @@ class SearchLinks {
 
       $cache_tags = Cache::mergeTags($cache_tags, ['config:menu_list']);
       foreach ($menus as $menu_id => $menu) {
+        // Add the cache tags of the menu, invalidated when only one of its
+        // translations is saved, to refresh the translated labels.
+        $cache_tags = Cache::mergeTags($cache_tags, $menu->getCacheTags());
         $route_name = 'entity.menu.edit_form';
+        $label_params = [
+          '@entity_type' => $menu->getEntityType()->getLabel(),
+          '@bundle' => $menu->label(),
+        ];
+        $label_base = $this->t('@entity_type > @bundle', $label_params);
         $params = ['menu' => $menu_id];
         $url = Url::fromRoute($route_name, $params);
         if ($url->access()) {
           $url_string = $url->toString();
 
           $links[] = [
-            'labelRaw' => $this->t('Menus > @menu_label', ['@menu_label' => $menu->label()]),
+            'labelRaw' => $label_base . ' > ' . $this->t('Edit'),
             'value' => $url_string,
           ];
         }
@@ -240,7 +299,7 @@ class SearchLinks {
           $url_string = $url->toString();
 
           $links[] = [
-            'labelRaw' => $this->t('Menus > @menu_label > Add link', ['@menu_label' => $menu->label()]),
+            'labelRaw' => $label_base . ' > ' . $this->t('Add link'),
             'value' => $url_string,
           ];
         }
@@ -255,7 +314,7 @@ class SearchLinks {
             $url_string = $url->toString();
 
             $links[] = [
-              'labelRaw' => $this->t('Menus > @menu_label > Delete', ['@menu_label' => $menu->label()]),
+              'labelRaw' => $label_base . ' > ' . $this->t('Delete'),
               'value' => $url_string,
             ];
           }
@@ -268,10 +327,39 @@ class SearchLinks {
             $url_string = $url->toString();
 
             $links[] = [
-              'labelRaw' => $this->t('Menus > @menu_label > Devel', ['@menu_label' => $menu->label()]),
+              'labelRaw' => $label_base . ' > ' . $this->t('Devel'),
               'value' => $url_string,
             ];
           }
+        }
+      }
+    }
+
+    /* Add modules configuration links to search suggestions. */
+
+    // The module list needs to be reset so that it can re-scan and include
+    // any new modules that may have been added directly into the filesystem.
+    // Get an array of info files information of installed modules.
+    $enabled_modules = $this->moduleExtensionList->reset()->getAllInstalledInfo();
+
+    // Iterate through each enabled module and add its configuration link.
+    foreach ($enabled_modules as $module_info) {
+
+      // Skip modules that do not have a configuration link or name.
+      if (empty($module_info['configure']) || empty($module_info['name'])) {
+        continue;
+      }
+
+      // Check if the configuration route exists and the user has access to it.
+      if ($this->routeExists($module_info['configure'])) {
+        $url = Url::fromRoute($module_info['configure']);
+        if ($url->access()) {
+          $url_string = $url->toString();
+          // Add the module configuration link to the suggestion links array.
+          $links[] = [
+            'labelRaw' => $module_info['name'],
+            'value' => $url_string,
+          ];
         }
       }
     }
@@ -284,7 +372,7 @@ class SearchLinks {
   /**
    * Gets a list of content entities.
    *
-   * @return array
+   * @return array<string, mixed>
    *   An array of metadata about content entities.
    */
   protected function getBundleableEntitiesList() {

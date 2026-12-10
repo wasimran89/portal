@@ -51,9 +51,6 @@
 	"BWP": {
 		"name": "bocvanska pula"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"BOB": {
 		"name": "bolivijski bolivijano"
 	},
@@ -71,9 +68,6 @@
 	},
 	"BND": {
 		"name": "brunejski dolar"
-	},
-	"BGN": {
-		"name": "bugarski lev"
 	},
 	"BIF": {
 		"name": "burundski franak"
@@ -117,7 +111,7 @@
 		"name": "etiopijski bir"
 	},
 	"EUR": {
-		"name": "Evro",
+		"name": "evro",
 		"symbol": "€"
 	},
 	"FJD": {
@@ -155,9 +149,6 @@
 	},
 	"HTG": {
 		"name": "haićanski gurd"
-	},
-	"ANG": {
-		"name": "holandskoantilski gulden"
 	},
 	"HNL": {
 		"name": "honduraška lempira"
@@ -225,6 +216,10 @@
 		"name": "kanadski dolar",
 		"symbol": "CA$"
 	},
+	"XCG": {
+		"name": "karipski gulden",
+		"symbol": "Cg."
+	},
 	"QAR": {
 		"name": "katarski rijal"
 	},
@@ -252,9 +247,6 @@
 	},
 	"CRC": {
 		"name": "kostarikanski kolon"
-	},
-	"CUC": {
-		"name": "kubanski konvertibilni pezos"
 	},
 	"CUP": {
 		"name": "kubanski pezos"
@@ -391,9 +383,6 @@
 		"name": "sejšelska rupija"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
 		"name": "sijeraleonski leone"
 	},
 	"SGD": {
@@ -445,7 +434,7 @@
 		"name": "tonganska panga"
 	},
 	"TTD": {
-		"name": "Trinidad-tobagoški dolar"
+		"name": "trinidadskotobaški dolar"
 	},
 	"TND": {
 		"name": "tuniski dinar"
@@ -461,9 +450,6 @@
 	},
 	"UAH": {
 		"name": "ukrajinska grivna"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"UYU": {
 		"name": "urugvajski pezos"
@@ -490,7 +476,7 @@
 	"CVE": {
 		"name": "zelenortski eskudo"
 	},
-	"ZWL": {
-		"name": "Zimbabveanski dolar (2009)"
+	"ZWG": {
+		"name": "zimbabveansko zlato"
 	}
 }

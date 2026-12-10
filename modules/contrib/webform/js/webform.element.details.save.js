@@ -3,10 +3,7 @@
  * JavaScript behaviors for details element.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // Determine if local storage exists and is enabled.
   // This approach is copied from Modernizr.
   // @see https://github.com/Modernizr/Modernizr/blob/c56fb8b09515f629806ca44742932902ac145302/modernizr.js#L696-731
@@ -27,13 +24,13 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformDetailsSave = {
-    attach: function (context) {
+    attach(context) {
       if (!hasLocalStorage) {
         return;
       }
 
       // Summary click event handler.
-      $('details > summary', context).once('webform-details-summary-save').on('click', function () {
+      $(once('webform-details-summary-save', 'details > summary', context)).on('click', function () {
         var $details = $(this).parent();
 
         // @see https://css-tricks.com/snippets/jquery/make-an-jquery-hasattr/
@@ -51,7 +48,7 @@
       });
 
       // Initialize details open state via local storage.
-      $('details', context).once('webform-details-save').each(function () {
+      $(once('webform-details-save', 'details', context)).each(function () {
         var $details = $(this);
 
         var name = Drupal.webformDetailsSaveGetName($details);
@@ -123,4 +120,4 @@
     return 'Drupal.webform.' + formId + '.' + detailsId;
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

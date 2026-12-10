@@ -40,7 +40,7 @@
 		"name": "Barbados-dollar"
 	},
 	"BYN": {
-		"name": "Belarusiese roebel"
+		"name": "Belarussiese roebel"
 	},
 	"BZD": {
 		"name": "Beliziese dollar"
@@ -50,9 +50,6 @@
 	},
 	"BTN": {
 		"name": "Bhoetanese ngoeltroem"
-	},
-	"VED": {
-		"name": "Bolívar Soberano"
 	},
 	"BOB": {
 		"name": "Boliviaanse boliviano"
@@ -73,9 +70,6 @@
 	},
 	"BND": {
 		"name": "Broeneise dollar"
-	},
-	"BGN": {
-		"name": "Bulgaarse lev"
 	},
 	"BIF": {
 		"name": "Burundiese frank"
@@ -122,7 +116,7 @@
 		"name": "Etiopiese birr"
 	},
 	"EUR": {
-		"name": "Euro",
+		"name": "euro",
 		"symbol": "€"
 	},
 	"FKP": {
@@ -147,7 +141,7 @@
 		"name": "Gibraltarese pond"
 	},
 	"GTQ": {
-		"name": "Guatemalaanse quetzal"
+		"name": "Guatemalaanse kwetsal"
 	},
 	"GNF": {
 		"name": "Guinese frank"
@@ -207,6 +201,10 @@
 	"CAD": {
 		"name": "Kanadese dollar"
 	},
+	"XCG": {
+		"name": "Karibiese gulde",
+		"symbol": "Cg."
+	},
 	"QAR": {
 		"name": "Katarrese rial"
 	},
@@ -225,9 +223,6 @@
 	"CDF": {
 		"name": "Kongolese frank"
 	},
-	"CUC": {
-		"name": "Kubaanse omskakelbare peso"
-	},
 	"CUP": {
 		"name": "Kubaanse peso"
 	},
@@ -235,7 +230,7 @@
 		"name": "Laosiaanse kip"
 	},
 	"LSL": {
-		"name": "Lesotho loti"
+		"name": "Lesotho-loti"
 	},
 	"LBP": {
 		"name": "Libanese pond"
@@ -290,9 +285,6 @@
 	},
 	"NAD": {
 		"name": "Namibiese dollar"
-	},
-	"ANG": {
-		"name": "Nederlands-Antilliaanse gulde"
 	},
 	"NPR": {
 		"name": "Nepalese roepee"
@@ -360,9 +352,6 @@
 	"SBD": {
 		"name": "Salomonseilandse dollar"
 	},
-	"SVC": {
-		"name": "Salvadoran Colón"
-	},
 	"WST": {
 		"name": "Samoaanse tala"
 	},
@@ -383,9 +372,6 @@
 		"name": "Seychellese roepee"
 	},
 	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
-	"SLL": {
 		"name": "Sierra Leoniese leone"
 	},
 	"SGD": {
@@ -463,9 +449,6 @@
 	"UYU": {
 		"name": "Uruguaanse peso"
 	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
-	},
 	"VUV": {
 		"name": "Vanuatuse vatu"
 	},
@@ -492,7 +475,7 @@
 	"ZMW": {
 		"name": "Zambiese kwacha"
 	},
-	"ZWL": {
-		"name": "Zimbabwean Dollar (2009)"
+	"ZWG": {
+		"name": "Zimbabwiese goud"
 	}
 }

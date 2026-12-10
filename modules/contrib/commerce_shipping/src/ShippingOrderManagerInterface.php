@@ -69,6 +69,6 @@ interface ShippingOrderManagerInterface {
    * @return \Drupal\commerce_shipping\\Entity\ShipmentInterface[]
    *   The unsaved shipments.
    */
-  public function pack(OrderInterface $order, ProfileInterface $profile = NULL);
+  public function pack(OrderInterface $order, ?ProfileInterface $profile = NULL);
 
 }

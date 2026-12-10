@@ -2,6 +2,9 @@
 
 namespace Drupal\Tests\domain_alias\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests domain alias request negotiation with a middleware module.
  *
@@ -9,6 +12,8 @@ namespace Drupal\Tests\domain_alias\Functional;
  *
  * @group domain_alias
  */
+#[Group('domain_alias')]
+#[RunTestsInSeparateProcesses]
 class DomainAliasMiddlewareTest extends DomainAliasNegotiatorTest {
 
   /**
@@ -19,8 +24,9 @@ class DomainAliasMiddlewareTest extends DomainAliasNegotiatorTest {
     'domain_alias',
     'user',
     'block',
+    'language',
     'domain_config',
-    'domain_config_middleware_test'
+    'domain_config_middleware_test',
   ];
 
 }

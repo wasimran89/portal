@@ -5,13 +5,18 @@
  * Test module for State Machine.
  */
 
-use Drupal\views\EntityViewsData;
+use Drupal\Core\Field\FieldDefinitionInterface;
+use Drupal\Core\Field\FieldItemListInterface;
+use Drupal\Core\Hook\Attribute\LegacyHook;
+use Drupal\Core\Session\AccountInterface;
+use Drupal\state_machine_test\Hook\StateMachineTestHooks;
 
 /**
  * Implements hook_entity_type_build().
  */
+#[LegacyHook]
 function state_machine_test_entity_type_build(array &$entity_types) {
-  $entity_types['entity_test_with_bundle']->setHandlerClass('views_data', EntityViewsData::class);
+  \Drupal::service(StateMachineTestHooks::class)->entityTypeBuild($entity_types);
 }
 
 /**
@@ -22,25 +27,9 @@ function state_machine_test_workflow_callback() {
 }
 
 /**
- * Implements hook_entity_type_alter().
+ * Implements hook_entity_field_access().
  */
-function state_machine_test_entity_type_alter(array &$entity_types) {
-  /** @var $entity_types \Drupal\Core\Entity\EntityTypeInterface[] */
-  if (isset($entity_types['entity_test_with_bundle'])) {
-    $entity_types['entity_test_with_bundle']->setLinkTemplate('state-transition-form', '/entity_test_with_bundle/{entity_test_with_bundle}/{field_name}/{transition_id}');
-  }
-}
-
-/**
- * Implements hook_module_implements_alter()
- */
-function state_machine_test_module_implements_alter(&$implementations, $hook) {
-  // Ensure state_machine_entity_type_alter() runs after
-  // state_machine_test_entity_type_alter() which specifies the link template
-  // which is checked in state_machine_entity_type_alter().
-  if ($hook === 'entity_type_alter') {
-    $group = $implementations['state_machine'];
-    unset($implementations['state_machine']);
-    $implementations['state_machine'] = $group;
-  }
+#[LegacyHook]
+function state_machine_test_entity_field_access($operation, FieldDefinitionInterface $field_definition, AccountInterface $account, ?FieldItemListInterface $items = NULL) {
+  return \Drupal::service(StateMachineTestHooks::class)->entityFieldAccess($operation, $field_definition, $account, $items);
 }

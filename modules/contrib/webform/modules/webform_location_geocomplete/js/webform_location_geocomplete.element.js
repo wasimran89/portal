@@ -3,10 +3,7 @@
  * JavaScript behaviors for Geocomplete location integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // @see https://ubilabs.github.io/geocomplete/
   // @see https://developers.google.com/maps/documentation/javascript/reference?csw=1#MapOptions
   Drupal.webform = Drupal.webform || {};
@@ -24,7 +21,7 @@
         return;
       }
 
-      $(context).find('.js-webform-type-webform-location-geocomplete').once('webform-location-geocomplete').each(function () {
+      $(once('webform-location-geocomplete', '.js-webform-type-webform-location-geocomplete', context)).each(function () {
         var $element = $(this);
         var $input = $element.find('.webform-location-geocomplete');
 
@@ -64,4 +61,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

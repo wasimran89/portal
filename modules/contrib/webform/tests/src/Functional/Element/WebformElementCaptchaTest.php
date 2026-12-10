@@ -21,26 +21,23 @@ class WebformElementCaptchaTest extends WebformElementBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'captcha', 'image_captcha'];
+  protected static $modules = ['webform', 'captcha', 'image_captcha'];
 
   /**
    * Test CAPTCHA element.
    */
-  public function testCaptcha() {
+  public function testCaptcha(): void {
     $assert_session = $this->assertSession();
 
     $this->drupalGet('/webform/test_element_captcha');
 
     // Check default title and description.
-    $assert_session->responseContains('<label for="edit-captcha-response" class="js-form-required form-required">Math question</label>');
+    $this->assertSession()->elementExists('xpath', '//label[@for = "edit-captcha-response"][@class = "js-form-required form-required"][contains(text(), "Math question")]');
     $assert_session->responseContains('Solve this simple math problem and enter the result. E.g. for 1+3, enter 4.');
 
     // Check CAPTCHA element custom title and description.
     $assert_session->responseContains('<label for="edit-captcha-response--4" class="js-form-required form-required">{captcha_math_title}</label>');
     $assert_session->responseContains('{captcha_math_description}');
-
-    // Check CAPTCHA image refresh link.
-    $assert_session->linkExists('Get new captcha!');
 
     // Enable CAPTCHA admin mode.
     \Drupal::configFactory()

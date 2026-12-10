@@ -5,14 +5,39 @@ namespace Drupal\charts\Util;
 use Drupal\views\ViewExecutable;
 
 /**
- * Util.
+ * Utilities class containing various helper methods.
  */
 class Util {
 
   /**
+   * Returns the first numeric value from a set of values.
+   *
+   * Charts deliberately does not aggregate values for plot lines. The value a
+   * plot line is drawn at is expected to be supplied ready-made by the data
+   * source: a Views aggregation setting, a module such as
+   * views_descriptive_statistics, or a column that already holds the computed
+   * figure (for example a threshold or mean column in a CSV import). Every row
+   * of such a source repeats the same value, so the first numeric one is used.
+   *
+   * @param array $values
+   *   The candidate values. Non-numeric values are ignored.
+   *
+   * @return float|null
+   *   The first numeric value, or NULL when there is none.
+   */
+  public static function firstNumericValue(array $values): ?float {
+    foreach ($values as $value) {
+      if (is_numeric($value)) {
+        return (float) $value;
+      }
+    }
+    return NULL;
+  }
+
+  /**
    * Views Data.
    *
-   * @param \Drupal\views\ViewExecutable $view
+   * @param \Drupal\views\ViewExecutable|null $view
    *   View.
    * @param array $labelValues
    *   Label Values.
@@ -26,7 +51,7 @@ class Util {
    * @return array
    *   Data.
    */
-  public static function viewsData(ViewExecutable $view = NULL, array $labelValues = [], $labelField = '', array $color = [], $attachmentChartTypeOption = NULL) {
+  public static function viewsData(?ViewExecutable $view = NULL, array $labelValues = [], $labelField = '', array $color = [], $attachmentChartTypeOption = NULL) {
     $data = [];
     $style_options = $view->getStyle()->options['chart_settings'];
     foreach ($view->result as $row_number => $row) {
@@ -78,7 +103,7 @@ class Util {
   /**
    * Remove hidden fields.
    *
-   * @param \Drupal\Views\ViewExecutable $view
+   * @param \Drupal\views\ViewExecutable $view
    *   The view.
    * @param array $fieldValues
    *   Field values.

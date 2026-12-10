@@ -2,11 +2,11 @@
 
 namespace Drupal\domain\Form;
 
+use Drupal\Core\Config\TypedConfigManagerInterface;
 use Drupal\Core\Entity\EntityForm;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormStateInterface;
-use Drupal\Core\Render\RendererInterface;
-use Drupal\domain\DomainInterface;
+use Drupal\Core\Messenger\MessengerInterface;
 use Drupal\domain\DomainStorageInterface;
 use Drupal\domain\DomainValidatorInterface;
 use Symfony\Component\DependencyInjection\ContainerInterface;
@@ -16,51 +16,16 @@ use Symfony\Component\DependencyInjection\ContainerInterface;
  */
 class DomainForm extends EntityForm {
 
-  /**
-   * The domain entity storage.
-   *
-   * @var \Drupal\domain\DomainStorageInterface
-   */
-  protected $domainStorage;
-
-  /**
-   * The renderer.
-   *
-   * @var \Drupal\Core\Render\RendererInterface
-   */
-  protected $renderer;
-
-  /**
-   * The domain validator.
-   *
-   * @var \Drupal\domain\DomainValidatorInterface
-   */
-  protected $validator;
-
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
-   * Constructs a DomainForm object.
-   *
-   * @param \Drupal\domain\DomainStorageInterface $domain_storage
-   *   The domain storage manager.
-   * @param \Drupal\Core\Render\RendererInterface $renderer
-   *   The renderer.
-   * @param \Drupal\domain\DomainValidatorInterface $validator
-   *   The domain validator.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   */
-  public function __construct(DomainStorageInterface $domain_storage, RendererInterface $renderer, DomainValidatorInterface $validator, EntityTypeManagerInterface $entity_type_manager) {
-    $this->domainStorage = $domain_storage;
-    $this->renderer = $renderer;
-    $this->validator = $validator;
-    $this->entityTypeManager = $entity_type_manager;
+  public function __construct(
+    protected DomainStorageInterface $domainStorage,
+    protected DomainValidatorInterface $validator,
+    protected TypedConfigManagerInterface $typedConfigManager,
+    EntityTypeManagerInterface $entityTypeManager,
+    MessengerInterface $messenger,
+    protected bool $pathPrefixEnabled = FALSE,
+  ) {
+    $this->entityTypeManager = $entityTypeManager;
+    $this->messenger = $messenger;
   }
 
   /**
@@ -69,9 +34,11 @@ class DomainForm extends EntityForm {
   public static function create(ContainerInterface $container) {
     return new static(
       $container->get('entity_type.manager')->getStorage('domain'),
-      $container->get('renderer'),
       $container->get('domain.validator'),
-      $container->get('entity_type.manager')
+      $container->get('config.typed'),
+      $container->get('entity_type.manager'),
+      $container->get('messenger'),
+      $container->getParameter('domain.path_prefix'),
     );
   }
 
@@ -85,7 +52,7 @@ class DomainForm extends EntityForm {
 
     // Create defaults if this is the first domain.
     $count_existing = $this->domainStorage->getQuery()->accessCheck(FALSE)->count()->execute();
-    if (!$count_existing) {
+    if ($count_existing === 0) {
       $domain->addProperty('hostname', $this->domainStorage->createHostname());
       $domain->addProperty('name', $this->config('system.site')->get('name'));
     }
@@ -101,13 +68,42 @@ class DomainForm extends EntityForm {
       '#default_value' => $domain->getCanonical(),
       '#description' => $this->t('The canonical hostname, using the full <em>subdomain.example.com</em> format. Leave off the http:// and the trailing slash and do not include any paths.<br />If this domain uses a custom http(s) port, you should specify it here, e.g.: <em>subdomain.example.com:1234</em><br />The hostname may contain only lowercase alphanumeric characters, dots, dashes, and a colon (if using alternative ports).'),
     ];
+    $non_ascii = (bool) $this->config('domain.settings')
+      ->get('allow_non_ascii');
+    $form['path_prefix'] = [
+      '#type' => 'textfield',
+      '#title' => $this->t('Path prefix'),
+      '#size' => 40,
+      '#maxlength' => 64,
+      '#default_value' => $domain->getPathPrefix(),
+      '#description' => $this->t('Optional URL path segment that identifies this domain when multiple domains share the same hostname.<br />For example, with prefix <em>myprefix</em>, this domain handles requests to <em>example.com/myprefix/...</em> while the unprefixed domain handles <em>example.com/...</em>.<br />Use only lowercase letters, numbers, hyphens, and underscores. Do not include slashes.'),
+      '#access' => $this->pathPrefixEnabled,
+    ];
+    if (!$non_ascii) {
+      $form['path_prefix']['#pattern'] = '[a-z0-9][a-z0-9_\-]*';
+    }
+    $form['#attached']['library'][] = 'domain/machine-name-source';
+    // Hidden element combining hostname and path prefix for
+    // the machine name widget. JS updates this when either
+    // hostname or path_prefix changes.
+    $source_value = $domain->getCanonical();
+    if ($domain->getPathPrefix() !== '') {
+      $source_value .= '.' . $domain->getPathPrefix();
+    }
+    $form['machine_name_source'] = [
+      '#type' => 'hidden',
+      '#default_value' => $source_value,
+      '#attributes' => ['id' => 'edit-machine-name-source'],
+    ];
+    $id = $domain->id();
     $form['id'] = [
       '#type' => 'machine_name',
-      '#default_value' => !empty($domain->id()) ? $domain->id() : '',
-      '#disabled' => !empty($domain->id()),
+      '#default_value' => $id,
+      '#disabled' => !is_null($id),
       '#machine_name' => [
-        'source' => ['hostname'],
+        'source' => ['machine_name_source'],
         'exists' => [$this->domainStorage, 'load'],
+        'standalone' => TRUE,
       ],
     ];
     $form['name'] = [
@@ -118,8 +114,6 @@ class DomainForm extends EntityForm {
       '#default_value' => $domain->label(),
       '#description' => $this->t('The human-readable name is shown in domain lists and may be used as the title tag.'),
     ];
-    // Do not use the :// suffix when storing data.
-    $add_suffix = FALSE;
     $form['scheme'] = [
       '#type' => 'radios',
       '#title' => $this->t('Domain URL scheme'),
@@ -159,7 +153,7 @@ class DomainForm extends EntityForm {
     ];
     $required = $this->validator->getRequiredFields();
     foreach ($form as $key => $element) {
-      if (in_array($key, $required)) {
+      if (in_array($key, $required, TRUE)) {
         $form[$key]['#required'] = TRUE;
       }
     }
@@ -172,41 +166,52 @@ class DomainForm extends EntityForm {
   public function validateForm(array &$form, FormStateInterface $form_state) {
     /** @var \Drupal\domain\DomainInterface $entity */
     $entity = $this->entity;
-    $hostname = $entity->getHostname();
-    $errors = $this->validator->validate($hostname);
-    if (!empty($errors)) {
-      // Render errors to display as message.
-      $message = [
-        '#theme' => 'item_list',
-        '#items' => $errors,
-      ];
-      $message = $this->renderer->renderPlain($message);
-      $form_state->setErrorByName('hostname', $message);
+
+    // Validate via config schema constraints.
+    $violations = $this->typedConfigManager
+      ->createFromNameAndData(
+        $entity->getConfigDependencyName(),
+        $entity->toArray()
+      )
+      ->validate();
+
+    // Map violations to form elements by property path.
+    foreach ($violations as $violation) {
+      $property_path = $violation->getPropertyPath();
+      if (isset($form[$property_path])) {
+        $form_state->setErrorByName(
+          $property_path,
+          $violation->getMessage()
+        );
+      }
     }
-    // Validate if the same hostname exists.
-    // Do not use domain loader because it may change hostname.
-    $existing = $this->domainStorage->loadByProperties(['hostname' => $hostname]);
-    $existing = reset($existing);
-    // If we have already registered a hostname, don't create a duplicate.
-    // We cannot check id() here, as the machine name is editable.
-    if ($existing && $existing->getDomainId() !== $entity->getDomainId()) {
-      $form_state->setErrorByName('hostname', $this->t('The hostname is already registered.'));
+
+    // Validate path prefix characters. When non-ASCII domains
+    // are allowed, Unicode lowercase letters are also accepted.
+    $prefix = trim($form_state->getValue('path_prefix') ?? '');
+    if ($prefix !== '') {
+      $non_ascii = (bool) $this->config('domain.settings')
+        ->get('allow_non_ascii');
+      $pattern = $non_ascii
+        ? '/^[\p{L}\p{N}][\p{L}\p{N}_\-]*$/u'
+        : '/^[a-z0-9][a-z0-9_\-]*$/';
+      if (!preg_match($pattern, $prefix)) {
+        $form_state->setErrorByName('path_prefix', $this->t('The path prefix may only contain lowercase letters, numbers, hyphens, and underscores, and must start with a letter or number.'));
+      }
     }
 
     // Is validate_url set?
-    if ($entity->get('validate_url')) {
+    $check = (bool) $form_state->getValue('validate_url');
+    if ($check) {
       // Check the domain response. First, clear the path value.
       $entity->setPath();
       // Check the response.
       $response = $this->validator->checkResponse($entity);
       // If validate_url is set, then we must receive a 200 response.
       if ($response !== 200) {
-        if (empty($response)) {
-          $response = 500;
-        }
         $form_state->setErrorByName('hostname', $this->t('The server request to @url returned a @response response. To proceed, disable the <em>Test server response</em> in the form.', [
-          '@url' => $entity->getPath(),
-          '@response' => $response
+          '@url' => $entity->getBasePath(),
+          '@response' => $response,
         ]));
       }
     }
@@ -218,10 +223,10 @@ class DomainForm extends EntityForm {
   public function save(array $form, FormStateInterface $form_state) {
     $status = parent::save($form, $form_state);
     if ($status === SAVED_NEW) {
-      \Drupal::messenger()->addMessage($this->t('Domain record created.'));
+      $this->messenger->addMessage($this->t('Domain record created.'));
     }
     else {
-      \Drupal::messenger()->addMessage($this->t('Domain record updated.'));
+      $this->messenger->addMessage($this->t('Domain record updated.'));
     }
     $form_state->setRedirect('domain.admin');
 

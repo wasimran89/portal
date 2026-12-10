@@ -3,10 +3,7 @@
  * Dropbutton feature.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   // Make sure that dropButton behavior exists.
   if (!Drupal.behaviors.dropButton) {
     return;
@@ -19,8 +16,8 @@
   Drupal.behaviors.dropButton = {
     attach: function (context, settings) {
       dropButton.attach(context, settings);
-      $(context).find('.webform-dropbutton .dropbutton-wrapper').once('webform-dropbutton').css('visibility', 'visible');
+      $(once('webform-dropbutton', '.webform-dropbutton .dropbutton-wrapper', context)).css('visibility', 'visible');
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

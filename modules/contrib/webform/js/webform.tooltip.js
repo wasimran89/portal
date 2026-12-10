@@ -3,15 +3,11 @@
  * JavaScript behaviors for Tippy.js tooltip integration.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   var tooltipDefaultOptions = {
     delay: 100
   };
 
-  // @see https://atomiks.github.io/tippyjs/v5/all-props/
   // @see https://atomiks.github.io/tippyjs/v6/all-props/
   Drupal.webform = Drupal.webform || {};
 
@@ -27,25 +23,29 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformTooltipElement = {
-    attach: function (context) {
+    attach(context) {
       if (!window.tippy) {
         return;
       }
 
-      $(context).find('.js-webform-tooltip-element').once('webform-tooltip-element').each(function () {
+      $(once('webform-tooltip-element', '.js-webform-tooltip-element', context)).each(function () {
         // Checkboxes, radios, buttons, toggles, etc… use fieldsets.
         // @see \Drupal\webform\Plugin\WebformElement\OptionsBase::prepare
         var $element = $(this);
         var $description;
         if ($element.is('fieldset')) {
-          $description = $element.find('> .fieldset-wrapper > .description > .webform-element-description.visually-hidden');
+          $description = $element.find('> .fieldset-wrapper > .description > .webform-element-description.visually-hidden, > .fieldset__wrapper > .fieldset__suffix > .description.visually-hidden');
         }
         else {
           $description = $element.find('> .description > .webform-element-description.visually-hidden');
         }
 
+        if (!$description.length) {
+          return;
+        }
+
         var options = $.extend({
-          content: $description.html(),
+          content: Drupal.webform.xss.filter($description.html()),
           allowHTML: true
         }, Drupal.webform.tooltipElement.options);
 
@@ -60,16 +60,16 @@
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformTooltipLink = {
-    attach: function (context) {
+    attach(context) {
       if (!window.tippy) {
         return;
       }
 
-      $(context).find('.js-webform-tooltip-link').once('webform-tooltip-link').each(function () {
+      $(once('webform-tooltip-link', '.js-webform-tooltip-link', context)).each(function () {
         var title = $(this).attr('title');
         if (title) {
           var options = $.extend({
-            content: title,
+            content: Drupal.webform.xss.filter(title),
             allowHTML: true
           }, Drupal.webform.tooltipLink.options);
 
@@ -79,4 +79,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

@@ -3,8 +3,8 @@
 namespace Drupal\Tests\webform\Unit\Utility;
 
 use Drupal\Core\Render\Markup;
-use Drupal\webform\Utility\WebformElementHelper;
 use Drupal\Tests\UnitTestCase;
+use Drupal\webform\Utility\WebformElementHelper;
 
 /**
  * Tests webform element utility.
@@ -27,7 +27,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @dataProvider providerIsTitleDisplayed
    */
-  public function testIsTitleDisplayed(array $element, $expected) {
+  public function testIsTitleDisplayed(array $element, $expected): void {
     $result = WebformElementHelper::IsTitleDisplayed($element);
     $this->assertEquals($expected, $result, serialize($element));
   }
@@ -37,7 +37,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @see testIsTitleDisplayed()
    */
-  public function providerIsTitleDisplayed() {
+  public static function providerIsTitleDisplayed() {
     $tests[] = [['#title' => 'Test'], TRUE];
     $tests[] = [['#title' => 'Test', '#title_display' => 'above'], TRUE];
     $tests[] = [[], FALSE];
@@ -59,7 +59,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @dataProvider providerGetIgnoredProperties
    */
-  public function testGetIgnoredProperties(array $element, $expected) {
+  public function testGetIgnoredProperties(array $element, $expected): void {
     $result = WebformElementHelper::getIgnoredProperties($element);
     $this->assertEquals($expected, $result);
   }
@@ -69,7 +69,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @see testGetIgnoredProperties()
    */
-  public function providerGetIgnoredProperties() {
+  public static function providerGetIgnoredProperties() {
     // Nothing ignored.
     $tests[] = [
       ['#value' => 'text'],
@@ -91,6 +91,13 @@ class WebformElementHelperTest extends UnitTestCase {
       ['#subelement__tree' => TRUE, '#value' => 'text', '#subelement__element_validate' => 'some_function', '#subelement__weight' => 0],
       ['#subelement__tree' => '#subelement__tree', '#subelement__element_validate' => '#subelement__element_validate'],
     ];
+    foreach (['machine_name', 'propsAlter', 'slotsAlter', 'webform_plugin_id'] as $property) {
+      $key = "#$property";
+      $subelement_key = "#subelement__$property";
+      $tests[] = [[$key => 'untrusted', '#title' => 'Allowed'], [$key => $key]];
+      $tests[] = [[$subelement_key => 'untrusted', '#subelement__title' => 'Allowed'], [$subelement_key => $subelement_key]];
+      $tests[] = [['child' => [$key => 'untrusted', '#title' => 'Allowed']], [$key => $key]];
+    }
     return $tests;
   }
 
@@ -106,7 +113,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @dataProvider providerRemoveIgnoredProperties
    */
-  public function testRemoveIgnoredProperties(array $element, $expected) {
+  public function testRemoveIgnoredProperties(array $element, $expected): void {
     $result = WebformElementHelper::removeIgnoredProperties($element);
     $this->assertEquals($expected, $result);
   }
@@ -116,7 +123,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @see testRemoveIgnoredProperties()
    */
-  public function providerRemoveIgnoredProperties() {
+  public static function providerRemoveIgnoredProperties() {
     // Nothing removed.
     $tests[] = [
       ['#value' => 'text'],
@@ -171,6 +178,13 @@ class WebformElementHelperTest extends UnitTestCase {
       ['#weight' => 1, '#subelement__weight' => 1],
       ['#subelement__weight' => 1],
     ];
+    foreach (['machine_name', 'propsAlter', 'slotsAlter', 'webform_plugin_id'] as $property) {
+      $key = "#$property";
+      $subelement_key = "#subelement__$property";
+      $tests[] = [[$key => 'untrusted', '#title' => 'Allowed'], ['#title' => 'Allowed']];
+      $tests[] = [[$subelement_key => 'untrusted', '#subelement__title' => 'Allowed'], ['#subelement__title' => 'Allowed']];
+      $tests[] = [['child' => [$key => 'untrusted', '#title' => 'Allowed']], ['child' => ['#title' => 'Allowed']]];
+    }
     return $tests;
   }
 
@@ -186,7 +200,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @dataProvider providerConvertRenderMarkupToStrings
    */
-  public function testConvertRenderMarkupToStrings(array $elements, $expected) {
+  public function testConvertRenderMarkupToStrings(array $elements, $expected): void {
     WebformElementHelper::convertRenderMarkupToStrings($elements);
     $this->assertEquals($expected, $elements);
   }
@@ -196,7 +210,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @see testConvertRenderMarkupToStrings()
    */
-  public function providerConvertRenderMarkupToStrings() {
+  public static function providerConvertRenderMarkupToStrings() {
     return [
       [
         ['test' => Markup::create('markup')],
@@ -221,7 +235,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @dataProvider providerHasProperty
    */
-  public function testHasProperty(array $arguments, $expected) {
+  public function testHasProperty(array $arguments, $expected): void {
     $result = WebformElementHelper::hasProperty($arguments[0], $arguments[1], $arguments[2]);
     $this->assertEquals($expected, $result);
   }
@@ -231,7 +245,7 @@ class WebformElementHelperTest extends UnitTestCase {
    *
    * @see testHasProperty()
    */
-  public function providerHasProperty() {
+  public static function providerHasProperty() {
     return [
       [
         [[], '#required', NULL],

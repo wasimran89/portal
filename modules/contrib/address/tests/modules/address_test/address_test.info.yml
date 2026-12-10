@@ -6,7 +6,7 @@ dependencies:
   - address:address
   - drupal:views
 
-# Information added by Drupal.org packaging script on 2022-08-08
-version: '8.x-1.11'
+# Information added by Drupal.org packaging script on 2026-11-05
+version: '2.0.6'
 project: 'address'
-datestamp: 1659989860
+datestamp: 1793852809

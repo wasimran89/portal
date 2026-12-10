@@ -45,6 +45,7 @@ function commerce_cart_theme($existing, $type, $theme, $path) {
         'content' => NULL,
         'url' => NULL,
         'links' => [],
+        'dropdown' => FALSE,
       ],
     ],
     'commerce_cart_empty_page' => [
@@ -95,6 +96,10 @@ function commerce_cart_entity_base_field_info(EntityTypeInterface $entity_type) 
  * Implements hook_entity_type_build().
  */
 function commerce_cart_entity_type_build(array &$entity_types) {
+  // Only administrators can change whether an order is a cart.
+  $restricted_fields = $entity_types['commerce_order']->get('restricted_fields') ?? [];
+  $entity_types['commerce_order']->set('restricted_fields', array_merge($restricted_fields, ['cart']));
+
   $entity_types['commerce_order_item']->setFormClass('add_to_cart', '\Drupal\commerce_cart\Form\AddToCartForm');
 }
 
@@ -132,7 +137,21 @@ function commerce_cart_commerce_order_access(OrderInterface $order, $operation, 
  */
 function commerce_cart_commerce_order_item_access(OrderItemInterface $order_item, $operation, AccountInterface $account) {
   $order = $order_item->getOrder();
-  return $order ? _commerce_cart_order_access($order, $operation, $account) : AccessResult::neutral();
+  if (!$order) {
+    return AccessResult::neutral();
+  }
+  // The order is locked while the customer is on the payment step, and is
+  // no longer refreshed. Changing its items then (e.g. the quantity or the
+  // purchased entity) would leave the price, and the payment, out of date.
+  if ($operation === 'update' && $order->isLocked()) {
+    return AccessResult::neutral()->addCacheableDependency($order);
+  }
+  // Customers can't change locked order items (e.g. added by a promotion),
+  // matching the cart form.
+  if ($operation === 'update' && $order_item->isLocked()) {
+    return AccessResult::neutral()->addCacheableDependency($order_item);
+  }
+  return _commerce_cart_order_access($order, $operation, $account);
 }
 
 /**
@@ -152,6 +171,12 @@ function _commerce_cart_order_access(OrderInterface $order, $operation, AccountI
   if ($operation !== 'view' && $operation !== 'update') {
     return AccessResult::neutral();
   }
+  // Customers can update their carts while shopping, but this must never
+  // grant access to the admin pages (e.g. the order edit form), not even to
+  // a customer who has access to the admin pages for other reasons.
+  if ($operation === 'update' && \Drupal::service('router.admin_context')->isAdminRoute()) {
+    return AccessResult::neutral()->addCacheContexts(['route.name']);
+  }
   $customer_id = (int) $order->getCustomerId();
   $order_id = $order->id();
 
@@ -167,12 +192,26 @@ function _commerce_cart_order_access(OrderInterface $order, $operation, AccountI
   }
 
   $access_result = AccessResult::allowedIf($customer_check);
+  if ($order->getState()->getId() === 'draft') {
+    // Customers can only access draft orders that are carts. Other draft
+    // orders (e.g. created by staff, or recurring orders) belong to the
+    // merchant until they are placed.
+    $access_result = $access_result->andIf(AccessResult::allowedIf((bool) $order->get('cart')->value));
+  }
   if ($operation === 'update') {
     $access_result = $access_result->andIf(AccessResult::allowedIf($order->getState()->getId() === 'draft'));
+    // The update access depends on the route not being an admin route.
+    $access_result->addCacheContexts(['route.name']);
   }
-  return $access_result
+  $access_result
     ->addCacheableDependency($order)
     ->cachePerUser();
+  if ($account->isAnonymous()) {
+    // Anonymous customers are identified by the cart IDs in their session,
+    // and all of them share the same user ID.
+    $access_result->addCacheContexts(['session']);
+  }
+  return $access_result;
 }
 
 /**
@@ -224,6 +263,7 @@ function commerce_cart_form_commerce_order_type_form_alter(array &$form, FormSta
   $cart_form_view = $order_type->getThirdPartySetting('commerce_cart', 'cart_form_view', 'commerce_cart_form');
   $cart_block_view = $order_type->getThirdPartySetting('commerce_cart', 'cart_block_view', 'commerce_cart_block');
   $cart_expiration = $order_type->getThirdPartySetting('commerce_cart', 'cart_expiration');
+  $enable_cart_message = $order_type->getThirdPartySetting('commerce_cart', 'enable_cart_message', TRUE);
   $view_storage = \Drupal::entityTypeManager()->getStorage('view');
   $available_form_views = [];
   $available_block_views = [];
@@ -295,6 +335,11 @@ function commerce_cart_form_commerce_order_type_form_alter(array &$form, FormSta
     ],
     '#required' => TRUE,
   ];
+  $form['commerce_cart']['enable_cart_message'] = [
+    '#type' => 'checkbox',
+    '#title' => t('Display a message when an item is added to the cart.'),
+    '#default_value' => $enable_cart_message,
+  ];
 
   $form['actions']['submit']['#submit'][] = 'commerce_cart_order_type_form_submit';
 }
@@ -317,6 +362,7 @@ function commerce_cart_order_type_form_submit($form, FormStateInterface $form_st
     ];
   }
   $order_type->setThirdPartySetting('commerce_cart', 'cart_expiration', $cart_expiration);
+  $order_type->setThirdPartySetting('commerce_cart', 'enable_cart_message', $settings['enable_cart_message']);
   $order_type->save();
 }
 

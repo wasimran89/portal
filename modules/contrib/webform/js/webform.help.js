@@ -3,10 +3,7 @@
  * JavaScript behaviors for help.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Handles disabling help dialog for mobile devices.
    *
@@ -16,8 +13,8 @@
    *   Attaches the behavior for disabling help dialog for mobile devices.
    */
   Drupal.behaviors.webformHelpDialog = {
-    attach: function (context) {
-      $(context).find('.button-webform-play').once('webform-help-dialog').on('click', function (event) {
+    attach(context) {
+      $(once('webform-help-dialog', '.button-webform-play', context)).on('click', function (event) {
         if ($(window).width() < 768) {
           event.stopImmediatePropagation();
         }
@@ -33,4 +30,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

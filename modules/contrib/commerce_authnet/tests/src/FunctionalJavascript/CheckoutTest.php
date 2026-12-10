@@ -34,6 +34,7 @@ class CheckoutTest extends CommerceWebDriverTestBase {
   protected static $modules = [
     'commerce_checkout',
     'commerce_authnet',
+    'commerce_product',
   ];
 
   /**
@@ -110,18 +111,6 @@ class CheckoutTest extends CommerceWebDriverTestBase {
       'payment_information[add_payment_method][billing_information][address][0][address][administrative_area]' => 'NY',
       'payment_information[add_payment_method][billing_information][address][0][address][postal_code]' => '10001',
     ], 'Continue to review');
-    // @todo We cannot fully test without an HTTPS connection.
-    // $this->assertSession()->pageTextContains('Please provide valid credit card number.');
-    // $this->getSession()->getPage()->fillField('payment_information[add_payment_method][payment_details][credit_card_number]', '4111111111111111');
-    // $this->submitForm([], 'Continue to review');
-    // $this->assertSession()->pageTextContains('Contact information');
-    // $this->assertSession()->pageTextContains('guest@example.com');
-    // $this->assertSession()->pageTextContains('Payment information');
-    // $this->assertSession()->pageTextContains('Visa ending in 1111');
-    // $this->assertSession()->pageTextContains('Expires 2/2027');
-    // $this->assertSession()->pageTextContains('Order Summary');
-    // $this->submitForm([], 'Pay and complete purchase');
-    // $this->assertSession()->pageTextContains('Your order number is 1. You can view your order on your account page when logged in.');
     $this->assertSession()->pageTextContains('A HTTPS connection is required.');
   }
 
@@ -149,15 +138,6 @@ class CheckoutTest extends CommerceWebDriverTestBase {
       'payment_information[add_payment_method][billing_information][address][0][address][administrative_area]' => 'NY',
       'payment_information[add_payment_method][billing_information][address][0][address][postal_code]' => '10001',
     ], 'Continue to review');
-    // @todo We cannot fully test without an HTTPS connection.
-    // $this->assertSession()->pageTextContains('Contact information');
-    // $this->assertSession()->pageTextContains($this->loggedInUser->getEmail());
-    // $this->assertSession()->pageTextContains('Payment information');
-    // $this->assertSession()->pageTextContains('Visa ending in 1111');
-    // $this->assertSession()->pageTextContains('Expires 2/2027');
-    // $this->assertSession()->pageTextContains('Order Summary');
-    // $this->submitForm([], 'Pay and complete purchase');
-    // $this->assertSession()->pageTextContains('Your order number is 1. You can view your order on your account page when logged in.');
     $this->assertSession()->pageTextContains('A HTTPS connection is required.');
   }
 

@@ -33,7 +33,7 @@ class WebformSubmissionFilterForm extends FormBase {
       '#type' => 'search',
       '#title' => $this->t('Keyword'),
       '#title_display' => 'invisible',
-      '#placeholder' => $this->t('Filter by submitted data and/or notes'),
+      '#placeholder' => $this->t('Filter by data and/or notes'),
       '#maxlength' => 128,
       '#size' => 40,
       '#default_value' => $search,
@@ -96,7 +96,7 @@ class WebformSubmissionFilterForm extends FormBase {
       'entity' => trim($entity),
     ];
     $query = array_filter($query);
-    if (!empty($query['entity']) && preg_match('#\(([^)]+)\)#', $query['entity'], $match)) {
+    if (!empty($query['entity']) && preg_match('#\(([^)]+)\)\s*$#', $query['entity'], $match)) {
       $query['entity'] = $match[1];
     }
     $form_state->setRedirect($this->getRouteMatch()->getRouteName(), $this->getRouteMatch()->getRawParameters()->all(), [

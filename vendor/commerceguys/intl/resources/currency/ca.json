@@ -15,9 +15,6 @@
 	"ETB": {
 		"name": "birr etíop"
 	},
-	"VED": {
-		"name": "Bolívar Soberano"
-	},
 	"VES": {
 		"name": "bolívar veneçolà"
 	},
@@ -156,9 +153,6 @@
 		"name": "dòlar neozelandès",
 		"symbol": "NZ$"
 	},
-	"ZWL": {
-		"name": "dòlar zimbabuès (2009)"
-	},
 	"VND": {
 		"name": "dong vietnamita",
 		"symbol": "₫"
@@ -176,8 +170,8 @@
 	"AWG": {
 		"name": "florí d’Aruba"
 	},
-	"ANG": {
-		"name": "florí de les Antilles Neerlandeses"
+	"XCG": {
+		"name": "florí de les Antilles"
 	},
 	"HUF": {
 		"name": "fòrint"
@@ -258,7 +252,7 @@
 	"HNL": {
 		"name": "lempira"
 	},
-	"SLL": {
+	"SLE": {
 		"name": "leone de Sierra Leone"
 	},
 	"MDL": {
@@ -266,9 +260,6 @@
 	},
 	"RON": {
 		"name": "leu romanès"
-	},
-	"BGN": {
-		"name": "lev"
 	},
 	"SZL": {
 		"name": "lilangeni swazi"
@@ -336,6 +327,9 @@
 		"name": "nou xéquel israelià",
 		"symbol": "₪"
 	},
+	"ZWG": {
+		"name": "or de Zimbàbue"
+	},
 	"MRU": {
 		"name": "ouguiya maurità"
 	},
@@ -350,9 +344,6 @@
 	},
 	"COP": {
 		"name": "peso colombià"
-	},
-	"CUC": {
-		"name": "peso convertible cubà"
 	},
 	"CUP": {
 		"name": "peso cubà"
@@ -409,7 +400,7 @@
 		"name": "ruble"
 	},
 	"BYN": {
-		"name": "ruble bielorús"
+		"name": "ruble belarús"
 	},
 	"MVR": {
 		"name": "rupia de les Maldives"
@@ -436,9 +427,6 @@
 	"PKR": {
 		"name": "rupia pakistanesa"
 	},
-	"SLE": {
-		"name": "Sierra Leonean Leone"
-	},
 	"PEN": {
 		"name": "sol"
 	},
@@ -462,9 +450,6 @@
 	},
 	"MNT": {
 		"name": "tögrög mongol"
-	},
-	"UYW": {
-		"name": "Uruguayan Nominal Wage Index Unit"
 	},
 	"VUV": {
 		"name": "vatu de Vanuatu"

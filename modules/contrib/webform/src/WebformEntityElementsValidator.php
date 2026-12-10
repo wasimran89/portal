@@ -5,9 +5,9 @@ namespace Drupal\webform;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Form\FormBuilderInterface;
+use Drupal\Core\Form\FormState;
 use Drupal\Core\Render\RendererInterface;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
-use Drupal\Core\Form\FormState;
 use Drupal\Core\Url;
 use Drupal\webform\Plugin\WebformElementManagerInterface;
 use Drupal\webform\Utility\WebformArrayHelper;
@@ -150,7 +150,9 @@ class WebformEntityElementsValidator implements WebformEntityElementsValidatorIn
       'rendering' => TRUE,
     ];
 
-    $this->webform = $webform;
+    // Clone the webform to prevent the webform's settings from being
+    // unexpectedly updated or overridden.
+    $this->webform = clone $webform;
 
     $this->elementsRaw = $webform->getElementsRaw();
     $this->originalElementsRaw = $webform->getElementsOriginalRaw();
@@ -439,7 +441,7 @@ class WebformEntityElementsValidator implements WebformEntityElementsValidatorIn
             '#items' => $items,
           ],
         ];
-        $messages[] = $this->renderer->renderPlain($build);
+        $messages[] = $this->renderer->renderInIsolation($build);
       }
       return $messages;
     }
@@ -532,8 +534,8 @@ class WebformEntityElementsValidator implements WebformEntityElementsValidatorIn
    * @see \Drupal\webform\Entity\Webform::getSubmissionForm()
    */
   protected function validatePages() {
-    if (strpos($this->elementsRaw, "'#type': webform_card") !== FALSE
-      && strpos($this->elementsRaw, "'#type': webform_wizard_page") !== FALSE) {
+    if (str_contains($this->elementsRaw, "'#type': webform_card")
+      && str_contains($this->elementsRaw, "'#type': webform_wizard_page")) {
       return [$this->t('Pages and cards cannot be used in the same webform. Please remove or convert the pages/cards to the same element type.')];
     }
     else {
@@ -559,15 +561,16 @@ class WebformEntityElementsValidator implements WebformEntityElementsValidatorIn
     set_error_handler('_webform_entity_element_validate_rendering_error_handler');
     set_exception_handler('_webform_entity_element_validate_rendering_exception_handler');
     try {
+      // Render the elements as a form.
       /** @var \Drupal\webform\WebformSubmissionInterface $webform_submission */
       $webform_submission = $this->entityTypeManager
         ->getStorage('webform_submission')
         ->create(['webform' => $this->webform]);
-
       $form_object = $this->entityTypeManager->getFormObject('webform_submission', 'add');
       $form_object->setEntity($webform_submission);
       $form_state = (new FormState())->setFormState([]);
-      $this->formBuilder->buildForm($form_object, $form_state);
+      $form = $this->formBuilder->buildForm($form_object, $form_state);
+      $this->renderer->renderInIsolation($form);
       $message = NULL;
     }
     // PHP 7 introduces Throwable, which covers both Error and
@@ -593,7 +596,7 @@ class WebformEntityElementsValidator implements WebformEntityElementsValidatorIn
           '#items' => [$message],
         ],
       ];
-      return $this->renderer->renderPlain($build);
+      return $this->renderer->renderInIsolation($build);
     }
 
     return $message;

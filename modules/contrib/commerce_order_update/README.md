@@ -29,6 +29,8 @@ view. View config is included with module:
 * Once selected, click on "Change Order Status" button.
 * On next screen, select which "Order State Status" you wish to update selected
 orders to.
+  * The module will use the workflow assigned to the default order type as the
+  option list.
 * Confirm and execute action.
 * Selected orders should have an updated state now.
 

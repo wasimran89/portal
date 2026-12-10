@@ -2,11 +2,16 @@
 
 namespace Drupal\Tests\domain_content\Functional;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Creates editors and users and count them on the overview page.
  *
  * @group domain_content
  */
+#[Group('domain_content')]
+#[RunTestsInSeparateProcesses]
 class DomainContentCountTest extends DomainContentTestBase {
 
   /**

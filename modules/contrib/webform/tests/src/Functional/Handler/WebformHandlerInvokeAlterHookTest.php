@@ -16,12 +16,12 @@ class WebformHandlerInvokeAlterHookTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['webform', 'webform_test_handler_invoke_alter'];
+  protected static $modules = ['webform', 'webform_test_handler_invoke_alter'];
 
   /**
    * Tests webform handler invoke alter hook.
    */
-  public function testWebformHandlerInvokeAlterHook() {
+  public function testWebformHandlerInvokeAlterHook(): void {
     $assert_session = $this->assertSession();
 
     // Check invoke alter hooks.

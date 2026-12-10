@@ -2,12 +2,17 @@
 
 namespace Drupal\Tests\token\Kernel;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+
 /**
  * Tests array tokens.
  *
  * @group token
  */
-class ArrayTest extends KernelTestBase {
+#[Group('token')]
+#[RunTestsInSeparateProcesses]
+class ArrayTest extends TokenKernelTestBase {
 
   function testArrayTokens() {
     // Test a simple array.
@@ -51,6 +56,7 @@ class ArrayTest extends KernelTestBase {
       'reversed' => 'b, d, a, c',
       'reversed:keys' => '1, 4, 0, 2',
       'join:/' => 'c/a/d/b',
+      // cspell:disable-next-line
       'join' => 'cadb',
       'join:, ' => 'c, a, d, b',
       'join: ' => 'c a d b',

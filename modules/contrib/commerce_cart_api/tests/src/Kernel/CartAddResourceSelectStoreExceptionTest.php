@@ -35,11 +35,6 @@ final class CartAddResourceSelectStoreExceptionTest extends OrderKernelTestBase 
     parent::setUp();
     $this->installEntitySchema('commerce_product');
     $this->installEntitySchema('commerce_product_variation');
-    EntityFormMode::create([
-      'id' => 'commerce_order_item.add_to_cart',
-      'label' => 'Add to cart',
-      'targetEntityType' => 'commerce_order_item',
-    ])->save();
     $this->installConfig([
       'commerce_product',
     ]);

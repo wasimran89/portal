@@ -2,11 +2,12 @@
 
 namespace Drupal\Tests\commerce_shipping\FunctionalJavascript;
 
+use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
+use Drupal\Tests\commerce_shipping\Traits\ShippingTestHelperTrait;
 use Drupal\commerce_checkout\Entity\CheckoutFlow;
 use Drupal\commerce_order\Entity\OrderType;
 use Drupal\commerce_payment\Entity\PaymentGateway;
 use Drupal\commerce_product\Entity\ProductVariationType;
-use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
 
 /**
  * Tests integration with the Cart module.
@@ -14,6 +15,8 @@ use Drupal\Tests\commerce\FunctionalJavascript\CommerceWebDriverTestBase;
  * @group commerce_shipping
  */
 class CartIntegrationTest extends CommerceWebDriverTestBase {
+
+  use ShippingTestHelperTrait;
 
   /**
    * First sample product.
@@ -29,6 +32,7 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
     'commerce_cart',
     'commerce_payment',
     'commerce_payment_example',
+    'commerce_product',
     'commerce_shipping_test',
   ];
 
@@ -58,7 +62,7 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
       'plugin' => 'example_onsite',
     ]);
     $gateway->getPlugin()->setConfiguration([
-      'api_key' => '2342fewfsfs',
+      'api_key' => '2342',
       'payment_method_types' => ['credit_card'],
     ]);
     $gateway->save();
@@ -174,7 +178,6 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
     ];
     $address_prefix = 'shipping_information[shipping_profile][address][0][address]';
     $this->getSession()->getPage()->fillField($address_prefix . '[country_code]', 'US');
-    $this->assertSession()->assertWaitOnAjaxRequest();
     foreach ($address as $property => $value) {
       $this->getSession()->getPage()->fillField($address_prefix . '[' . $property . ']', $value);
     }
@@ -185,7 +188,7 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2023',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
       'payment_information[add_payment_method][billing_information][address][0][address][given_name]' => 'Johnny',
       'payment_information[add_payment_method][billing_information][address][0][address][family_name]' => 'Appleseed',
@@ -198,7 +201,7 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
 
     // Test whether the shipping amount gets updated.
     $this->drupalGet('/cart');
-    $this->getSession()->getPage()->fillField('edit_quantity[0]', 5);
+    $this->getSession()->getPage()->fillField('edit_quantity[0]', '5');
     $this->getSession()->getPage()->findButton('Update cart')->click();
     $this->assertSession()->pageTextContains('Shipping $50.00');
 
@@ -261,7 +264,6 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
     ];
     $address_prefix = 'shipping_information[shipping_profile][address][0][address]';
     $this->getSession()->getPage()->fillField($address_prefix . '[country_code]', 'US');
-    $this->assertSession()->assertWaitOnAjaxRequest();
     foreach ($address as $property => $value) {
       $this->getSession()->getPage()->fillField($address_prefix . '[' . $property . ']', $value);
     }
@@ -270,7 +272,7 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
     $this->submitForm([
       'payment_information[add_payment_method][payment_details][number]' => '4111111111111111',
       'payment_information[add_payment_method][payment_details][expiration][month]' => '02',
-      'payment_information[add_payment_method][payment_details][expiration][year]' => '2023',
+      'payment_information[add_payment_method][payment_details][expiration][year]' => $this->getCardExpirationYear(),
       'payment_information[add_payment_method][payment_details][security_code]' => '123',
     ], 'Continue to review');
 
@@ -278,7 +280,7 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
 
     // Test whether the shipping amount gets updated.
     $this->drupalGet('/cart');
-    $this->getSession()->getPage()->fillField('edit_quantity[0]', 10);
+    $this->getSession()->getPage()->fillField('edit_quantity[0]', '10');
     $this->getSession()->getPage()->findButton('Update cart')->click();
     $this->assertSession()->pageTextContains('Shipping $0.00');
 
@@ -295,7 +297,7 @@ class CartIntegrationTest extends CommerceWebDriverTestBase {
 
     // Test whether the shipping amount is cleared if there is no valid methods.
     $this->drupalGet('/cart');
-    $this->getSession()->getPage()->fillField('edit_quantity[0]', 6);
+    $this->getSession()->getPage()->fillField('edit_quantity[0]', '6');
     $this->getSession()->getPage()->findButton('Update cart')->click();
     $this->assertSession()->pageTextNotContains('Shipping $0.00');
 

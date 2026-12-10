@@ -5,6 +5,8 @@ namespace Drupal\Tests\domain\Kernel;
 use Drupal\Component\Render\FormattableMarkup;
 use Drupal\KernelTests\KernelTestBase;
 use Drupal\Tests\domain\Traits\DomainTestTrait;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests domain hooks documented in domain.api.php.
@@ -18,6 +20,8 @@ use Drupal\Tests\domain\Traits\DomainTestTrait;
  *
  * @group domain
  */
+#[Group('domain')]
+#[RunTestsInSeparateProcesses]
 class DomainHookTest extends KernelTestBase {
 
   use DomainTestTrait;
@@ -75,16 +79,17 @@ class DomainHookTest extends KernelTestBase {
    */
   public function testHookDomainLoad() {
     // Check the created domain based on its known id value.
+    /** @var \Drupal\domain\DomainInterface $domain */
     $domain = $this->domainStorage->load($this->key);
 
     // Internal hooks.
     $path = $domain->getPath();
     $url = $domain->getUrl();
-    $this->assertTrue(!empty($path), new FormattableMarkup('The path property was set to %path by hook_entity_load.', ['%path' => $path]));
-    $this->assertTrue(!empty($url), new FormattableMarkup('The url property was set to %url by hook_entity_load.', ['%url' => $url]));
+    $this->assertNotEmpty($path, new FormattableMarkup('The path property was set to %path.', ['%path' => $path]));
+    $this->assertNotEmpty($url, new FormattableMarkup('The url property was set to %url.', ['%url' => $url]));
 
     // External hooks.
-    $this->assertTrue($domain->get('foo') === 'bar', 'The foo property was set to <em>bar</em> by hook_domain_load.');
+    $this->assertEquals('bar', $domain->get('foo'), 'The foo property was set to <em>bar</em> by hook_domain_load.');
   }
 
   /**
@@ -93,13 +98,15 @@ class DomainHookTest extends KernelTestBase {
   public function testHookDomainValidate() {
     $validator = \Drupal::service('domain.validator');
     // Test a good domain.
+    // @phpstan-ignore method.deprecated
     $errors = $validator->validate('one.example.com');
     $this->assertEmpty($errors, 'No errors returned for example.com');
 
     // Test our hook implementation, which denies fail.example.com explicitly.
+    // @phpstan-ignore method.deprecated
     $errors = $validator->validate('fail.example.com');
     $this->assertNotEmpty($errors, 'Errors returned for fail.example.com');
-    $this->assertTrue(current($errors) === 'Fail.example.com cannot be registered', 'Error message returned correctly.');
+    $this->assertEquals('Fail.example.com cannot be registered', current($errors), 'Error message returned correctly.');
   }
 
   /**
@@ -112,7 +119,7 @@ class DomainHookTest extends KernelTestBase {
 
     // Check that the property was added by our hook.
     $domain = $negotiator->getActiveDomain();
-    $this->assertTrue($domain->get('foo1') === 'bar1', 'The foo1 property was set to <em>bar1</em> by hook_domain_request_alter');
+    $this->assertEquals('bar1', $domain->get('foo1'), 'The foo1 property was set to <em>bar1</em> by hook_domain_request_alter');
   }
 
   /**
@@ -149,7 +156,7 @@ class DomainHookTest extends KernelTestBase {
 
     // Run the alteration, which should add metadata to the query for nodes.
     $this->moduleHandler->alter('domain_references', $query, $this->currentUser, $context);
-    $this->assertTrue($query->getMetaData('domain_test') === 'Test string', 'Domain test query altered.');
+    $this->assertEquals('Test string', $query->getMetaData('domain_test'), 'Domain test query altered.');
 
     // Build a user entity selection query.
     $query = $manager->getStorage($target_type)->getQuery();

@@ -22,7 +22,7 @@ class WebformUiPathProcessorTest extends UnitTestCase {
   /**
    * {@inheritdoc}
    */
-  public function setUp() {
+  public function setUp(): void {
     parent::setUp();
 
     $this->pathProcessor = new WebformUiPathProcessor();
@@ -31,7 +31,7 @@ class WebformUiPathProcessorTest extends UnitTestCase {
   /**
    * @covers ::processOutbound
    */
-  public function testBasicPathsOnly() {
+  public function testBasicPathsOnly(): void {
     $path = $this->pathProcessor->processOutbound('/node');
     $this->assertEquals('/node', $path);
 
@@ -42,11 +42,9 @@ class WebformUiPathProcessorTest extends UnitTestCase {
   /**
    * @covers ::processOutbound
    */
-  public function testUnmatchedQueryString() {
+  public function testUnmatchedQueryString(): void {
     $options = [];
-    $request = $this->getMockBuilder(Request::class)
-      ->disableOriginalConstructor()
-      ->getMock();
+    $request = $this->createMock(Request::class);
     $request->method('getQueryString')
       ->willReturn('foo');
 
@@ -58,11 +56,9 @@ class WebformUiPathProcessorTest extends UnitTestCase {
   /**
    * @covers ::processOutbound
    */
-  public function testMatchedQueryString() {
+  public function testMatchedQueryString(): void {
     $options = [];
-    $request = $this->getMockBuilder(Request::class)
-      ->disableOriginalConstructor()
-      ->getMock();
+    $request = $this->createMock(Request::class);
     $request->method('getQueryString')
       ->willReturn('_wrapper_format=drupal_dialog&destination=/admin/structure/webform');
 

@@ -16,57 +16,23 @@ class DomainValidator implements DomainValidatorInterface {
 
   use StringTranslationTrait;
 
-  /**
-   * The module handler.
-   *
-   * @var \Drupal\Core\Extension\ModuleHandlerInterface
-   */
-  protected $moduleHandler;
-
-  /**
-   * The HTTP client.
-   *
-   * @var \GuzzleHttp\Client
-   */
-  protected $httpClient;
-
-  /**
-   * The config factory.
-   *
-   * @var \Drupal\Core\Config\ConfigFactoryInterface
-   */
-  protected $configFactory;
-
-  /**
-   * The entity type manager.
-   *
-   * @var \Drupal\Core\Entity\EntityTypeManagerInterface
-   */
-  protected $entityTypeManager;
-
-  /**
-   * Constructs a DomainValidator object.
-   *
-   * @param \Drupal\Core\Extension\ModuleHandlerInterface $module_handler
-   *   The module handler.
-   * @param \Drupal\Core\Config\ConfigFactoryInterface $config_factory
-   *   The config factory.
-   * @param \GuzzleHttp\ClientInterface $http_client
-   *   A Guzzle client object.
-   * @param \Drupal\Core\Entity\EntityTypeManagerInterface $entity_type_manager
-   *   The entity type manager.
-   */
-  public function __construct(ModuleHandlerInterface $module_handler, ConfigFactoryInterface $config_factory, ClientInterface $http_client, EntityTypeManagerInterface $entity_type_manager) {
-    $this->moduleHandler = $module_handler;
-    $this->configFactory = $config_factory;
-    $this->httpClient = $http_client;
-    $this->entityTypeManager = $entity_type_manager;
+  public function __construct(
+    protected ModuleHandlerInterface $moduleHandler,
+    protected ConfigFactoryInterface $configFactory,
+    protected ClientInterface $httpClient,
+    protected EntityTypeManagerInterface $entityTypeManager,
+  ) {
   }
 
   /**
    * {@inheritdoc}
+   *
+   * @deprecated in domain:3.0.0 and is removed from domain:4.0.0.
+   *   Use entity constraint validation instead.
+   * @see https://www.drupal.org/node/3574840
    */
   public function validate($hostname) {
+    @trigger_error('DomainValidator::validate() is deprecated in domain:3.0.0 and is removed from domain:4.0.0. Use entity constraint validation instead. See https://www.drupal.org/node/3574840', E_USER_DEPRECATED);
     $error_list = [];
     // Check for at least one dot or the use of 'localhost'.
     // Note that localhost can specify a port.
@@ -82,7 +48,7 @@ class DomainValidator implements DomainValidatorInterface {
     elseif (substr_count($hostname, ':') === 1) {
       $parts = explode(':', $hostname);
       $port = (int) $parts[1];
-      if (strcmp($port, $parts[1])) {
+      if (strcmp($port, $parts[1]) < 0) {
         $error_list[] = $this->t('The port protocol must be an integer.');
       }
     }
@@ -96,7 +62,7 @@ class DomainValidator implements DomainValidatorInterface {
     }
     // Check for valid characters, unless using non-ASCII domains.
     $config = $this->configFactory->get('domain.settings');
-    $non_ascii = $config->get('allow_non_ascii');
+    $non_ascii = (bool) $config->get('allow_non_ascii');
     if (!$non_ascii) {
       $pattern = '/^[a-z0-9\.\-:]*$/i';
       if (!preg_match($pattern, $hostname)) {
@@ -111,7 +77,8 @@ class DomainValidator implements DomainValidatorInterface {
     // enabled under global domain settings.
     // Note that www prefix handling must be set explicitly in the UI.
     // See http://drupal.org/node/1529316 and http://drupal.org/node/1783042
-    if ($config->get('www_prefix') && (substr($hostname, 0, strpos($hostname, '.')) === 'www')) {
+    $ignore_www = (bool) $config->get('www_prefix');
+    if ($ignore_www && (substr($hostname, 0, strpos($hostname, '.')) === 'www')) {
       $error_list[] = $this->t('WWW prefix handling: Domains must be registered without the www. prefix.');
     }
 
@@ -125,19 +92,33 @@ class DomainValidator implements DomainValidatorInterface {
    * {@inheritdoc}
    */
   public function checkResponse(DomainInterface $domain) {
-    $url = $domain->getPath() . \Drupal::service('extension.list.module')->getPath('domain') . '/tests/200.png';
+    $url = $domain->getBasePath() . $this->moduleHandler->getModule('domain')->getPath() . '/tests/200.png';
     try {
-      // GuzzleHttp no longer allows for bogus URL calls.
-      $request = $this->httpClient->get($url);
+      // Guzzle will not work for items without DNS. If we replace
+      // Guzzle with file_get_contents(), then we have an API change.
+      if (dns_check_record($domain->getHostname())) {
+        // @phpstan-ignore-next-line
+        $request = $this->httpClient->get($url);
+        // Expected result (i.e. no exception thrown.)
+        $domain->setResponse($request->getStatusCode());
+      }
+      else {
+        // file_get_contents() will error on unregistered domains.
+        $request = @file_get_contents($url);
+        if ($request === FALSE) {
+          // File a general server failure.
+          $domain->setResponse(500);
+        }
+        else {
+          $domain->setResponse(200);
+        }
+      }
     }
     // We cannot know which Guzzle Exception class will be returned; be generic.
     catch (RequestException $e) {
       // File a general server failure.
       $domain->setResponse(500);
-      return $domain->getResponse();
     }
-    // Expected result (i.e. no exception thrown.)
-    $domain->setResponse($request->getStatusCode());
 
     return $domain->getResponse();
   }

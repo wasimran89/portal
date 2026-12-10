@@ -2,13 +2,13 @@
 
 namespace Drupal\commerce_shipping;
 
-use Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageType;
 use Drupal\Component\Plugin\Exception\PluginException;
 use Drupal\Core\Cache\CacheBackendInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
 use Drupal\Core\Plugin\DefaultPluginManager;
 use Drupal\Core\Plugin\Discovery\ContainerDerivativeDiscoveryDecorator;
 use Drupal\Core\Plugin\Discovery\YamlDiscovery;
+use Drupal\commerce_shipping\Plugin\Commerce\PackageType\PackageType;
 use Drupal\physical\WeightUnit;
 
 /**

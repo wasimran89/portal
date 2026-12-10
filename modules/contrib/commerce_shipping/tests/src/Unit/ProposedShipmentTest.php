@@ -2,12 +2,12 @@
 
 namespace Drupal\Tests\commerce_shipping\Unit;
 
+use Drupal\Tests\UnitTestCase;
 use Drupal\commerce_price\Price;
 use Drupal\commerce_shipping\ProposedShipment;
 use Drupal\commerce_shipping\ShipmentItem;
 use Drupal\physical\Weight;
 use Drupal\profile\Entity\ProfileInterface;
-use Drupal\Tests\UnitTestCase;
 
 /**
  * @coversDefaultClass \Drupal\commerce_shipping\ProposedShipment

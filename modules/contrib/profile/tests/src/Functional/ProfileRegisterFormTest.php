@@ -4,14 +4,47 @@ namespace Drupal\Tests\profile\Functional;
 
 use Drupal\Component\Render\FormattableMarkup;
 use Drupal\Core\Session\AccountInterface;
+use Drupal\Core\Test\AssertMailTrait;
+use Drupal\user\Entity\Role;
 use Drupal\user\UserInterface;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests attaching of profile entity forms to other forms.
  *
  * @group profile
  */
+#[RunTestsInSeparateProcesses]
+#[Group('profile')]
 class ProfileRegisterFormTest extends ProfileTestBase {
+
+  use AssertMailTrait;
+
+  /**
+   * {@inheritdoc}
+   */
+  protected static $modules = [
+    'token',
+    'profile_test',
+  ];
+
+  /**
+   * {@inheritdoc}
+   */
+  protected function setUp(): void {
+    parent::setUp();
+
+    // Set welcome emails message to contain profile token.
+    $config = $this->container->get('config.factory')->getEditable('user.mail');
+    $body = $config->get('register_no_approval_required.body');
+    $body = str_replace(
+      '[user:display-name]',
+      sprintf('[user:%s:%s:value]', $this->type->id(), $this->field->getName()),
+      $body
+    );
+    $config->set('register_no_approval_required.body', $body)->save();
+  }
 
   /**
    * Test user registration integration.
@@ -29,7 +62,9 @@ class ProfileRegisterFormTest extends ProfileTestBase {
       ->set('register', UserInterface::REGISTER_VISITORS)
       ->set('verify_mail', 0)
       ->save();
-    user_role_grant_permissions(AccountInterface::AUTHENTICATED_ROLE, ['view own test profile']);
+    Role::load(AccountInterface::AUTHENTICATED_ROLE)
+      ->grantPermission('view own test profile')
+      ->save();
 
     $this->drupalGet('user/register');
     // Verify that the additional profile field is attached and required.
@@ -42,18 +77,28 @@ class ProfileRegisterFormTest extends ProfileTestBase {
       'pass[pass1]' => $pass_raw,
       'pass[pass2]' => $pass_raw,
     ];
-    $this->submitForm($edit, t('Create new account'));
+    $this->submitForm($edit, 'Create new account');
 
     $this->assertSession()->pageTextContains(new FormattableMarkup('@name field is required.', ['@name' => $this->field->getLabel()]));
     $this->assertSession()->pageTextContains(new FormattableMarkup('The email address @email is already taken.', ['@email' => $this->adminUser->getEmail()]));
 
     // Verify that we can register.
     $edit['mail'] = $this->randomMachineName() . '@example.com';
-    $edit[$id . "_profiles[0][entity][$field_name][0][value]"] = $this->randomMachineName();
-    $this->submitForm($edit, t('Create new account'));
+    $full_name = 'John Doe';
+    $edit[$id . "_profiles[0][entity][$field_name][0][value]"] = $full_name;
+    $this->submitForm($edit, 'Create new account');
     $this->assertSession()->pageTextContains(new FormattableMarkup('Registration successful. You are now logged in.', []));
 
-    $new_user = user_load_by_name($name);
+    // Confirm that registration emails is sent and contains data from profile.
+    $mails = $this->getMails(['key' => 'register_no_approval_required']);
+    $this->assertEquals(1, count($mails));
+    $this->assertMailString('body', $full_name, 1);
+
+    $users = $this->container->get('entity_type.manager')->getStorage('user')->loadByProperties(['name' => $name]);
+    $new_user = reset($users);
+    // Verify hook_profile_insert() saw the new account as the owner.
+    \Drupal::state()->resetCache();
+    $this->assertSame([(int) $new_user->id()], \Drupal::state()->get('profile_test.insert_owners'));
     $this->assertTrue($new_user->isActive(), 'New account is active after registration.');
 
     /** @var \Drupal\profile\ProfileStorageInterface $storage */

@@ -9,13 +9,17 @@ use Drupal\migrate\MigrateExecutable;
 use Drupal\migrate\MigrateMessageInterface;
 use Drupal\migrate\Plugin\Migration;
 use Drupal\node\Entity\NodeType;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 
 /**
  * Tests the migration destination plugin.
  *
- * @coversDefaultClass \Drupal\entity_reference_revisions\Plugin\migrate\destination\EntityReferenceRevisions
  * @group entity_reference_revisions
  */
+#[RunTestsInSeparateProcesses]
+#[Group('entity_reference_revisions')]
 class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements MigrateMessageInterface {
 
   /**
@@ -31,6 +35,7 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
   protected static $modules = [
     'migrate',
     'entity_reference_revisions',
+    'entity_test',
     'entity_composite_relationship_test',
     'user',
     'system',
@@ -43,7 +48,6 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
   protected function setUp(): void {
     parent::setUp();
     $this->installEntitySchema('entity_test_composite');
-    $this->installSchema('system', ['sequences']);
     $this->installConfig(static::$modules);
 
     $this->migrationPluginManager = \Drupal::service('plugin.manager.migration');
@@ -53,9 +57,8 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
    * Tests get entity type id.
    *
    * @dataProvider getEntityTypeIdDataProvider
-   *
-   * @covers ::getEntityTypeId
    */
+  #[DataProvider('getEntityTypeIdDataProvider')]
   public function testGetEntityTypeId(array $definition, $expected) {
     /** @var \Drupal\migrate\Plugin\Migration $migration */
     $migration = $this->migrationPluginManager->createStubMigration($definition);
@@ -64,10 +67,8 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
 
     /** @var \Drupal\Core\Entity\EntityStorageBase $storage */
     $reflected_storage = new \ReflectionProperty($destination, 'storage');
-    $reflected_storage->setAccessible(TRUE);
     $storage = $reflected_storage->getValue($destination);
     $reflected_entity_type_id = new \ReflectionProperty($storage, 'entityTypeId');
-    $reflected_entity_type_id->setAccessible(TRUE);
     $actual = $reflected_entity_type_id->getValue($storage);
 
     $this->assertEquals($expected, $actual);
@@ -76,8 +77,8 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
   /**
    * Provides multiple migration definitions for "getEntityTypeId" test.
    */
-  public function getEntityTypeIdDataProvider() {
-    $data = $this->getEntityDataProvider();
+  public static function getEntityTypeIdDataProvider() {
+    $data = self::getEntityDataProvider();
 
     foreach ($data as &$datum) {
       $datum['expected'] = 'entity_test_composite';
@@ -90,18 +91,14 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
    * Tests get entity.
    *
    * @dataProvider getEntityDataProvider
-   *
-   * @covers ::getEntity
-   * @covers ::rollback
-   * @covers ::rollbackNonTranslation
    */
+  #[DataProvider('getEntityDataProvider')]
   public function testGetEntity(array $definition, array $expected) {
     /** @var \Drupal\migrate\Plugin\Migration $migration */
     $migration = $this->migrationPluginManager->createStubMigration($definition);
     $migrationExecutable = (new MigrateExecutable($migration, $this));
     /** @var \Drupal\Core\Entity\EntityStorageBase $storage */
     $reflected_storage = new \ReflectionProperty($migration->getDestinationPlugin(), 'storage');
-    $reflected_storage->setAccessible(TRUE);
     $storage = $reflected_storage->getValue($migration->getDestinationPlugin());
     // Test inserting and updating by looping twice.
     for ($i = 0; $i < 2; $i++) {
@@ -123,7 +120,7 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
   /**
    * Provides multiple migration definitions for "getEntity" test.
    */
-  public function getEntityDataProvider() {
+  public static function getEntityDataProvider() {
     return [
       'without keys' => [
         'definition' => [
@@ -246,18 +243,14 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
    * Tests get entity.
    *
    * @dataProvider getEntityDataProviderForceRevision
-   *
-   * @covers ::getEntity
-   * @covers ::rollback
-   * @covers ::rollbackNonTranslation
    */
+  #[DataProvider('getEntityDataProviderForceRevision')]
   public function testGetEntityForceRevision(array $definition, array $expected) {
     /** @var \Drupal\migrate\Plugin\Migration $migration */
     $migration = $this->migrationPluginManager->createStubMigration($definition);
     $migrationExecutable = (new MigrateExecutable($migration, $this));
     /** @var \Drupal\Core\Entity\EntityStorageBase $storage */
     $reflected_storage = new \ReflectionProperty($migration->getDestinationPlugin(), 'storage');
-    $reflected_storage->setAccessible(TRUE);
     $storage = $reflected_storage->getValue($migration->getDestinationPlugin());
     // Test inserting and updating by looping twice.
     for ($i = 0; $i < 2; $i++) {
@@ -281,7 +274,7 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
   /**
    * Provides multiple migration definitions for "getEntity" test.
    */
-  public function getEntityDataProviderForceRevision() {
+  public static function getEntityDataProviderForceRevision() {
     return [
       'with ids, new revisions and no force revision' => [
         'definition' => [
@@ -314,7 +307,7 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
           [
             ['id' => 1, 'revision_id' => 1, 'label' => 'content item 1a'],
             ['id' => 2, 'revision_id' => 2, 'label' => 'content item 2'],
-          ]
+          ],
         ],
       ],
       'with ids, new revisions and force revision' => [
@@ -348,7 +341,7 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
           [
             ['id' => 1, 'revision_id' => 3, 'label' => 'content item 1a'],
             ['id' => 2, 'revision_id' => 4, 'label' => 'content item 2'],
-          ]
+          ],
         ],
       ],
     ];
@@ -359,6 +352,7 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
    *
    * @dataProvider destinationFieldMappingDataProvider
    */
+  #[DataProvider('destinationFieldMappingDataProvider')]
   public function testDestinationFieldMapping(array $data) {
     $this->enableModules(['node', 'field']);
     $this->installEntitySchema('node');
@@ -415,7 +409,6 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
     // purposes of registering the migration for the migration process plugin.
     $reflector = new \ReflectionObject($this->migrationPluginManager);
     $property = $reflector->getProperty('definitions');
-    $property->setAccessible(TRUE);
     $property->setValue($this->migrationPluginManager, $definitions);
     $this->container->set('plugin.manager.migration', $this->migrationPluginManager);
 
@@ -424,7 +417,6 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
       $migrationExecutable = (new MigrateExecutable($migration, $this));
       /** @var \Drupal\Core\Entity\EntityStorageBase $storage */
       $reflected_storage = new \ReflectionProperty($migration->getDestinationPlugin(), 'storage');
-      $reflected_storage->setAccessible(TRUE);
       $storage = $reflected_storage->getValue($migration->getDestinationPlugin());
       $migrationExecutable->import();
       foreach ($datum['expected'] as $expected) {
@@ -449,7 +441,7 @@ class EntityReferenceRevisionsDestinationTest extends KernelTestBase implements 
   /**
    * Provides multiple migration definitions for "getEntity" test.
    */
-  public function destinationFieldMappingDataProvider() {
+  public static function destinationFieldMappingDataProvider() {
     return [
       'scenario 1' => [
         [

@@ -21,3 +21,9 @@ entity.commerce_shipment.add_page:
   title: 'Add shipment'
   appears_on:
     - entity.commerce_shipment.collection
+
+entity.commerce_shipment.resend_confirmation_form:
+  route_name: entity.commerce_shipment.resend_confirmation_form
+  title: 'Resend confirmation'
+  appears_on:
+    - entity.commerce_shipment.canonical

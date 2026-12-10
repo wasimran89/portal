@@ -12,6 +12,7 @@ use Drupal\Component\Utility\NestedArray;
 use Drupal\Core\DependencyInjection\ContainerBuilder;
 use Drupal\Core\DependencyInjection\ServiceModifierInterface;
 use Drupal\Core\Entity\Entity\EntityFormMode;
+use Drupal\Core\Routing\ResettableStackedRouteMatchInterface;
 use Drupal\Core\Routing\RouteMatchInterface;
 use Drupal\Tests\commerce_order\Kernel\OrderKernelTestBase;
 use Prophecy\PhpUnit\ProphecyTrait;
@@ -46,25 +47,31 @@ class EntityReferenceNormalizerTest extends OrderKernelTestBase implements Servi
     parent::register($container);
 
     $params = $this->container->getParameter('commerce_cart_api');
+    if (method_exists($this, 'getName')) {
+      $name = $this->getName();
+    }
+    else {
+      $name = $this->name();
+    }
 
-    if ($this->getName() === 'testDefaults') {
+    if ($name === 'testDefaults') {
       // Use defaults.
     }
-    elseif ($this->getName() === 'testWithProductId') {
+    elseif ($name === 'testWithProductId') {
       $params['normalized_entity_references'] = [
         'order_items',
         'purchased_entity',
         'product_id',
       ];
     }
-    elseif ($this->getName() === 'testWithAttributeColor') {
+    elseif ($name === 'testWithAttributeColor') {
       $params['normalized_entity_references'] = [
         'order_items',
         'purchased_entity',
         'attribute_color',
       ];
     }
-    elseif ($this->getName() === 'testWithProductIdAttributeColor') {
+    elseif ($name === 'testWithProductIdAttributeColor') {
       $params['normalized_entity_references'] = [
         'order_items',
         'purchased_entity',
@@ -87,7 +94,7 @@ class EntityReferenceNormalizerTest extends OrderKernelTestBase implements Servi
     // order parameter which we do not have mocked.
     $container->removeDefinition('commerce_order.order_store_resolver');
 
-    $mocked_route_match = $this->prophesize(RouteMatchInterface::class);
+    $mocked_route_match = $this->prophesize(ResettableStackedRouteMatchInterface::class);
     $mocked_route = $this->prophesize(Route::class);
     $mocked_route->hasRequirement('_cart_api')->willReturn(TRUE);
     $mocked_route_match->getRouteObject()->willReturn($mocked_route->reveal());
@@ -103,11 +110,6 @@ class EntityReferenceNormalizerTest extends OrderKernelTestBase implements Servi
     $this->installEntitySchema('commerce_product');
     $this->installEntitySchema('commerce_product_variation');
     $this->installEntitySchema('commerce_product_attribute_value');
-    EntityFormMode::create([
-      'id' => 'commerce_order_item.add_to_cart',
-      'label' => 'Add to cart',
-      'targetEntityType' => 'commerce_order_item',
-    ])->save();
     $this->installConfig([
       'commerce_product',
       'commerce_order',

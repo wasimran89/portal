@@ -129,7 +129,7 @@ abstract class PurchasedEntityConditionBase extends ConditionBase implements Pur
    * @return bool
    *   Whether the given purchasable entity is "valid".
    */
-  protected function isValid(PurchasableEntityInterface $purchasable_entity = NULL): bool {
+  protected function isValid(?PurchasableEntityInterface $purchasable_entity = NULL): bool {
     return $purchasable_entity !== NULL &&
       $purchasable_entity->getEntityTypeId() === $this->getPurchasableEntityType() &&
       in_array($purchasable_entity->uuid(), $this->configuration['entities'], TRUE);

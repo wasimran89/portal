@@ -3,23 +3,20 @@
  * JavaScript behaviors for webform cards admin.
  */
 
-(function ($, Drupal) {
-
-  'use strict';
-
+(function ($, Drupal, once) {
   /**
    * Webform cards administration.
    *
    * @type {Drupal~behavior}
    */
   Drupal.behaviors.webformCardsAdmin = {
-    attach: function (context) {
+    attach(context) {
       // Determine if the form is the context or it is within the context.
       var $forms = $(context).is('form.webform-edit-form')
         ? $(context)
         : $('form.webform-edit-form', context);
 
-      $forms.once('webform-cards-admin').each(function () {
+      $(once('webform-cards-admin', $forms)).each(function () {
         var $form = $(this);
         if ($form.find('[data-webform-type="webform_wizard_page"]').length) {
           $('#webform-ui-add-page').parent('li').show();
@@ -37,4 +34,4 @@
     }
   };
 
-})(jQuery, Drupal);
+})(jQuery, Drupal, once);

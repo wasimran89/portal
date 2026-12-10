@@ -19,7 +19,7 @@ class WebformRenderingTest extends WebformBrowserTestBase {
    *
    * @var array
    */
-  public static $modules = ['filter', 'webform'];
+  protected static $modules = ['webform'];
 
   /**
    * Webforms to load.
@@ -31,7 +31,7 @@ class WebformRenderingTest extends WebformBrowserTestBase {
   /**
    * {@inheritdoc}
    */
-  protected function setUp() {
+  protected function setUp(): void {
     parent::setUp();
 
     // Create filters.
@@ -43,7 +43,7 @@ class WebformRenderingTest extends WebformBrowserTestBase {
   /**
    * Test text format element.
    */
-  public function testRendering() {
+  public function testRendering(): void {
     $assert_session = $this->assertSession();
 
     $webform = Webform::load('test_rendering');
