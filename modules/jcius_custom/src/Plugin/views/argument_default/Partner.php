@@ -121,46 +121,26 @@ class Partner extends ArgumentDefaultPluginBase implements CacheableDependencyIn
     $roles = $user->getRoles();
     $user_display_name = $user->getEmail();
     $conn = \Drupal\Core\Database\Database::getConnection('default', 'third');
-    $all_related_partners = [];
-
     if ($user_display_name) {
-        $queryuser = $conn->query(
-            'SELECT sim_partner_id FROM drupal_user WHERE drupal_user = :email',
-            [':email' => $user_display_name]
-        );
+      $queryuser = $conn->query("select sim_partner_id from drupal_user where drupal_user = '".$user_display_name."'");
+      $resultuser = $queryuser->fetchAll();
 
-        $resultuser = $queryuser->fetch();
-
-        if ($resultuser && !empty($resultuser->sim_partner_id)) {
-            $parent_id = $resultuser->sim_partner_id;
-
-            $this->fetchRelatedPartners($parent_id, $all_related_partners);
-
-            $all_related_partners[] = $parent_id;
-        }
+      $all_related_partners = [];
+      $this->fetchRelatedPartners($resultuser[0]->sim_partner_id, $all_related_partners);
+      $all_related_partners[] = $resultuser[0]->sim_partner_id;      
     }
 
     //parent and grand parent id from current user sim_partner_id
     //print_r($all_related_partners);
-
-    // Remove empty values and duplicate partner IDs.
-    $arp = array_unique(array_filter($all_related_partners, function ($id) {
-        return $id !== NULL && $id !== '' && is_numeric($id);
-    }));
-
-    // Fetch partners only when valid IDs exist.
-    $partner_name = [];
+    $arp = rtrim(implode(',', $all_related_partners), ',');
 
     if (!empty($arp)) {
-        $queryp = $conn->select('partner', 'p')
-            ->fields('p', ['partner_id', 'partner_name'])
-            ->condition('p.partner_id', array_values($arp), 'IN');
-
-        $resultp = $queryp->execute()->fetchAll();
-
-        foreach ($resultp as $datap) {
-            $partner_name[$datap->partner_name] = $datap->partner_id;
-        }
+        $queryp = $conn->query("SELECT partner_id, partner_name FROM partner WHERE partner_id IN ($arp)");
+        $resultp = $queryp->fetchAll();
+    }
+    $partner_name = [];
+    foreach ($resultp as $keyp => $datap) {
+      $partner_name[$datap->partner_name] = $datap->partner_id;
     }
 
     //partner name with partner_id from partner table
