@@ -145,7 +145,7 @@ function jcius_master_preprocess_block(&$variables) {
 			    // way 1
 			    $file_uri = $file_object->uri->value;
 			    $file_url_generator = \Drupal::service('file_url_generator');
-			    $variables['site_logo'] = $file_url_generator->transformRelative(
+					$variables['site_logo'] = $file_url_generator->transformRelative(
 					  $file_url_generator->generateAbsoluteString($file_uri)
 					);
 			    $variables['#cache']['max-age'] = 0;
