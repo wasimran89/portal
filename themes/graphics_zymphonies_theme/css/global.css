@@ -134,12 +134,12 @@ ul.tabs {
   color: #444; }
 
 .tabs a.is-active {
-  background-color: #00bceb;
+  background-color: #005d49;
   color: #fff; }
 
 .tabs a:focus,
 .tabs a:hover {
-  background-color: #00bceb;
+  background-color: #005d49;
   color: #fff; }
 
 table {
@@ -204,7 +204,7 @@ th > a:after {
   transition: all 0.1s; }
 
 th.is-active > a {
-  color: #004875; }
+  color: #005d49; }
 
 th.is-active img {
   position: absolute;
@@ -212,20 +212,20 @@ th.is-active img {
   top: 50%; }
 
 th.is-active > a:after {
-  border-bottom-color: #004875; }
+  border-bottom-color: #005d49; }
 
 th > a:hover,
 th > a:focus,
 th.is-active > a:hover,
 th.is-active > a:focus {
-  color: #008ee6;
+  color: #005d49;
   text-decoration: none; }
 
 th > a:hover:after,
 th > a:focus:after,
 th.is-active > a:hover:after,
 th.is-active > a:focus:after {
-  border-bottom-color: #008ee6; }
+  border-bottom-color: #005d49; }
 
 td .item-list ul {
   margin: 0; }
@@ -298,9 +298,9 @@ h2.title {
     font-weight: bold; }
 
 a {
-  color: #00bceb; }
+  color: #005d49; }
   a:hover {
-    color: #00bceb;
+    color: #005d49;
     text-decoration: none; }
 
 ol, ul {
@@ -404,14 +404,14 @@ body {
     font-size: 1em;
     display: inline-block;
     padding: 7px 0;
-    background: #00bceb;
+    background: #005d49;
     color: #fff;
     border-radius: 50%;
     width: 30px;
     height: 30px;
     text-align: center; }
     .social-media a:hover {
-      background: #00bceb; }
+      background: #005d49; }
 
 input, button, select, textarea {
   padding: 6px;
@@ -444,7 +444,7 @@ input[type="submit"] {
 .node-readmore a:hover,
 .flexslider .more-link:hover,
 input[type="submit"]:hover {
-  background: #00bceb;
+  background: #005d49;
   color: #fff; }
 
 .comment-wrap {
@@ -690,13 +690,13 @@ abbr.ajax-changed {
     height: 35px;
     padding: 0 20px;
     vertical-align: top;
-    border-color: #00bceb;
+    border-color: #005d49;
     -moz-border-radius: 0;
     -webkit-border-radius: 0;
     border-radius: 0; }
     #search-block-form input.form-submit:hover {
-      background-color: #00bceb;
-      border-color: #00bceb; }
+      background-color: #005d49;
+      border-color: #005d49; }
   #search-block-form input {
     width: 100%;
     height: 35px;
@@ -794,7 +794,7 @@ abbr.ajax-changed {
     -webkit-border-radius: 50%;
     border-radius: 50%; }
     .flexslider .flex-control-paging li a.flex-active {
-      background: #00bceb; }
+      background: #005d49; }
   .flexslider .flex-control-nav {
     bottom: 0; }
 
@@ -832,7 +832,7 @@ nav h2 {
       border: 0;
       border-bottom: 1px solid #4b4e53; }
       .menu-base-theme li a:hover, .menu-base-theme li a:focus, .menu-base-theme li a:active, .menu-base-theme li a.highlighted {
-        background: #00bceb;
+        background: #005d49;
         color: #fff;
         line-height: 100%;
         padding: 20px; }

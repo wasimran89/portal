@@ -19,36 +19,36 @@ body {
   background-color: #fff !important;
 }
 #header {
-  background-color: #1d84c3 !important;
-  background-image: -webkit-linear-gradient(top, #055a8e 0%, #1d84c3 100%);
-  background-image: linear-gradient(to bottom, #055a8e 0%, #1d84c3 100%);
+  background-color: #005d49 !important;
+  background-image: -webkit-linear-gradient(top, #005d49 0%, #005d49 100%);
+  background-image: linear-gradient(to bottom, #005d49 0%, #005d49 100%);
 }
 h1 {
-  color: #536dfe !important; /*Secondary*/
+  color: #005d49 !important; /*Secondary*/
 }
 
 .btn:hover, .node-readmore a:hover, .flexslider .more-link:hover, input[type="submit"]:hover {
-    background: #019dbf !important;
+    background: #005d49 !important;
     color: #fff !important;
 }
 .menu-base-theme li a:hover, .menu-base-theme li a:focus, .menu-base-theme li a:active, .menu-base-theme li a.highlighted {
-    background: #019dbf !important;
+    background: #005d49 !important;
     color: #fff !important;
 }
 
 a,
 .link {
-  color: #0071b3 !important;
+  color: #005d49 !important;
 }
 a:hover,
 a:focus,
 .link:hover,
 .link:focus {
-  color: #df5a79 !important;
+  color: #005d49 !important;
 }
 a:active,
 .link:active {
-  color: #df5a79 !important;
+  color: #005d49 !important;
 }
 .sidebar .block {
   border-color: #f9f9f9 !important;
@@ -83,7 +83,7 @@ a:active,
   left: 0;
 }
 /*input#edit-submit {
-    background: #019dbf !important;
+    background: #005d49 !important;
     color: #fff !important;
 }*/
 .button--add-to-cart{
@@ -95,11 +95,11 @@ a:active,
     color: black !important;
 }
 .export:hover, .export:focus, .export:hover, .export:focus {
-    background: #019dbf !important;
+    background: #005d49 !important;
     color: #fff !important;
 }
 .active a.is-active {
-    background: #019dbf !important;
+    background: #005d49 !important;
     color: #fff !important;
 }
 ol li, ul li {
@@ -107,32 +107,32 @@ ol li, ul li {
 }
 .block.block-views.block-views-blockwho-s-online-who-s-online-block {
   box-shadow: 4px 4px;
-  color: #0071b3 !important;
+  color: #005d49 !important;
 }
 
 .block.block-views.block-views-blockcompleted-orders-block-2 {
   box-shadow: 4px 4px;
-  color: #0071b3 !important;
+  color: #005d49 !important;
 }
 
 .block.block-views.block-views-blockpending-orders-block-1 {
   box-shadow: 4px 4px;
-  color: #0071b3 !important;
+  color: #005d49 !important;
 }
 
 .block.block-views.block-views-blocksubmited-orders-block-2 {
   box-shadow: 4px 4px;
-  color: #0071b3 !important;
+  color: #005d49 !important;
 }
 .block.block-layout-builder.block-inline-blockbasic {
 box-shadow: 4px 4px;
-  color: #0071b3 !important;
+  color: #005d49 !important;
 }
 .svg-icon-simf svg {
-  fill: #0071b3 !important;
+  fill: #005d49 !important;
 }
 .progress-title {
-  color: #0071b3 !important;
+  color: #005d49 !important;
 }
 /*giridhar css 13012022*/
 .language-switcher-language-url ul.links{
@@ -343,6 +343,6 @@ background: #dddd;
   }
 }
 .message {
-  background:url('https://devportal.jcius.com/Fidget-spinner.gif') center center no-repeat;
+  background:url('https://portaldev.jcius.com/Fidget-spinner.gif') center center no-repeat;
 }
 

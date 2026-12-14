@@ -19,6 +19,17 @@ use Drupal\profile\Entity\Profile;
 use Drupal\views\Plugin\views\query\QueryPluginBase;
 use Drupal\Core\Render\Markup;
 /**
+ * Implements hook_views_data_alter().
+ */
+function jcius_custom_views_data_alter(array &$data): void {
+  $table = 'webform_submission_field_sim_profile_partner_name';
+  $field = 'webform_submission_value';
+
+  if (isset($data[$table][$field]['argument'])) {
+    $data[$table][$field]['argument']['id'] = 'string';
+  }
+}
+/**
  * Implements hook_views_pre_render().
  */
 function jcius_custom_views_pre_render(ViewExecutable $view) {

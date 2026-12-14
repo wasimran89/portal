@@ -124,9 +124,9 @@
   }
 
   /* ...end */
-  .menu-base-theme {
+  /* .menu-base-theme {
     background: #3092c0;
-  }
+  } */
   .menu-base-theme a, .menu-base-theme a:hover, 
   .menu-base-theme a:focus, .menu-base-theme a:active, 
   .menu-base-theme a.highlighted {
